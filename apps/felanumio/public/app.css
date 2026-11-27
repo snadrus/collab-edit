@@ -53,6 +53,10 @@ button { cursor: pointer; }
 #side-toggle, #side-close, .menu-scrim { display: none; }
 /* Phones (Sheets mobile): the grid gets the screen; comments in a sheet; menus as bottom sheets; 40px controls. */
 @media (max-width: 640px) {
+  /* Bars wrap taller than the desktop 196px, and 100vh counts the hidden URL bar: fill the dynamic viewport instead. */
+  #app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+  #app > * { flex: 0 0 auto; }
+  #app > #body { flex: 1 1 auto; height: auto; min-height: 0; }
   .topbar { height: 52px; }
   .mark.logo img { width: 30px; height: 30px; }
   #title { flex: 1 1 96px; min-width: 88px; padding: 4px; text-overflow: ellipsis; }

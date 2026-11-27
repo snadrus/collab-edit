@@ -589,8 +589,11 @@ function mountEditor(id: string, shareToken = ""): void {
     const kb = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
     const keyboard = kb > 120 || tallest.height - window.innerHeight > 120;
     const on = window.innerWidth <= PHONE_MAX && document.activeElement === input && keyboard;
+    const was = document.body.style.getPropertyValue("--kb");
     document.body.classList.toggle("phone-editing", on);
     document.body.style.setProperty("--kb", (on ? kb : 0) + "px");
+    // The keyboard just opened or changed height: keep the caret above it.
+    if (on && was !== kb + "px") editor?.revealCaret();
   };
   input.addEventListener("focus", phoneEditing);
   // A tap on a toolbar button may blur for a moment; re-check after focus settles.

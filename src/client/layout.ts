@@ -357,8 +357,10 @@ function blockHeight(doc: Doc, from: number, to: number, base: number): number {
 }
 
 export function stackOffset(page: number, y: number): number {
-  if (PAGELESS) return RULER_H + y;
-  return RULER_H + page * (PAGE_H + PAGE_GAP) + y;
+  // Phone reflow hides the ruler (app.css body.phone-fit #ruler), so nothing sits above the pages.
+  const ruler = fitWidth ? 0 : RULER_H;
+  if (PAGELESS) return ruler + y;
+  return ruler + page * (PAGE_H + PAGE_GAP) + y;
 }
 
 function estimateHeight(doc: Doc, from: number): number {

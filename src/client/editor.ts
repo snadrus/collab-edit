@@ -68,6 +68,19 @@ const TYPE_KEYS = ["b", "i", "u", "strike", "sup", "sub", "sc", "font", "size", 
 type MarkKey = "b" | "i" | "u" | "strike" | "sup" | "sub" | "sc";
 const SIZES = [8, 9, 10, 11, 12, 14, 15, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72];
 
+const SENTINEL = ",";
+const stripSentinel = (text: string): string => text.replaceAll(SENTINEL, "");
+
+/** Lowest on-screen y of a scroller not covered by a phone keyboard or the toolbar pinned above it. */
+function visibleBottom(s: DOMRect): number {
+  let bottom = s.bottom;
+  const vv = window.visualViewport;
+  if (vv) bottom = Math.min(bottom, vv.offsetTop + vv.height);
+  const pinned = document.body.classList.contains("phone-editing") ? document.querySelector(".toolbar") : null;
+  if (pinned) bottom = Math.min(bottom, pinned.getBoundingClientRect().top);
+  return bottom;
+}
+
 export class Editor {
   sync: ClientSync;
   anchor = 0;
@@ -113,6 +126,9 @@ export class Editor {
   /** Where the current tab began last time, to pick a neighbour if a peer deletes it. */
   private tabFrom = 0;
   private composing = false;
+  private compStart = 0;
+  private compEnd = 0;
+  private compLive = false;
   private ignoreInput = false;
   private dragging = false;
   private moving = false;
@@ -284,6 +300,23 @@ export class Editor {
     if (!this.sync.redo()) return;
     if (this.sync.lastDelta) this.caretToChange(this.sync.lastDelta);
     this.clampCarets();
+    this.sampleTyping();
+    this.afterEdit();
+  }
+
+  /** Replace the live composing word (from compositionstart) with `text`. */
+  private composeTo(text: string): void {
+    if (!this.canEdit()) return;
+    const lo = this.clamp(this.compStart);
+    const hi = Math.max(lo, this.clamp(this.compEnd));
+    if (this.compLive && hi > lo && this.doc.text.slice(lo, hi) === text) return;
+    if (!text && hi === lo) return;
+    const ops = text ? this.opsForString(text) : [];
+    this.sync.local(splice(lo, hi, ops, this.doc.text.length));
+    this.compLive = true;
+    this.compEnd = this.clamp(lo + insertedLength(ops));
+    this.anchor = this.compEnd;
+    this.head = this.compEnd;
     this.sampleTyping();
     this.afterEdit();
   }
@@ -534,6 +567,40 @@ export class Editor {
     });
   }
 
+  /** Phones only: Gboard reads the hidden input as the text before the caret (see resetInput). */
+  private readonly sentinel = typeof matchMedia === "function" && navigator.maxTouchPoints > 0 && matchMedia("(hover: none)").matches;
+
+  private startsSentence(): boolean {
+    const tab = this.currentTab();
+    const at = Math.min(this.anchor, this.head);
+    if (at <= tab.from) return true;
+    const before = this.doc.text.slice(Math.max(tab.from, at - 4), at);
+    return /\n$/.test(before) || /[.!?]["')\]]?\s+$/.test(before);
+  }
+
+  /**
+   * Empty the hidden input after text is taken from it. On phones it is left holding one zero-width
+   * character mid-sentence: an empty field makes the keyboard capitalize Every Word.
+   */
+  private resetInput(): void {
+    const want = this.sentinel && !this.startsSentence() ? SENTINEL : "";
+    const input = this.input;
+    if (input.textContent !== want || (want && input.childNodes.length !== 1)) {
+      this.ignoreInput = true;
+      input.textContent = want;
+      this.ignoreInput = false;
+    }
+    const sel = window.getSelection();
+    if (want && document.activeElement === input && sel && (sel.anchorNode !== input.firstChild || sel.anchorOffset !== want.length || !sel.isCollapsed)) {
+      sel.collapse(input.firstChild, want.length);
+    }
+  }
+
+  private syncAutocap(): void {
+    if (this.composing || !this.sentinel) return;
+    this.resetInput();
+  }
+
   /** Lay out now if a paint is queued, so caret math never reads lines from before the last edit. */
   private freshLayout(): void {
     if (!this.raf) return;
@@ -543,6 +610,7 @@ export class Editor {
   }
 
   paint(): void {
+    this.syncAutocap();
     const doc = this.preview ?? this.doc;
     if (this.preview) setLayoutRange(null);
     else {
@@ -681,33 +749,55 @@ export class Editor {
       this.onKey(ev as KeyboardEvent);
       this.queueCaretCheck("key " + (ev as KeyboardEvent).key);
     });
-    input.addEventListener("input", () => {
+    input.addEventListener("input", (ev) => {
       if (this.preview) {
         input.textContent = "";
         return;
       }
-      if (this.ignoreInput || this.composing || !this.canEdit()) {
-        input.textContent = "";
+      if (this.composing && !this.ignoreInput && this.canEdit()) {
+        // Android keyboards (Gboard) compose every word: the field must keep the composing text or the
+        // IME restarts the word on each key and nothing reaches the doc. Show the word live instead.
+        this.composeTo(stripSentinel(input.textContent || ""));
         return;
       }
-      const text = input.textContent || "";
-      if (!text) return;
-      this.ignoreInput = true;
-      input.textContent = "";
-      this.ignoreInput = false;
+      if (this.ignoreInput || this.composing || !this.canEdit()) {
+        this.resetInput();
+        return;
+      }
+      const text = stripSentinel(input.textContent || "");
+      const kind = (ev as InputEvent).inputType || "";
+      if (!text) {
+        // A phone keyboard deleted the context character instead of sending a Backspace key.
+        if (this.sentinel && kind.startsWith("deleteContent")) {
+          if (kind === "deleteContentForward") this.delKey();
+          else this.backspace();
+          this.resetInput();
+        }
+        return;
+      }
+      this.resetInput();
       this.insertText(text);
       this.queueCaretCheck("input");
     });
+    input.addEventListener("focus", () => {
+      if (this.sentinel && !this.composing) this.resetInput();
+    });
     input.addEventListener("compositionstart", () => {
       this.composing = true;
+      this.compStart = Math.min(this.anchor, this.head);
+      this.compEnd = Math.max(this.anchor, this.head);
+      this.compLive = false;
     });
     input.addEventListener("compositionend", (ev) => {
       this.composing = false;
-      const text = (ev as CompositionEvent).data || input.textContent || "";
-      this.ignoreInput = true;
-      input.textContent = "";
-      this.ignoreInput = false;
-      if (text) this.insertText(text);
+      const text = stripSentinel((ev as CompositionEvent).data ?? input.textContent ?? "");
+      if (this.compLive) {
+        // The word is already in the doc; swap in the final text (the keyboard may have corrected it).
+        this.composeTo(text);
+        this.compLive = false;
+        if (text) this.maybeAutocorrect();
+      } else if (text) this.insertText(text);
+      this.resetInput();
     });
     input.addEventListener("paste", (ev) => {
       if (this.preview || !this.canEdit()) {
@@ -1120,7 +1210,7 @@ export class Editor {
     if (!scroller || !this.localCaret.isConnected) return false;
     const c = this.localCaret.getBoundingClientRect();
     const s = scroller.getBoundingClientRect();
-    return c.bottom > s.top && c.top < s.bottom;
+    return c.bottom > s.top && c.top < visibleBottom(s);
   }
 
   private doReveal(): void {
@@ -1128,7 +1218,8 @@ export class Editor {
     if (!scroller || this.preview) return;
     const c = this.localCaret.getBoundingClientRect();
     const s = scroller.getBoundingClientRect();
-    const viewH = scroller.clientHeight;
+    // On phones the keyboard (and the toolbar riding on it) cover the bottom of the scroller.
+    const viewH = Math.max(80, Math.min(scroller.clientHeight, visibleBottom(s) - s.top));
     const viewW = scroller.clientWidth;
     const top = c.top - s.top;
     const bottom = c.bottom - s.top;

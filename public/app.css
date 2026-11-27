@@ -672,6 +672,6 @@ body.phone-fit .menubar { overflow-x: auto; scrollbar-width: none; }
     padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px));
   }
   body.phone-editing #tabs, body.phone-editing #tabs-toggle { display: none !important; }
-  body.phone-editing #scroll { padding-bottom: 56px; }
+  body.phone-editing #scroll { padding-bottom: calc(56px + var(--kb, 0px)); }
 }
 @media (min-width: 641px) { .menu-scrim { display: none; } }

@@ -805,6 +805,34 @@ function mount(id: string, share: string): void {
     jumpTo(head.r + dr, head.c + dc, extend);
   }
 
+  /** How much of the stage a phone's on-screen keyboard covers (Chrome Android only shrinks the visual viewport). */
+  function keyboardCover(): number {
+    const vv = window.visualViewport;
+    if (!vv) return 0;
+    return Math.max(0, Math.round(stage.getBoundingClientRect().bottom - (vv.offsetTop + vv.height)));
+  }
+
+  /** Scroll the stage so the cursor row is on screen and above the keyboard. */
+  function revealRow(): void {
+    const s = sheet();
+    ensurePrefix(s);
+    const fr = Math.min(s.freezeR, s.rows);
+    if (head.r < fr) return;
+    const top = prefixR[head.r] - prefixR[fr];
+    const bottom = prefixR[head.r + 1] - prefixR[fr];
+    const viewH = stage.clientHeight - HEAD_H - prefixR[fr] - keyboardCover();
+    if (top < stage.scrollTop) stage.scrollTop = top;
+    else if (viewH > 0 && bottom > stage.scrollTop + viewH) stage.scrollTop = bottom - viewH;
+    scrollY = stage.scrollTop;
+  }
+  // Editing on a phone: when the keyboard opens over the cursor cell, lift the cell above it.
+  window.visualViewport?.addEventListener("resize", () => {
+    if (document.activeElement === formula && keyboardCover() > 0) {
+      revealRow();
+      paintGrid();
+    }
+  });
+
   /** Put the cursor at (r, c), clamped, and scroll the stage so the cell is on screen (as Sheets does). */
   function jumpTo(r: number, c: number, extend: boolean): void {
     commitFormula();
@@ -812,16 +840,8 @@ function mount(id: string, share: string): void {
     head = { r: Math.max(0, Math.min(s.rows - 1, r)), c: Math.max(0, Math.min(s.cols - 1, c)) };
     if (!extend) anchor = { ...head };
     ensurePrefix(s);
-    const fr = Math.min(s.freezeR, s.rows);
     const fc = Math.min(s.freezeC, s.cols);
-    if (head.r >= fr) {
-      const top = prefixR[head.r] - prefixR[fr];
-      const bottom = prefixR[head.r + 1] - prefixR[fr];
-      const viewH = stage.clientHeight - HEAD_H - prefixR[fr];
-      if (top < stage.scrollTop) stage.scrollTop = top;
-      else if (viewH > 0 && bottom > stage.scrollTop + viewH) stage.scrollTop = bottom - viewH;
-      scrollY = stage.scrollTop;
-    }
+    revealRow();
     if (head.c >= fc) {
       const left = prefixC[head.c] - prefixC[fc];
       const right = prefixC[head.c + 1] - prefixC[fc];
