@@ -820,7 +820,8 @@ function mount(id: string, share: string): void {
     if (head.r < fr) return;
     const top = prefixR[head.r] - prefixR[fr];
     const bottom = prefixR[head.r + 1] - prefixR[fr];
-    const viewH = stage.clientHeight - HEAD_H - prefixR[fr] - keyboardCover();
+    const cover = keyboardCover();
+    const viewH = stage.clientHeight - HEAD_H - prefixR[fr] - (cover ? cover + 24 : 0); // keep a row of air above the keyboard
     if (top < stage.scrollTop) stage.scrollTop = top;
     else if (viewH > 0 && bottom > stage.scrollTop + viewH) stage.scrollTop = bottom - viewH;
     scrollY = stage.scrollTop;
