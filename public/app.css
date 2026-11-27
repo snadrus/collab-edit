@@ -638,3 +638,40 @@ body.phone-fit #stack { width: auto; margin: 8px; }
 body.phone-fit #comment-add { left: auto; right: 4px; }
 body.phone-fit #notes { left: auto; right: 0; width: min(280px, 90vw); }
 body.phone-fit .menubar { overflow-x: auto; scrollbar-width: none; }
+
+/* Phones (Docs mobile): one scrolling toolbar row, menus as bottom sheets, toolbar above the keyboard while typing. */
+@media (max-width: 640px) {
+  .topbar { min-width: 0; }
+  .share { font-size: 0; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; flex: none; }
+  .share::before { content: "person_add"; font-family: "Material Symbols Outlined"; font-size: 22px; }
+  .p2p-save { min-height: 32px; }
+  .menubar { padding: 0 4px; }
+  .menu-btn { height: 40px; padding: 0 10px; }
+  .toolbar { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 4px 6px; gap: 2px; overscroll-behavior-x: contain; }
+  .toolbar::-webkit-scrollbar { display: none; }
+  .toolbar > * { flex: none; }
+  .toolbar .icon { width: 40px; height: 40px; }
+  .toolbar select { height: 40px; max-width: 120px; }
+  .toolbar #zoom { display: none; } /* reflowed to the screen: zoom does nothing on a phone */
+  .menu-pop:not(.sub) {
+    position: fixed; left: 0; right: 0; top: auto; bottom: 0; min-width: 0; max-height: 72vh; overflow-y: auto;
+    border-radius: 16px 16px 0 0; padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 71;
+  }
+  .menu-pop button, .menu-sub > .sub-label { height: 48px; font-size: 15px; padding: 0 20px; }
+  .menu-pop.sub, .menu-sub:hover > .menu-pop.sub { display: block; position: static; box-shadow: none; padding: 0 0 4px 16px; min-width: 0; }
+  .menu-sub > .sub-label { color: var(--muted); font-size: 13px; height: 36px; }
+  .menu-sub > .sub-label::after { content: ""; }
+  .menu-scrim { display: none; }
+  body.menu-open .menu-scrim { display: block; position: fixed; inset: 0; background: rgba(32, 33, 36, 0.32); z-index: 70; }
+  #tabs-toggle { bottom: 52px; width: 44px; height: 44px; } /* above the tab bar, not on the first tab */
+  #tabs button.tab { min-height: 36px; }
+  .share-links button, #copy-link, #dialog button { min-height: 44px; }
+  body.phone-editing .toolbar {
+    position: fixed; left: 0; right: 0; bottom: var(--kb, 0px); z-index: 45;
+    border-top: 1px solid var(--line); border-bottom: 0; box-shadow: 0 -2px 6px rgba(60, 64, 67, 0.12);
+    padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px));
+  }
+  body.phone-editing #tabs, body.phone-editing #tabs-toggle { display: none !important; }
+  body.phone-editing #scroll { padding-bottom: 56px; }
+}
+@media (min-width: 641px) { .menu-scrim { display: none; } }

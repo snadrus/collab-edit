@@ -47,6 +47,49 @@ button { cursor: pointer; }
   #title { min-width: 0; font-size: 16px; }
   #status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; max-width: 40vw; }
   #body { flex-direction: column; }
-  #side { width: auto; max-height: 30vh; border-left: 0; border-top: 1px solid var(--line); }
+  #side { display: none; }
   #stage { min-height: 0; }
+}
+#side-toggle, #side-close, .menu-scrim { display: none; }
+/* Phones (Sheets mobile): the grid gets the screen; comments in a sheet; menus as bottom sheets; 40px controls. */
+@media (max-width: 640px) {
+  .topbar { height: 52px; }
+  .mark.logo img { width: 30px; height: 30px; }
+  #title { flex: 1 1 96px; min-width: 88px; padding: 4px; text-overflow: ellipsis; }
+  .p2p-saverow { margin-left: 0; gap: 4px; }
+  .p2p-saverow #status { max-width: 22vw; font-size: 11px; }
+  .p2p-save { min-height: 32px; padding: 2px 10px; }
+  .avatars { display: none; }
+  .share { font-size: 0; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; flex: none; }
+  .share::before { content: "person_add"; font-family: "Material Symbols Outlined"; font-size: 22px; }
+  .menubar { padding: 0 4px; }
+  .menu-btn { height: 40px; padding: 0 10px; }
+  .menu-pop {
+    position: fixed; left: 0; right: 0; top: auto; bottom: 0; min-width: 0; max-height: 72vh; overflow-y: auto;
+    border-radius: 16px 16px 0 0; padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 71;
+  }
+  .menu-pop button { height: 48px; font-size: 15px; padding: 0 20px; }
+  body.menu-open .menu-scrim { display: block; position: fixed; inset: 0; background: rgba(32, 33, 36, 0.32); z-index: 70; }
+  .toolbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 4px 6px; gap: 4px; }
+  .toolbar::-webkit-scrollbar { display: none; }
+  .toolbar > * { flex: none; }
+  .tool { width: 40px; height: 40px; }
+  .toolbar select { height: 40px; max-width: 92px; }
+  .swatch { font-size: 0; gap: 0; position: relative; width: 40px; height: 40px; justify-content: center; }
+  .swatch::before { font-family: "Material Symbols Outlined"; font-size: 20px; color: var(--muted); content: "format_color_text"; }
+  .swatch:has(#fill)::before { content: "format_color_fill"; }
+  .swatch input { position: absolute; left: 8px; right: 8px; bottom: 4px; width: auto; height: 6px; padding: 0; border: 0; }
+  #side-toggle { display: grid; }
+  .formula-bar { padding: 4px 8px; }
+  #namebox { min-width: 40px; }
+  #formula { height: 40px; font-size: 16px; } /* 16px: iOS does not zoom on focus */
+  #tabs { overflow-x: auto; }
+  #tabs button { min-height: 36px; }
+  body.side-open #side {
+    display: block; position: fixed; left: 0; right: 0; bottom: 0; max-height: 60vh; z-index: 60; width: auto;
+    border-radius: 16px 16px 0 0; box-shadow: 0 -4px 16px rgba(60, 64, 67, 0.25); padding: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+  body.side-open #side-close { display: grid; margin-left: auto; position: sticky; top: 0; float: right; }
+  #dialog .card { min-width: 0; width: min(92vw, 420px); }
+  .card button { min-height: 44px; }
 }

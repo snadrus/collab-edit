@@ -578,6 +578,27 @@ function mountEditor(id: string, shareToken = ""): void {
   fitPhone();
   window.addEventListener("resize", fitPhone);
 
+  // Phones: while typing, the formatting toolbar sits right above the on-screen keyboard (Docs mobile), and the
+  // menubar / tab bar step aside. visualViewport gives the keyboard height on iOS; Android resizes the layout instead.
+  // Keyboard up = the visual viewport is shorter than the layout (iOS) or the layout shrank at the same width (Android).
+  let tallest = { width: window.innerWidth, height: window.innerHeight };
+  const phoneEditing = () => {
+    if (window.innerWidth !== tallest.width) tallest = { width: window.innerWidth, height: window.innerHeight };
+    tallest.height = Math.max(tallest.height, window.innerHeight);
+    const vv = window.visualViewport;
+    const kb = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+    const keyboard = kb > 120 || tallest.height - window.innerHeight > 120;
+    const on = window.innerWidth <= PHONE_MAX && document.activeElement === input && keyboard;
+    document.body.classList.toggle("phone-editing", on);
+    document.body.style.setProperty("--kb", (on ? kb : 0) + "px");
+  };
+  input.addEventListener("focus", phoneEditing);
+  // A tap on a toolbar button may blur for a moment; re-check after focus settles.
+  input.addEventListener("blur", () => window.setTimeout(phoneEditing, 150));
+  window.visualViewport?.addEventListener("resize", phoneEditing);
+  window.visualViewport?.addEventListener("scroll", phoneEditing);
+  window.addEventListener("resize", phoneEditing);
+
   nameBtn.textContent = displayName();
   const renameSelf = () => {
     nameBtn.textContent = displayName();
@@ -2662,12 +2683,21 @@ function paintAvatars(editor: Editor, selfSid: string): void {
 
 function bindMenus(editor: Editor, actions: Record<string, () => void>): void {
   const bar = document.querySelector("#menubar") as HTMLElement;
+  // Phones show menus as bottom sheets over a scrim; a tap on the scrim only closes the menu.
+  const scrim = document.createElement("div");
+  scrim.className = "menu-scrim";
+  bar.append(scrim);
   const close = () => {
     for (const pop of bar.querySelectorAll<HTMLElement>(".menu-pop[data-pop]")) pop.hidden = true;
     for (const btn of bar.querySelectorAll(".menu-btn")) btn.setAttribute("aria-expanded", "false");
+    document.body.classList.remove("menu-open");
   };
   bar.addEventListener("click", (ev) => {
     const target = ev.target as HTMLElement;
+    if (target === scrim) {
+      close();
+      return;
+    }
     const menuBtn = target.closest(".menu-btn") as HTMLElement | null;
     if (menuBtn) {
       const name = menuBtn.dataset.menu;
@@ -2676,6 +2706,7 @@ function bindMenus(editor: Editor, actions: Record<string, () => void>): void {
       close();
       pop.hidden = !open;
       menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      document.body.classList.toggle("menu-open", open);
       return;
     }
     const act = target.closest("[data-act]") as HTMLElement | null;

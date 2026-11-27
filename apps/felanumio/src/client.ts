@@ -939,7 +939,37 @@ function mount(id: string, share: string): void {
   // The canvas is not focusable: without this the click's default focus change moves focus from the formula bar to <body>,
   // and typing into the selected cell goes nowhere.
   canvas.addEventListener("mousedown", (ev) => ev.preventDefault());
+  // Touch (Sheets mobile): a tap selects without opening the keyboard; a tap on the selected cell (or a double-tap)
+  // edits it in the formula bar. A drag scrolls the grid natively (the browser cancels the pointer), so nothing selects.
+  let touch: { id: number; x: number; y: number } | null = null;
+  const touchTap = (ev: PointerEvent) => {
+    const rect = canvas.getBoundingClientRect();
+    const cell = hit(ev.clientX - rect.left, ev.clientY - rect.top);
+    if (cell.edge) return;
+    const s = sheet();
+    const same = head.r === cell.r && head.c === cell.c;
+    const link = s.cells[cellKey(cell.r, cell.c)]?.link;
+    if (same && link) {
+      follow(link);
+      return;
+    }
+    if (same) {
+      editing = true;
+      formula.focus();
+      return;
+    }
+    commitFormula();
+    head = { r: cell.r, c: cell.c };
+    anchor = { ...head };
+    sendSel();
+    paint();
+    if (document.activeElement === formula) formula.blur();
+  };
   canvas.addEventListener("pointerdown", (ev) => {
+    if (ev.pointerType === "touch") {
+      touch = { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
+      return;
+    }
     const rect = canvas.getBoundingClientRect();
     const x = ev.clientX - rect.left;
     const y = ev.clientY - rect.top;
@@ -983,7 +1013,16 @@ function mount(id: string, share: string): void {
     head = { r: cell.r, c: cell.c };
     paint();
   });
-  canvas.addEventListener("pointerup", () => {
+  canvas.addEventListener("pointercancel", () => {
+    touch = null;
+  });
+  canvas.addEventListener("pointerup", (ev) => {
+    if (ev.pointerType === "touch") {
+      const t = touch;
+      touch = null;
+      if (t && t.id === ev.pointerId && Math.hypot(ev.clientX - t.x, ev.clientY - t.y) < 10) touchTap(ev);
+      return;
+    }
     if (filling) {
       const sr = anchor.r;
       const sc = anchor.c;
@@ -1391,21 +1430,48 @@ function mount(id: string, share: string): void {
     });
   }
 
-  document.querySelector("#menubar")!.addEventListener("click", (ev) => {
+  // Phones show menus as bottom sheets over a scrim; a tap on the scrim (or outside the menubar) closes them.
+  const menubar = document.querySelector("#menubar") as HTMLElement;
+  const menuScrim = document.createElement("div");
+  menuScrim.className = "menu-scrim";
+  menubar.append(menuScrim);
+  const closeMenus = () => {
+    for (const el of document.querySelectorAll<HTMLElement>(".menu-pop")) el.hidden = true;
+    document.body.classList.remove("menu-open");
+  };
+  menubar.addEventListener("click", (ev) => {
     const target = ev.target as HTMLElement;
+    if (target === menuScrim) return closeMenus();
     const menu = target.closest(".menu-btn") as HTMLElement | null;
     if (menu) {
       const pop = menu.parentElement?.querySelector(".menu-pop") as HTMLElement;
       const open = pop.hidden;
-      for (const el of document.querySelectorAll<HTMLElement>(".menu-pop")) el.hidden = true;
+      closeMenus();
       pop.hidden = !open;
+      document.body.classList.toggle("menu-open", open);
       return;
     }
     const act = target.closest("[data-act]") as HTMLElement | null;
     if (!act?.dataset.act) return;
-    for (const el of document.querySelectorAll<HTMLElement>(".menu-pop")) el.hidden = true;
+    closeMenus();
     actions[act.dataset.act]?.();
   });
+  document.addEventListener("pointerdown", (ev) => {
+    if (document.body.classList.contains("menu-open") && !(ev.target as HTMLElement).closest("#menubar")) closeMenus();
+  });
+
+  // Phones: comments, charts and versions live in a bottom sheet behind the toolbar's Comments button.
+  const side = document.querySelector("#side") as HTMLElement;
+  const sideToggle = document.querySelector("#side-toggle") as HTMLElement;
+  const setSide = (open: boolean) => {
+    document.body.classList.toggle("side-open", open);
+    sideToggle.setAttribute("aria-expanded", String(open));
+  };
+  sideToggle.addEventListener("click", () => setSide(!document.body.classList.contains("side-open")));
+  document.querySelector("#side-close")!.addEventListener("click", () => setSide(false));
+  new MutationObserver(() => {
+    if (!(side.querySelector("#chartbox") as HTMLElement).hidden || !(side.querySelector("#history") as HTMLElement).hidden) setSide(true);
+  }).observe(side, { subtree: true, attributes: true, attributeFilter: ["hidden"] });
 
   document.querySelector("#share")!.addEventListener("click", () => {
     const card = document.querySelector("#dialog-card") as HTMLElement;

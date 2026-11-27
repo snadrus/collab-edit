@@ -86,6 +86,7 @@
       <label class="swatch">Text <input id="color" type="color" value="#202124"></label>
       <label class="swatch">Fill <input id="fill" type="color" value="#ffffff"></label>
       <button type="button" class="tool" id="border" title="Borders"><span class="material-symbols-outlined">border_all</span></button>
+      <button type="button" class="tool" id="side-toggle" title="Comments" aria-label="Comments" aria-expanded="false"><span class="material-symbols-outlined">comment</span></button>
     </div>
     <div class="formula-bar">
       <span id="namebox">A1</span>
@@ -95,6 +96,7 @@
       <select id="valid" hidden></select>
       <div id="stage"><div id="sizer"><canvas id="grid"></canvas></div></div>
       <aside id="side">
+        <button type="button" id="side-close" class="tool" title="Close" aria-label="Close comments"><span class="material-symbols-outlined">close</span></button>
         <section id="chartbox" hidden>
           <h3>Chart</h3>
           <canvas id="chart" width="280" height="160"></canvas>
