@@ -5,18 +5,29 @@ import { BookSession, type BookRecord } from "./book-hub.ts";
 import { DocSession, type DocRecord } from "./docs-hub.ts";
 import { getBlob, listRecords, loadRecord, putBlob, saveRecord } from "./idb.ts";
 import {
-  CALIBRATION_FROM_BLOCK,
-  CALIBRATION_REGISTRY,
   FELANUMIO_DIR,
   FELARUMI_DIR,
   FIGRID_DIR,
   FIPEN_DIR,
-  NO_REGISTRY_NOTICE,
   listSnapshots,
-  openCalibrationVolume,
+  openDriveVolume,
+  registryFor,
   saveSnapshot,
   volumeHistory,
 } from "./folder-save.ts";
+import {
+  createPasskey,
+  findExistingPasskey,
+  findPasskeyAccount,
+  findPasskeyByCredential,
+  isSponsored,
+  loadPasskey,
+  restore,
+  savePasskey,
+  settleReturnedCheckout,
+  signIn,
+  type Identity,
+} from "@fifolders/sponsored-client";
 import { DEFAULT_NETWORK, commpAdapter, commpOf, fileAdapter, ipfsAdapter, explainFilecoinError, innerReason, isChunkLoadError, lazy, STALE_BUILD, normalizeNetwork, savedVersionUrls, walletNetwork, warmSigningModules, synapseAdapter, type FilecoinNetwork, type StorageAdapter, type SynapseLike } from "./storage.ts";
 import type { Wire } from "./wire.ts";
 import { installGuestCopy, receiveCopy } from "./guest-copy.ts";
@@ -735,29 +746,7 @@ async function loadActive(raw: string): Promise<void> {
   else throw new Error("This file does not match the open editor");
 }
 
-async function saveFilecoin(network: FilecoinNetwork, privateKey: string): Promise<{ pieceCid: string; path: string; notice: string }> {
-  const raw = docSession ? docSession.exportJson() : bookSession ? bookSession.exportJson() : "";
-  if (!raw) throw new Error("Nothing to save");
-  const bytes = new TextEncoder().encode(raw);
-  const eth = (window as unknown as { ethereum?: { request(args: { method: string; params?: unknown[] }): Promise<unknown> } }).ethereum;
-  if (network !== "calibration") {
-    const adapter: StorageAdapter = await synapseAdapter({
-      network,
-      privateKey: privateKey || undefined,
-      provider: privateKey ? undefined : eth,
-    });
-    const pieceCid = await adapter.put(bytes);
-    await putBlob(pieceCid, bytes);
-    setCid(pieceCid);
-    markFilecoinSaved(raw, activeTitle());
-    return { pieceCid, path: "", notice: NO_REGISTRY_NOTICE };
-  }
-  const mock = mockSynapse();
-  const volume = await openCalibrationVolume({
-    privateKey: privateKey || undefined,
-    provider: privateKey || mock ? undefined : eth,
-    synapse: mock ?? undefined,
-  });
+async function saveToVolume(volume: { owner: `0x${string}`; storage: Parameters<typeof saveSnapshot>[0]["storage"]; registry: Parameters<typeof saveSnapshot>[0]["registry"] }, bytes: Uint8Array, raw: string): Promise<{ pieceCid: string; path: string; notice: string }> {
   const saved = await saveSnapshot({
     kind: docSession ? "felarumi" : "felanumio",
     title: docSession?.title || bookSession?.title || "Untitled",
@@ -770,6 +759,73 @@ async function saveFilecoin(network: FilecoinNetwork, privateKey: string): Promi
   setCid(saved.pieceCid);
   markFilecoinSaved(raw, activeTitle());
   return { pieceCid: saved.pieceCid, path: saved.path, notice: "" };
+}
+
+async function walletIdentity(network: FilecoinNetwork, address: `0x${string}`, provider: { request(args: { method: string; params?: unknown }): Promise<unknown> }): Promise<Identity> {
+  const { createWalletClient, custom } = await lazy(() => import("viem"));
+  const chains = await lazy(() => import("@filoz/synapse-core/chains"));
+  const chain = network === "mainnet" ? chains.mainnet : chains.calibration;
+  const client = createWalletClient({ account: address, chain, transport: custom(provider) });
+  return { kind: "wallet", address, sign: (typed) => client.signTypedData(typed as never) };
+}
+
+async function existingPasskey(network: FilecoinNetwork) {
+  return findExistingPasskey({
+    byCredential: (id) => findPasskeyByCredential(id, network),
+    hasAccount: async (pub) => Boolean(await findPasskeyAccount(pub, network)),
+  });
+}
+
+async function openSponsoredDrive(network: FilecoinNetwork, kind: "restore" | "saved" | "new" | "existing" | "wallet" = "restore") {
+  await settleReturnedCheckout({ chain: network });
+  if (kind === "restore" || kind === "saved") {
+    const session = await restore(network);
+    if (session) return session;
+    if (kind === "restore") throw new Error("No FiFolders session on this device. Save with your passkey, or use Advanced to connect a wallet.");
+  }
+  let identity: Identity;
+  if (kind === "wallet") {
+    const eth = (window as unknown as { ethereum?: { request(args: { method: string; params?: unknown[] }): Promise<unknown> } }).ethereum;
+    if (!eth) throw new Error("Connect a browser wallet, or use a passkey.");
+    const accounts = (await eth.request({ method: "eth_requestAccounts" })) as string[];
+    const address = accounts?.[0] as `0x${string}` | undefined;
+    if (!address) throw new Error("The wallet returned no account.");
+    identity = await walletIdentity(network, address, eth);
+  } else {
+    let key = kind === "saved" || kind === "restore" ? loadPasskey() : null;
+    if (kind === "existing" || (!key && kind !== "new")) key = await existingPasskey(network);
+    if (kind === "new" || !key) key = await createPasskey("FiFolders");
+    if (!key) throw new Error("No passkey was created.");
+    savePasskey(key);
+    identity = { kind: "passkey", key };
+  }
+  const result = await signIn({ chain: network, identity });
+  if ("checkoutUrl" in result) {
+    window.location.assign(result.checkoutUrl);
+    throw new Error("Finish payment to set up your storage account, then save again.");
+  }
+  return result;
+}
+
+/** Standalone Filecoin save. Embedded `?fifolders=1` never calls this. */
+async function saveFilecoin(network: FilecoinNetwork, privateKey: string, mode: "sponsored" | "wallet" | "key" = "wallet"): Promise<{ pieceCid: string; path: string; notice: string }> {
+  const raw = docSession ? docSession.exportJson() : bookSession ? bookSession.exportJson() : "";
+  if (!raw) throw new Error("Nothing to save");
+  const bytes = new TextEncoder().encode(raw);
+  const eth = (window as unknown as { ethereum?: { request(args: { method: string; params?: unknown[] }): Promise<unknown> } }).ethereum;
+  const mock = mockSynapse();
+  if (!mock && !privateKey && mode === "sponsored" && isSponsored(network)) {
+    const kind = loadPasskey() ? "saved" : "new";
+    const session = await openSponsoredDrive(network, kind);
+    return saveToVolume({ owner: session.payer, storage: session.storage, registry: session.registry }, bytes, raw);
+  }
+  const volume = await openDriveVolume({
+    network,
+    privateKey: privateKey || undefined,
+    provider: privateKey || mock ? undefined : eth,
+    synapse: mock ?? undefined,
+  });
+  return saveToVolume(volume, bytes, raw);
 }
 
 function installUi(): void {
@@ -793,13 +849,18 @@ function installUi(): void {
   const dialog = document.createElement("div");
   dialog.id = "p2p-dialog";
   dialog.hidden = true;
-  dialog.innerHTML = `<div class="card"><h2>Save this session</h2><p>Filecoin is the default. The key stays in this tab.</p>
+  dialog.innerHTML = `<div class="card"><h2>Save this session</h2><p>Saves to the same Filecoin Drive volume as FiFolders (“My Drive”).</p>
     <label><input type="radio" name="p2p-net" value="mainnet" checked> Filecoin mainnet</label>
     <label><input type="radio" name="p2p-net" value="calibration"> Calibration testnet</label>
-    <p id="p2p-registry">${NO_REGISTRY_NOTICE}</p>
-    <button type="button" id="p2p-wallet">Connect wallet</button>
-    <input id="p2p-key" type="password" placeholder="Or paste a private key" autocomplete="off">
-    <button type="button" id="p2p-key-save">Save with key</button>
+    <p id="p2p-registry"></p>
+    <button type="button" id="p2p-passkey">Save with your passkey</button>
+    <p class="note"><button type="button" id="p2p-passkey-existing" class="text">Use an existing passkey</button></p>
+    <details id="p2p-advanced"><summary>Advanced</summary>
+      <p>Use a browser wallet or a key. On a sponsored network the file is still stored under your FiFolders storage account.</p>
+      <button type="button" id="p2p-wallet">Connect wallet</button>
+      <input id="p2p-key" type="password" placeholder="Or paste a private key" autocomplete="off">
+      <button type="button" id="p2p-key-save">Save with key</button>
+    </details>
     <button type="button" id="p2p-open">Open from Filecoin</button>
     <div id="p2p-files"></div>
     <div id="p2p-history"></div>
@@ -821,9 +882,14 @@ function installUi(): void {
     return value;
   };
   const showRegistry = (net: FilecoinNetwork) => {
-    registryNote.textContent = net === "calibration"
-      ? `FolderRegistry ${CALIBRATION_REGISTRY} from block ${CALIBRATION_FROM_BLOCK}`
-      : NO_REGISTRY_NOTICE;
+    const deployed = registryFor(net);
+    registryNote.textContent = `FolderRegistry ${deployed.address} from block ${deployed.fromBlock} · volume “My Drive”`;
+    const passkeyBtn = dialog.querySelector("#p2p-passkey") as HTMLButtonElement;
+    const existingBtn = dialog.querySelector("#p2p-passkey-existing") as HTMLButtonElement;
+    const on = isSponsored(net);
+    passkeyBtn.hidden = !on;
+    existingBtn.parentElement!.hidden = !on;
+    passkeyBtn.textContent = loadPasskey() ? "Save with your passkey" : "Create a passkey and save";
   };
   const clearBrowser = () => {
     filesEl.replaceChildren();
@@ -856,11 +922,37 @@ function installUi(): void {
     const where = saved.path ? saved.path + " " : "PieceCID ";
     status.textContent = where + saved.pieceCid + (saved.notice ? ". " + saved.notice : "");
   };
+  dialog.querySelector("#p2p-passkey")!.addEventListener("click", () => {
+    void saveFilecoin(network(), "", "sponsored").then(reportSave).catch((err: Error) => {
+      status.textContent = explained(err, network()).message;
+    });
+  });
+  dialog.querySelector("#p2p-passkey-existing")!.addEventListener("click", () => {
+    void (async () => {
+      const raw = docSession ? docSession.exportJson() : bookSession ? bookSession.exportJson() : "";
+      if (!raw) throw new Error("Nothing to save");
+      const bytes = new TextEncoder().encode(raw);
+      const session = await openSponsoredDrive(network(), "existing");
+      return saveToVolume({ owner: session.payer, storage: session.storage, registry: session.registry }, bytes, raw);
+    })().then(reportSave).catch((err: Error) => {
+      status.textContent = explained(err, network()).message;
+    });
+  });
   dialog.querySelector("#p2p-wallet")!.addEventListener("click", () => {
     const key = dialog.querySelector("#p2p-key") as HTMLInputElement;
     key.value = "";
-    void saveFilecoin(network(), "").then(reportSave).catch((err: Error) => {
-      status.textContent = explained(err, network()).message;
+    const net = network();
+    const run = isSponsored(net) && !mockSynapse()
+      ? (async () => {
+          const raw = docSession ? docSession.exportJson() : bookSession ? bookSession.exportJson() : "";
+          if (!raw) throw new Error("Nothing to save");
+          const bytes = new TextEncoder().encode(raw);
+          const session = await openSponsoredDrive(net, "wallet");
+          return saveToVolume({ owner: session.payer, storage: session.storage, registry: session.registry }, bytes, raw);
+        })()
+      : saveFilecoin(net, "", "wallet");
+    void run.then(reportSave).catch((err: Error) => {
+      status.textContent = explained(err, net).message;
     });
   });
   dialog.querySelector("#p2p-key-save")!.addEventListener("click", () => {
@@ -872,16 +964,10 @@ function installUi(): void {
     });
   });
   dialog.querySelector("#p2p-open")!.addEventListener("click", () => {
-    const net = network();
-    if (net !== "calibration") {
-      clearBrowser();
-      status.textContent = NO_REGISTRY_NOTICE;
-      return;
-    }
     const key = dialog.querySelector("#p2p-key") as HTMLInputElement;
     const value = key.value.trim();
     key.value = "";
-    void openFromFilecoin(value).catch((err: Error) => {
+    void openFromFilecoin(value, network()).catch((err: Error) => {
       status.textContent = err.message;
     });
   });
@@ -897,7 +983,7 @@ function installUi(): void {
     });
   });
 
-  async function paintHistory(volume: Awaited<ReturnType<typeof openCalibrationVolume>>, path?: string): Promise<void> {
+  async function paintHistory(volume: Awaited<ReturnType<typeof openDriveVolume>>, path?: string): Promise<void> {
     historyEl.replaceChildren();
     const heading = document.createElement("div");
     heading.textContent = path ? "Version history " + path : "Version history";
@@ -919,14 +1005,27 @@ function installUi(): void {
     }
   }
 
-  async function openFromFilecoin(privateKey: string): Promise<void> {
+  async function openFromFilecoin(privateKey: string, net: FilecoinNetwork = "calibration"): Promise<void> {
     const eth = (window as unknown as { ethereum?: { request(args: { method: string; params?: unknown[] }): Promise<unknown> } }).ethereum;
     const mock = mockSynapse();
-    const volume = await openCalibrationVolume({
-      privateKey: privateKey || undefined,
-      provider: privateKey || mock ? undefined : eth,
-      synapse: mock ?? undefined,
-    });
+    let volume;
+    if (!privateKey && !mock && isSponsored(net)) {
+      try {
+        volume = await openSponsoredDrive(net, "restore");
+      } catch {
+        volume = await openDriveVolume({
+          network: net,
+          provider: eth,
+        });
+      }
+    } else {
+      volume = await openDriveVolume({
+        network: net,
+        privateKey: privateKey || undefined,
+        provider: privateKey || mock ? undefined : eth,
+        synapse: mock ?? undefined,
+      });
+    }
     clearBrowser();
     const docs = [...(await listSnapshots(volume, FIPEN_DIR)), ...(await listSnapshots(volume, FELARUMI_DIR))];
     const sheets = [...(await listSnapshots(volume, FIGRID_DIR)), ...(await listSnapshots(volume, FELANUMIO_DIR))];

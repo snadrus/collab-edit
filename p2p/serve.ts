@@ -47,7 +47,17 @@ export async function buildStatic(): Promise<void> {
     outdir: DIST,
     target: "es2022",
     legalComments: "none",
-    define: { "process.env.NODE_ENV": '"production"' },
+    // Public sponsor + registry values (same defaults as FiFolders pages.yml). import.meta.env is
+    // accessed dynamically by @fifolders/sponsored-client, so the whole object must be inlined.
+    define: {
+      "process.env.NODE_ENV": '"production"',
+      "import.meta.env": JSON.stringify({
+        VITE_SPONSOR_URL: process.env.VITE_SPONSOR_URL || "https://fast.scionbase.ai",
+        VITE_SPONSOR_NETWORKS: process.env.VITE_SPONSOR_NETWORKS || "calibration",
+        VITE_FOLDER_REGISTRY_MAINNET: process.env.VITE_FOLDER_REGISTRY_MAINNET || "0x0ADf3E4fc709EAC4973Ca5D17FCfEB10eB7b01EB",
+        VITE_REGISTRY_FROM_BLOCK_MAINNET: process.env.VITE_REGISTRY_FROM_BLOCK_MAINNET || "6580537",
+      }),
+    },
   });
   const pub = path.join(ROOT, "public");
   for (const name of fs.readdirSync(pub)) {

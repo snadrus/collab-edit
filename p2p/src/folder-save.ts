@@ -14,11 +14,12 @@ import {
   type Volume,
 } from "fil-folders";
 import type { Address, Hex } from "viem";
+import { DEFAULT_VOLUME, registryConfig, type ChainChoice } from "@fifolders/sponsored-client";
 import { withTransientRetry } from "./rpc-retry.ts";
 import { RPC_URLS, ensureWalletChain, lazy, type Eip1193Provider } from "./storage.ts";
 
-/** Volume name. The registry key is keccak256("default"). */
-export const VOLUME_NAME = "default";
+/** Same volume as FiFolders / Filecoin Drive. The registry key is keccak256(name). */
+export const VOLUME_NAME = DEFAULT_VOLUME;
 
 export const FIPEN_DIR = "/FiPen";
 export const FIGRID_DIR = "/FiGrid";
@@ -26,15 +27,17 @@ export const FIGRID_DIR = "/FiGrid";
 export const FELARUMI_DIR = "/Felarumi";
 export const FELANUMIO_DIR = "/Felanumio";
 
-/** Calibration FolderRegistry from deployments/calibration.json. Mainnet has no deployment. */
+/** Calibration v1 FolderRegistry (createViemRegistry migrates to v2). Mainnet uses FolderRegistryV2. */
 export const CALIBRATION_REGISTRY = "0x4893FfF3611240fbB4Be68eFe4AA0Ec634279331" as const;
 export const CALIBRATION_FROM_BLOCK = 4207373n;
+export const MAINNET_REGISTRY = "0x0ADf3E4fc709EAC4973Ca5D17FCfEB10eB7b01EB" as const;
+export const MAINNET_FROM_BLOCK = 6580537n;
 
+/** Kept for older UI copy; both networks now have a registry. */
 export const NO_REGISTRY_NOTICE = "no registry on this network";
 
-export function registryFor(network: "mainnet" | "calibration"): { address: typeof CALIBRATION_REGISTRY; fromBlock: bigint } | null {
-  if (network === "calibration") return { address: CALIBRATION_REGISTRY, fromBlock: CALIBRATION_FROM_BLOCK };
-  return null;
+export function registryFor(network: "mainnet" | "calibration"): { address: Address; fromBlock: bigint } {
+  return registryConfig(network as ChainChoice);
 }
 
 export function snapshotPath(kind: "felarumi" | "felanumio", title: string): string {
@@ -51,7 +54,7 @@ export interface SaveResult {
   version: bigint;
 }
 
-/** Write a snapshot into volume `default` and compare-and-swap the registry head. */
+/** Write a snapshot into the FiFolders volume and compare-and-swap the registry head. */
 export async function saveSnapshot(opts: {
   kind: "felarumi" | "felanumio";
   title: string;
@@ -97,8 +100,9 @@ export function memoryVolumeParts(owner: Address): { storage: Storage; registry:
   return { storage: createMemoryStorage(), registry: createMemoryRegistry(owner) };
 }
 
-/** Calibration volume. Tests pass storage, registry, and owner and never touch the network. */
-export async function openCalibrationVolume(opts: {
+/** Drive volume on Calibration or mainnet. Tests pass storage, registry, and owner and never touch the network. */
+export async function openDriveVolume(opts: {
+  network?: "mainnet" | "calibration";
   privateKey?: string;
   provider?: Eip1193Provider;
   synapse?: SynapseLike;
@@ -110,7 +114,8 @@ export async function openCalibrationVolume(opts: {
   if (opts.storage && opts.registry && opts.owner) {
     return openVolume({ storage: opts.storage, registry: opts.registry, owner: opts.owner, name: VOLUME_NAME });
   }
-  const live = await liveCalibration(opts);
+  const network = opts.network ?? "calibration";
+  const live = await liveVolume(network, opts);
   return openVolume({
     storage: opts.storage ?? (opts.synapse ? createSynapseStorage(opts.synapse) : live.storage),
     registry: opts.registry ?? live.registry,
@@ -119,7 +124,12 @@ export async function openCalibrationVolume(opts: {
   });
 }
 
-async function liveCalibration(opts: { privateKey?: string; provider?: Eip1193Provider; synapse?: SynapseLike }): Promise<{
+/** @deprecated use openDriveVolume; kept for tests and existing call sites. */
+export async function openCalibrationVolume(opts: Parameters<typeof openDriveVolume>[0]): Promise<Volume> {
+  return openDriveVolume({ ...opts, network: opts.network ?? "calibration" });
+}
+
+async function liveVolume(network: "mainnet" | "calibration", opts: { privateKey?: string; provider?: Eip1193Provider; synapse?: SynapseLike }): Promise<{
   storage: Storage;
   registry: Registry;
   owner: Address;
@@ -128,8 +138,9 @@ async function liveCalibration(opts: { privateKey?: string; provider?: Eip1193Pr
   const { privateKeyToAccount } = await lazy(() => import("viem/accounts"));
   const chains = await lazy(() => import("@filoz/synapse-core/chains"));
   const { Synapse } = await lazy(() => import("@filoz/synapse-sdk"));
-  const chain = chains.calibration;
-  const rpc = withTransientRetry(http(RPC_URLS.calibration));
+  const chain = network === "mainnet" ? chains.mainnet : chains.calibration;
+  const rpc = withTransientRetry(http(RPC_URLS[network]));
+  const deployed = registryFor(network);
   let account: Address | ReturnType<typeof privateKeyToAccount>;
   let transport: ReturnType<typeof http> | ReturnType<typeof custom>;
   if (opts.privateKey) {
@@ -141,7 +152,7 @@ async function liveCalibration(opts: { privateKey?: string; provider?: Eip1193Pr
     const address = accounts[0];
     if (!address) throw new Error("The wallet did not return an account");
     account = address as Address;
-    await ensureWalletChain(opts.provider, "calibration");
+    await ensureWalletChain(opts.provider, network);
     transport = custom(opts.provider, { retryCount: 0 });
   } else {
     throw new Error("Connect a wallet or enter a key");
@@ -160,10 +171,11 @@ async function liveCalibration(opts: { privateKey?: string; provider?: Eip1193Pr
   return {
     storage: createSynapseStorage(synapse),
     registry: createViemRegistry({
-      address: CALIBRATION_REGISTRY,
+      address: deployed.address,
       publicClient,
       walletClient,
-      fromBlock: CALIBRATION_FROM_BLOCK,
+      fromBlock: deployed.fromBlock,
+      signer: "auto",
     }),
     owner,
   };

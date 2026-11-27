@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 /**
- * Install packages/fil-folders and packages/fiperson (FiPerson: names, identity, avatars) from snadrus/filecoin-folders at the pinned commit.
+ * Install packages/fil-folders, packages/fiperson, and packages/sponsored-client
+ * from snadrus/filecoin-folders at the pinned commit.
  * The monorepo root depends on `workspace:*`, which npm cannot install, so this
- * checks out only that package, builds dist/, and leaves it in node_modules.
- * The source is not committed in this repo.
+ * checks out those packages, builds dist/, and leaves them in node_modules.
+ * The source is not committed in this repo. Pages CI still overwrites dist with
+ * the filecoin-folders commit being deployed.
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -33,15 +35,21 @@ const dest = path.join(root, "node_modules", "fil-folders");
 const stamp = path.join(dest, ".commit");
 const personDest = path.join(root, "node_modules", "fiperson");
 const personStamp = path.join(personDest, ".commit");
+const sponsoredDest = path.join(root, "node_modules", "@fifolders", "sponsored-client");
+const sponsoredStamp = path.join(sponsoredDest, ".commit");
 const fresh = (s, file) => fs.existsSync(s) && fs.readFileSync(s, "utf8").trim() === COMMIT && fs.existsSync(file);
-if (fresh(stamp, path.join(dest, "dist", "index.js")) && fresh(personStamp, path.join(personDest, "dist", "view", "index.js"))) {
+if (
+  fresh(stamp, path.join(dest, "dist", "index.js")) &&
+  fresh(personStamp, path.join(personDest, "dist", "view", "index.js")) &&
+  fresh(sponsoredStamp, path.join(sponsoredDest, "dist", "index.js"))
+) {
   process.exit(0);
 }
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "fil-folders-"));
 try {
   execFileSync("git", ["clone", "--filter=blob:none", "--sparse", "--depth", "1", REPO, tmp], { stdio: "inherit" });
-  execFileSync("git", ["sparse-checkout", "set", "packages/fil-folders", "packages/fiperson", "deployments"], { cwd: tmp, stdio: "inherit" });
+  execFileSync("git", ["sparse-checkout", "set", "packages/fil-folders", "packages/fiperson", "packages/sponsored-client", "deployments"], { cwd: tmp, stdio: "inherit" });
   const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: tmp, encoding: "utf8" }).trim();
   if (head !== COMMIT) {
     execFileSync("git", ["fetch", "--depth", "1", "origin", COMMIT], { cwd: tmp, stdio: "inherit" });
@@ -62,6 +70,17 @@ try {
   fs.cpSync(path.join(tmp, "packages", "fiperson"), personDest, { recursive: true });
   execFileSync(process.execPath, [tsc, "-p", "tsconfig.build.json"], { cwd: personDest, stdio: "inherit" });
   fs.writeFileSync(personStamp, COMMIT + "\n");
+  const sponsoredSrc = path.join(tmp, "packages", "sponsored-client");
+  if (fs.existsSync(path.join(sponsoredSrc, "package.json"))) {
+    fs.rmSync(sponsoredDest, { recursive: true, force: true });
+    fs.mkdirSync(path.dirname(sponsoredDest), { recursive: true });
+    fs.cpSync(sponsoredSrc, sponsoredDest, { recursive: true });
+    const pkgJson = JSON.parse(fs.readFileSync(path.join(sponsoredDest, "package.json"), "utf8"));
+    if (pkgJson.dependencies?.["fil-folders"] === "workspace:*") pkgJson.dependencies["fil-folders"] = "file:../../fil-folders";
+    fs.writeFileSync(path.join(sponsoredDest, "package.json"), JSON.stringify(pkgJson, null, 2) + "\n");
+    execFileSync(process.execPath, [tsc, "-p", "tsconfig.build.json"], { cwd: sponsoredDest, stdio: "inherit" });
+    fs.writeFileSync(sponsoredStamp, COMMIT + "\n");
+  }
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

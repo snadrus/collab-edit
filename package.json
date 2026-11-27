@@ -17,16 +17,18 @@
     "p2p": "node scripts/install-fil-folders.mjs && node --disable-warning=ExperimentalWarning --experimental-strip-types p2p/serve.ts"
   },
   "externalGitDependencies": {
-    "fil-folders": "git+https://github.com/snadrus/filecoin-folders.git#224a73878d89a6a290c959a313eafd44f94f8d70"
+    "fil-folders": "git+https://github.com/snadrus/filecoin-folders.git#907250a4eca9ee0c9ec302c3069d3fb178c4f610"
   },
   "dependencies": {
-    "@filoz/synapse-sdk": "^2.0.2",
+    "@filoz/synapse-sdk": "0.40.4",
     "esbuild": "^0.25.0",
     "fflate": "^0.8.2",
     "nspell": "^2.1.5",
     "trystero": "^0.26.0",
     "viem": "^2.57.13",
-    "ws": "^8.18.3"
+    "ws": "^8.18.3",
+    "@noble/curves": "1.9.7",
+    "@filoz/synapse-core": "0.4.1"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",

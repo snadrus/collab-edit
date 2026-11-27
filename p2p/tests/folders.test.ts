@@ -8,7 +8,6 @@ import {
   FELARUMI_DIR,
   FIGRID_DIR,
   FIPEN_DIR,
-  NO_REGISTRY_NOTICE,
   VOLUME_NAME,
   listSnapshots,
   memoryVolumeParts,
@@ -22,19 +21,20 @@ import {
 const OWNER = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
 
 describe("filecoin folders", () => {
-  it("keeps mainnet on the session head and calibration on the deployed registry", () => {
-    assert.equal(registryFor("mainnet"), null);
-    assert.equal(NO_REGISTRY_NOTICE, "no registry on this network");
+  it("uses the drive volume and the same registries as FiFolders", () => {
+    const mainnet = registryFor("mainnet");
+    assert.equal(mainnet.address, "0x0ADf3E4fc709EAC4973Ca5D17FCfEB10eB7b01EB");
+    assert.equal(mainnet.fromBlock, 6580537n);
     const calibration = registryFor("calibration");
-    assert.equal(calibration?.address, CALIBRATION_REGISTRY);
-    assert.equal(calibration?.address, "0x4893FfF3611240fbB4Be68eFe4AA0Ec634279331");
-    assert.equal(calibration?.fromBlock, CALIBRATION_FROM_BLOCK);
-    assert.equal(calibration?.fromBlock, 4207373n);
-    assert.equal(VOLUME_NAME, "default");
+    assert.equal(calibration.address, CALIBRATION_REGISTRY);
+    assert.equal(calibration.address, "0x4893FfF3611240fbB4Be68eFe4AA0Ec634279331");
+    assert.equal(calibration.fromBlock, CALIBRATION_FROM_BLOCK);
+    assert.equal(calibration.fromBlock, 4207373n);
+    assert.equal(VOLUME_NAME, "My Drive");
     assert.doesNotThrow(() => assertSupportedRuntime());
   });
 
-  it("saves docs and sheets on volume default and reads them back", async () => {
+  it("saves docs and sheets on volume My Drive and reads them back", async () => {
     assert.equal(snapshotPath("felarumi", "My/Doc"), "/FiPen/My Doc.fipen");
     assert.equal(snapshotPath("felanumio", ""), "/FiGrid/Untitled.figrid");
     const { storage, registry } = memoryVolumeParts(OWNER);
@@ -89,14 +89,18 @@ describe("filecoin folders", () => {
 });
 
 describe("Filecoin Drive names", () => {
-  it("FiPen and FiGrid saves carry Drive file name, folder and version metadata", async () => {
+  it("FiPen and FiGrid saves carry Drive file name and folder metadata", async () => {
     const { storage, registry } = memoryVolumeParts(OWNER);
     const enc = new TextEncoder();
     const doc = await saveSnapshot({ kind: "felarumi", title: "Notes", bytes: enc.encode("x".repeat(200)), owner: OWNER, storage, registry });
     const sheet = await saveSnapshot({ kind: "felanumio", title: "Budget", bytes: enc.encode("y".repeat(200)), owner: OWNER, storage, registry });
     const meta = (storage as unknown as { metadata: Map<string, Record<string, string>> }).metadata;
-    assert.deepEqual({ ...meta.get(doc.rootCid), ipfsRootCID: undefined }, { label: "Notes.fipen", path: FIPEN_DIR.replace(/^\//, ""), version: "1", ipfsRootCID: undefined });
+    const docMeta = meta.get(doc.rootCid) ?? {};
+    assert.equal(docMeta.label, "Notes.fipen");
+    assert.equal(docMeta.path, FIPEN_DIR.replace(/^\//, ""));
+    assert.equal(docMeta.version, undefined);
+    assert.ok(!("version" in docMeta));
     assert.equal(meta.get(sheet.rootCid)?.label, "Budget.figrid");
-    assert.equal(meta.get(sheet.rootCid)?.version, "2");
+    assert.equal(meta.get(sheet.rootCid)?.version, undefined);
   });
 });
