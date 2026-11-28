@@ -412,7 +412,7 @@ function mount(id: string, share: string): void {
           o.strokeRect(px + 0.5, py + 0.5, cw, rh);
           o.strokeStyle = "#e1e3e1";
         }
-        const text = editing && r === head.r && c === head.c ? formula.value : shown(s, r, c);
+        const text = shown(s, r, c);
         if (text) {
           texts.push(text);
           const style = cell?.style;
@@ -487,7 +487,8 @@ function mount(id: string, share: string): void {
       }
       ctx.strokeStyle = cell?.style?.border ? "#202124" : "#e1e3e1";
       ctx.strokeRect(x + 0.5, y + 0.5, w, h);
-      const text = shown(s, r, c);
+      // While a cell is being typed into, show what is in the formula bar (the tile cache keeps committed values).
+      const text = editing && r === head.r && c === head.c ? formula.value : shown(s, r, c);
       if (text) {
         lastPainted.push(text);
         ctx.fillStyle = cell?.style?.color || (cell?.link ? "#0563c1" : "#202124");
