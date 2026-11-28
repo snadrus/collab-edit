@@ -476,6 +476,19 @@ body.outline-open #tabs { display: none !important; }
 #context button { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 8px 16px; }
 #context button:hover { background: var(--hover); }
 #context .menu-label { padding-top: 4px; }
+.sel-handle {
+  position: absolute; width: 24px; height: 24px; margin: 0 0 0 -12px;
+  background: #1a73e8; border: 2px solid #fff; border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(32, 33, 36, 0.4); pointer-events: auto; touch-action: none; z-index: 6;
+}
+#sel-bar {
+  position: fixed; z-index: 55; display: flex; gap: 0; background: #323232; color: #fff;
+  border-radius: 4px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); overflow: hidden;
+}
+#sel-bar[hidden] { display: none !important; }
+#sel-bar button { border: 0; background: transparent; color: #fff; min-height: 44px; padding: 0 14px; font: 14px "Roboto", sans-serif; }
+#sel-bar button:active { background: #5f6368; }
+body.phone-fit #pages, body.phone-fit .page { touch-action: manipulation; }
 #history {
   position: fixed;
   z-index: 40;

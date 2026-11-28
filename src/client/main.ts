@@ -500,6 +500,7 @@ function mountEditor(id: string, shareToken = ""): void {
       sendSel();
       chrome?.refresh();
       syncCommentBubble();
+      placeSelBar();
     },
     onPaint: () => {
       rulerIndentPx = editor.leftIndent() * 36;
@@ -2423,6 +2424,40 @@ function mountEditor(id: string, shareToken = ""): void {
     openDialog("Search the menus", wrap);
     window.setTimeout(() => input.focus(), 0);
   }
+
+  function placeSelBar(): void {
+    const bar = document.querySelector("#sel-bar") as HTMLElement;
+    const phone = window.innerWidth <= 640 && navigator.maxTouchPoints > 0;
+    const show = phone && editor.anchor !== editor.head;
+    bar.hidden = !show;
+    if (!show) return;
+    const pt = editor.selectionPoint();
+    const vv = window.visualViewport;
+    const topLimit = 80;
+    const botLimit = (vv ? vv.offsetTop + vv.height : window.innerHeight) - (document.body.classList.contains("phone-editing") ? 56 : 8);
+    const mid = pt.x;
+    const width = bar.getBoundingClientRect().width || 280;
+    const left = Math.max(8, Math.min(mid - width / 2, window.innerWidth - width - 8));
+    const overlay = document.querySelector("#overlay") as HTMLElement;
+    const orect = overlay.getBoundingClientRect();
+    let top = orect.top + pt.y - 48;
+    if (top < topLimit) top = orect.top + pt.y + pt.h + 28;
+    if (top + 44 > botLimit) top = Math.max(topLimit, botLimit - 48);
+    bar.style.left = left + "px";
+    bar.style.top = top + "px";
+  }
+
+  const selBar = document.querySelector("#sel-bar") as HTMLElement;
+  selBar.addEventListener("pointerdown", (ev) => ev.preventDefault()); // keep the selection; don't focus the button
+  selBar.addEventListener("click", (ev) => {
+    const act = (ev.target as HTMLElement).closest("[data-sel]")?.getAttribute("data-sel");
+    if (act === "cut") actionsCut();
+    else if (act === "copy") actionsCopy();
+    else if (act === "paste") void actionsPaste();
+    else if (act === "select-all") editor.selectAll();
+    if (act && act !== "select-all") selBar.hidden = true;
+    if (act === "select-all") placeSelBar();
+  });
 
   function openContext(x: number, y: number, index: number): void {
     const menu = document.querySelector("#context") as HTMLElement;

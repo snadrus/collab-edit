@@ -135,6 +135,13 @@ export class Editor {
   private dragOrigin: { x: number; y: number; anchor: number; head: number; index: number } | null = null;
   private raf = 0;
   private dropCaret!: HTMLElement;
+  private handleStart!: HTMLElement;
+  private handleEnd!: HTMLElement;
+  /** Ignore leftover mouse events after a touch gesture (Chrome synthesizes them ~300ms later). */
+  private ignoreMouseUntil = 0;
+  private lastTap: { t: number; x: number; y: number; index: number } | null = null;
+  private longPress: number | null = null;
+  private handleEdge: "anchor" | "head" | null = null;
   private spellKey = "";
   private spellCache: { start: number; end: number; word: string }[] = [];
   private openSug: string | null = null;
@@ -158,9 +165,12 @@ export class Editor {
     this.dropCaret.className = "local-caret drop-caret";
     this.dropCaret.hidden = true;
     this.overlay.appendChild(this.dropCaret);
+    this.handleStart = this.makeHandle("start");
+    this.handleEnd = this.makeHandle("end");
     onNeedPaint(() => this.render());
     this.bindInput();
     this.bindPointer();
+    this.bindTouch();
     this.render();
   }
 
@@ -700,6 +710,7 @@ export class Editor {
     this.localCaret.style.height = local.h + "px";
     this.localCaret.style.background = caretColor(true, this.color);
     this.localCaret.style.opacity = this.preview ? "0" : "";
+    this.placeSelHandles();
     if (this.dropAt == null || this.preview) this.dropCaret.hidden = true;
     else {
       const drop = caretBox(this.layout, this.dropAt);
@@ -815,6 +826,148 @@ export class Editor {
     input.addEventListener("cut", (ev) => this.onCopy(ev as ClipboardEvent, true));
   }
 
+  private makeHandle(which: "start" | "end"): HTMLElement {
+    const el = document.createElement("div");
+    el.className = "sel-handle " + which;
+    el.dataset.testid = "sel-handle-" + which;
+    el.hidden = true;
+    this.overlay.appendChild(el);
+    return el;
+  }
+
+  private phoneTouch(): boolean {
+    return typeof matchMedia === "function" && navigator.maxTouchPoints > 0 && (matchMedia("(hover: none)").matches || window.innerWidth <= 640);
+  }
+
+  private placeSelHandles(): void {
+    const show = this.phoneTouch() && !this.preview && this.anchor !== this.head;
+    this.handleStart.hidden = !show;
+    this.handleEnd.hidden = !show;
+    if (show) this.localCaret.style.opacity = "0";
+    if (!show) return;
+    const lo = Math.min(this.anchor, this.head);
+    const hi = Math.max(this.anchor, this.head);
+    const a = caretBox(this.layout, lo);
+    const b = caretBox(this.layout, hi);
+    const place = (el: HTMLElement, box: { page: number; x: number; y: number; h: number }, edge: "anchor" | "head") => {
+      el.dataset.edge = edge;
+      el.style.left = box.x + "px";
+      el.style.top = stackOffset(box.page, box.y + box.h) + "px";
+    };
+    const loEdge: "anchor" | "head" = this.anchor <= this.head ? "anchor" : "head";
+    place(this.handleStart, a, loEdge);
+    place(this.handleEnd, b, loEdge === "anchor" ? "head" : "anchor");
+  }
+
+  private indexAtClient(clientX: number, clientY: number): number | null {
+    const pageEl = this.pageFromPoint(clientX, clientY);
+    if (!pageEl) return null;
+    return this.indexFromEvent({ clientX, clientY } as MouseEvent, pageEl, Number(pageEl.dataset.page || 0));
+  }
+
+  private clearLongPress(): void {
+    if (this.longPress != null) {
+      clearTimeout(this.longPress);
+      this.longPress = null;
+    }
+  }
+
+  /**
+   * Phone/touch selection. Chrome Android does not fire a useful dblclick or give drag-selection
+   * via mouse events, and it has no native selection handles on a canvas document, so this path
+   * owns tap, double-tap, long-press, and the handles. Mouse handling is unchanged.
+   */
+  private bindTouch(): void {
+    const touch = (ev: PointerEvent) => ev.pointerType === "touch" || ev.pointerType === "pen";
+    this.pagesEl.addEventListener("pointerdown", (ev) => {
+      if (!touch(ev) || this.preview || ev.button) return;
+      this.clearLongPress();
+      const startX = ev.clientX;
+      const startY = ev.clientY;
+      const startIndex = this.indexAtClient(startX, startY);
+      this.longPress = window.setTimeout(() => {
+        this.longPress = null;
+        const idx = this.indexAtClient(startX, startY) ?? startIndex;
+        if (idx == null) return;
+        const [a, b] = wordBounds(this.doc, idx);
+        this.anchor = a;
+        this.head = b;
+        this.ignoreMouseUntil = performance.now() + 1500;
+        this.sampleTyping();
+        this.render();
+        this.hooks.onSelection();
+      }, 500);
+      const move = (e: PointerEvent) => {
+        if (Math.hypot(e.clientX - startX, e.clientY - startY) > 12) this.clearLongPress();
+      };
+      const up = (e: PointerEvent) => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+        window.removeEventListener("pointercancel", up);
+        const held = this.longPress != null;
+        this.clearLongPress();
+        if (!held) return; // long-press already selected the word
+        if (Math.hypot(e.clientX - startX, e.clientY - startY) > 12) return;
+        const idx = this.indexAtClient(e.clientX, e.clientY) ?? startIndex;
+        if (idx == null) return;
+        const now = performance.now();
+        const prev = this.lastTap;
+        const dbl = prev && now - prev.t < 450 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 28;
+        this.lastTap = { t: now, x: e.clientX, y: e.clientY, index: idx };
+        if (dbl) {
+          const [a, b] = wordBounds(this.doc, idx);
+          this.anchor = a;
+          this.head = b;
+          this.ignoreMouseUntil = now + 1500;
+          this.sampleTyping();
+          this.render();
+          this.hooks.onSelection();
+          return;
+        }
+        const lo = Math.min(this.anchor, this.head);
+        const hi = Math.max(this.anchor, this.head);
+        if (hi > lo && idx > lo && idx < hi) {
+          this.anchor = idx;
+          this.head = idx;
+          this.ignoreMouseUntil = now + 1500;
+          this.render();
+          this.hooks.onSelection();
+        }
+        // Otherwise leave the synthesized mouse event to place the caret (and to hit images, checkboxes, chips).
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+      window.addEventListener("pointercancel", up);
+    });
+    const onHandle = (ev: PointerEvent) => {
+      const h = (ev.target as HTMLElement | null)?.closest(".sel-handle") as HTMLElement | null;
+      if (!h || !touch(ev)) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.clearLongPress();
+      this.handleEdge = (h.dataset.edge === "anchor" ? "anchor" : "head");
+      this.ignoreMouseUntil = performance.now() + 1500;
+      h.setPointerCapture(ev.pointerId);
+    };
+    this.overlay.addEventListener("pointerdown", onHandle);
+    this.overlay.addEventListener("pointermove", (ev) => {
+      if (!this.handleEdge) return;
+      const idx = this.indexAtClient(ev.clientX, ev.clientY);
+      if (idx == null) return;
+      if (this.handleEdge === "anchor") this.anchor = idx;
+      else this.head = idx;
+      this.render();
+    });
+    const endHandle = () => {
+      if (!this.handleEdge) return;
+      this.handleEdge = null;
+      this.ignoreMouseUntil = performance.now() + 1500;
+      this.hooks.onSelection();
+    };
+    this.overlay.addEventListener("pointerup", endHandle);
+    this.overlay.addEventListener("pointercancel", endHandle);
+  }
+
   private bindPointer(): void {
     // Never let a drop navigate the tab to the dropped file or link.
     window.addEventListener("dragover", (ev) => ev.preventDefault());
@@ -877,6 +1030,10 @@ export class Editor {
       }
     });
     this.pagesEl.addEventListener("mousedown", (ev) => {
+      if (performance.now() < this.ignoreMouseUntil) {
+        ev.preventDefault();
+        return;
+      }
       if (this.preview) return;
       if ((ev as MouseEvent).button !== 0) return;
       const pageEl = (ev.target as HTMLElement).closest(".page") as HTMLElement | null;
@@ -986,6 +1143,10 @@ export class Editor {
       this.hooks.onSelection();
     });
     this.pagesEl.addEventListener("contextmenu", (ev) => {
+      if (performance.now() < this.ignoreMouseUntil) {
+        ev.preventDefault();
+        return;
+      }
       if (this.preview) return;
       const pageEl = (ev.target as HTMLElement).closest(".page") as HTMLElement | null;
       if (!pageEl) return;
@@ -995,6 +1156,7 @@ export class Editor {
       this.hooks.onContext?.((ev as MouseEvent).clientX, (ev as MouseEvent).clientY, idx);
     });
     window.addEventListener("mousemove", (ev) => {
+      if (performance.now() < this.ignoreMouseUntil) return;
       if (this.resize) {
         const pageEl = this.pagesEl.querySelector(".page") as HTMLElement | null;
         const rect = pageEl?.querySelector("canvas")?.getBoundingClientRect();
@@ -1045,6 +1207,7 @@ export class Editor {
       this.render();
     });
     window.addEventListener("mouseup", () => {
+      if (performance.now() < this.ignoreMouseUntil) return;
       this.queueCaretCheck("click");
       if (this.resize) {
         const held = this.resize;

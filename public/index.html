@@ -355,6 +355,12 @@
     <div id="input" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Document body" spellcheck="true"></div>
     <button type="button" id="tabs-toggle" class="icon" title="Show tabs &amp; outlines" aria-label="Show tabs and outlines" hidden><span class="material-symbols-outlined">toc</span></button>
     <div id="context" hidden role="menu"></div>
+    <div id="sel-bar" hidden role="toolbar" aria-label="Selection" data-testid="sel-bar">
+      <button type="button" data-sel="cut">Cut</button>
+      <button type="button" data-sel="copy">Copy</button>
+      <button type="button" data-sel="paste">Paste</button>
+      <button type="button" data-sel="select-all">Select all</button>
+    </div>
     <aside id="history" hidden>
       <header>
         <h2>Version history</h2>
