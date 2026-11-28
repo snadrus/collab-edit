@@ -222,6 +222,13 @@ function docUrl(id: string): string {
   return withWire(hostBase() + "/d/" + id, hash);
 }
 
+/** A private TreFolders link (`#…&fp=…`) keeps its private part when the blank document opens. */
+function withPrivateTail(url: string): string {
+  const fp = location.hash.match(/(?:^#|&)(fp=.*)$/)?.[1];
+  if (!fp) return url;
+  return url + (url.includes("#") ? (url.endsWith("#") ? "" : "&") : "#") + fp;
+}
+
 async function mountHome(): Promise<void> {
   (document.querySelector("#home") as HTMLElement).hidden = false;
   document.title = "TrePen";
@@ -230,7 +237,7 @@ async function mountHome(): Promise<void> {
   blank.addEventListener("click", async () => {
     const res = await fetch("/api/docs", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
     const body = (await res.json()) as { id: string };
-    location.href = docUrl(body.id);
+    location.href = withPrivateTail(docUrl(body.id));
   });
   const docs = (await fetch("/api/docs").then((r) => r.json())) as { id: string; title: string; updated: number }[];
   const trashed = (await fetch("/api/docs?trash=1").then((r) => r.json())) as { id: string; title: string; updated: number }[];
