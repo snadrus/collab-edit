@@ -1,4 +1,5 @@
 import type { Thread } from "../../src/shared/threads.ts";
+import { readPrivateVersion, splitPrivateFragment } from "./private-link.ts";
 import { type Book } from "../../apps/felanumio/src/ot.ts";
 import { type Snapshot } from "../../src/shared/doc.ts";
 import { BookSession, type BookRecord } from "./book-hub.ts";
@@ -56,20 +57,22 @@ function ownerKey(kind: "doc" | "book", id: string): string {
 }
 
 function rememberSecret(kind: "doc" | "book", id: string): string {
-  const fromHash = location.hash.replace(/^#/, "");
+  const fromHash = splitPrivateFragment(location.hash).secret;
+  const privatePart = splitPrivateFragment(location.hash).fp;
+  const tail = privatePart ? "&fp=" + encodeURIComponent(privatePart) : "";
   if (fromHash) {
     localStorage.setItem(secretKey(kind, id), fromHash);
     return fromHash;
   }
   const saved = localStorage.getItem(secretKey(kind, id)) || "";
   if (saved) {
-    history.replaceState(null, "", location.pathname + location.search + "#" + saved);
+    history.replaceState(null, "", location.pathname + location.search + "#" + saved + tail);
     return saved;
   }
   if (localStorage.getItem(ownerKey(kind, id)) !== "1") return "";
   const secret = randomId() + randomId();
   localStorage.setItem(secretKey(kind, id), secret);
-  history.replaceState(null, "", location.pathname + location.search + "#" + secret);
+  history.replaceState(null, "", location.pathname + location.search + "#" + secret + tail);
   return secret;
 }
 
@@ -251,10 +254,11 @@ function askTreFolders(cid: string, path: string, timeoutMs = 4000): Promise<Uin
 async function readSavedVersion(): Promise<Record<string, unknown> | null> {
   const params = new URLSearchParams(location.search);
   const cid = params.get("cid") || params.get("pieceCid") || "";
-  if (!cid) return null;
-  let bytes = await getBlob(cid).catch(() => null);
-  if (!bytes && params.get("fifolders") === "1") bytes = await askTreFolders(cid, params.get("path") || "");
-  for (const url of bytes ? [] : savedVersionUrls(cid, params.get("owner") || "", currentNetwork())) {
+  const privateBytes = splitPrivateFragment(location.hash).fp ? await readPrivateVersion().catch(() => null) : null;
+  if (!cid && !privateBytes) return null;
+  let bytes = privateBytes ?? (await getBlob(cid).catch(() => null));
+  if (!bytes && cid && params.get("fifolders") === "1") bytes = await askTreFolders(cid, params.get("path") || "");
+  for (const url of bytes || !cid ? [] : savedVersionUrls(cid, params.get("owner") || "", currentNetwork())) {
     try {
       const res = await fetch(url);
       if (res.ok) {
@@ -1312,6 +1316,7 @@ function keepUrlName(title: string, params: URLSearchParams): void {
 function installSaveFlow(): void {
   const params = new URLSearchParams(location.search);
   const embedded = params.get("fifolders") === "1";
+  const privateLink = Boolean(splitPrivateFragment(location.hash).fp);
   document.documentElement.dataset.saveOwner = embedded ? "fifolders" : "p2p";
   const path = params.get("path") || "";
   const id = "fel:" + path;
@@ -1499,7 +1504,8 @@ function installSaveFlow(): void {
     }
     const home = document.querySelector("#home") as HTMLElement | null;
     const blank = document.querySelector("#blank") as HTMLButtonElement | null;
-    if (embedded && home && !home.hidden && blank && !blank.dataset.fifolders) {
+    // A private TreFolders link (#fp=…) opens straight into a document holding the shared file.
+    if ((embedded || privateLink) && home && !home.hidden && blank && !blank.dataset.fifolders) {
       blank.dataset.fifolders = "1";
       blank.click();
     }

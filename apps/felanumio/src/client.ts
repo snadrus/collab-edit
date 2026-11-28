@@ -88,7 +88,7 @@ function mountHome(): void {
     void fetch("/api/books", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })
       .then((res) => res.json())
       .then((body: { id: string }) => {
-        location.href = bookUrl(body.id);
+        location.href = withPrivateTail(bookUrl(body.id));
       });
   });
 }
@@ -1734,4 +1734,11 @@ function personKey(fallback: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 0x01000193) >>> 0;
   return "p" + h.toString(36);
+}
+
+/** A private TreFolders link (`#…&fp=…`) keeps its private part when the blank document opens. */
+function withPrivateTail(url: string): string {
+  const fp = location.hash.match(/(?:^#|&)(fp=.*)$/)?.[1];
+  if (!fp) return url;
+  return url + (url.includes("#") ? (url.endsWith("#") ? "" : "&") : "#") + fp;
 }
