@@ -412,7 +412,7 @@ function mount(id: string, share: string): void {
           o.strokeRect(px + 0.5, py + 0.5, cw, rh);
           o.strokeStyle = "#e1e3e1";
         }
-        const text = shown(s, r, c);
+        const text = editing && r === head.r && c === head.c ? formula.value : shown(s, r, c);
         if (text) {
           texts.push(text);
           const style = cell?.style;
@@ -1141,6 +1141,7 @@ function mount(id: string, share: string): void {
   });
   formula.addEventListener("input", () => {
     editing = true;
+    paintGrid();
   });
   valid.addEventListener("change", () => {
     if (!canEdit() || valid.value === "") return;
