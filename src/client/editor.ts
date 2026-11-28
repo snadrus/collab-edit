@@ -139,6 +139,8 @@ export class Editor {
   private handleEnd!: HTMLElement;
   /** Ignore leftover mouse events after a touch gesture (Chrome synthesizes them ~300ms later). */
   private ignoreMouseUntil = 0;
+  private touchDownAt = -1e9;
+  private pendingLong: (() => void) | null = null;
   private lastTap: { t: number; x: number; y: number; index: number } | null = null;
   private longPress: number | null = null;
   private handleEdge: "anchor" | "head" | null = null;
@@ -866,6 +868,7 @@ export class Editor {
   }
 
   private clearLongPress(): void {
+    this.pendingLong = null;
     if (this.longPress != null) {
       clearTimeout(this.longPress);
       this.longPress = null;
@@ -885,8 +888,9 @@ export class Editor {
       const startX = ev.clientX;
       const startY = ev.clientY;
       const startIndex = this.indexAtClient(startX, startY);
-      this.longPress = window.setTimeout(() => {
-        this.longPress = null;
+      this.touchDownAt = performance.now();
+      const selectWord = () => {
+        this.clearLongPress();
         const idx = this.indexAtClient(startX, startY) ?? startIndex;
         if (idx == null) return;
         const [a, b] = wordBounds(this.doc, idx);
@@ -896,7 +900,9 @@ export class Editor {
         this.sampleTyping();
         this.render();
         this.hooks.onSelection();
-      }, 500);
+      };
+      this.pendingLong = selectWord;
+      this.longPress = window.setTimeout(selectWord, 500);
       const move = (e: PointerEvent) => {
         if (Math.hypot(e.clientX - startX, e.clientY - startY) > 12) this.clearLongPress();
       };
@@ -1146,6 +1152,14 @@ export class Editor {
       this.hooks.onSelection();
     });
     this.pagesEl.addEventListener("contextmenu", (ev) => {
+      // Chrome Android fires contextmenu for a long-press right around our own 500ms timer: the press selects the
+      // word (handles + action bar) and never also opens the desktop right-click menu.
+      if (performance.now() - this.touchDownAt < 1500) {
+        ev.preventDefault();
+        const pending = this.pendingLong;
+        if (pending) pending();
+        return;
+      }
       if (performance.now() < this.ignoreMouseUntil) {
         ev.preventDefault();
         return;

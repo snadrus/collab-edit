@@ -602,6 +602,8 @@ function mountEditor(id: string, shareToken = ""): void {
     document.body.style.setProperty("--kb", (on ? kb : 0) + "px");
     // The keyboard just opened or changed height: keep the caret above it.
     if (on && was !== kb + "px") editor?.revealCaret();
+    // The toolbar/menubar just moved with the keyboard: the fixed Cut/Copy/Paste bar must follow its selection.
+    requestAnimationFrame(() => requestAnimationFrame(() => placeSelBar()));
   };
   input.addEventListener("focus", phoneEditing);
   // A tap on a toolbar button may blur for a moment; re-check after focus settles.
@@ -2440,7 +2442,10 @@ function mountEditor(id: string, shareToken = ""): void {
     if (!show) return;
     const pt = editor.selectionPoint();
     const vv = window.visualViewport;
-    const topLimit = 80;
+    // Never cover the formatting toolbar: unpinned it sits above the page; pinned (typing) it rides on the keyboard.
+    const tb = document.querySelector("#toolbar")?.getBoundingClientRect();
+    const pinned = document.body.classList.contains("phone-editing");
+    const topLimit = pinned || !tb ? 80 : Math.max(80, tb.bottom + 4);
     const botLimit = (vv ? vv.offsetTop + vv.height : window.innerHeight) - (document.body.classList.contains("phone-editing") ? 56 : 8);
     const mid = pt.x;
     const width = bar.getBoundingClientRect().width || 280;
@@ -2516,19 +2521,26 @@ function mountEditor(id: string, shareToken = ""): void {
   }
 
   function actionsCut(): void {
-    void navigator.clipboard.writeText(editor.selectedPlain()).catch(() => undefined);
+    lastClip = editor.selectedPlain();
+    void navigator.clipboard.writeText(lastClip).catch(() => undefined);
     editor.insertText("");
   }
 
   function actionsCopy(): void {
-    void navigator.clipboard.writeText(editor.selectedPlain()).then(() => toast("Copied")).catch(() => toast("Allow clipboard access to copy"));
+    lastClip = editor.selectedPlain();
+    void navigator.clipboard.writeText(lastClip).then(() => toast("Copied")).catch(() => toast("Allow clipboard access to copy"));
   }
 
+  // Chrome Android only lets a page read the system clipboard behind a permission prompt; text copied or cut
+  // inside the editor is kept here so Paste works without it.
+  let lastClip = "";
   async function actionsPaste(): Promise<void> {
     try {
-      editor.paste("", await navigator.clipboard.readText());
+      const text = await navigator.clipboard.readText();
+      editor.paste("", text || lastClip);
     } catch {
-      toast("Allow clipboard access to paste");
+      if (lastClip) editor.paste("", lastClip);
+      else toast("Allow clipboard access to paste");
     }
   }
 
