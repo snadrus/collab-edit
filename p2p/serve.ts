@@ -47,8 +47,8 @@ export async function buildStatic(): Promise<void> {
     outdir: DIST,
     target: "es2022",
     legalComments: "none",
-    // Public sponsor + registry values (same defaults as FiFolders pages.yml). import.meta.env is
-    // accessed dynamically by @fifolders/sponsored-client, so the whole object must be inlined.
+    // Public sponsor + registry values (same defaults as TreFolders pages.yml). import.meta.env is
+    // accessed dynamically by @trefolders/sponsored-client, so the whole object must be inlined.
     define: {
       "process.env.NODE_ENV": '"production"',
       "import.meta.env": JSON.stringify({
@@ -175,5 +175,5 @@ server.on("upgrade", (req, socket, head) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`FiPen static host on http://${HOST}:${PORT}`);
+  console.log(`TrePen static host on http://${HOST}:${PORT}`);
 });

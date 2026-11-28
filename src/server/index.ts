@@ -358,5 +358,5 @@ server.on("upgrade", (req, socket, head) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`FiPen listening on http://${HOST}:${PORT}`);
+  console.log(`TrePen listening on http://${HOST}:${PORT}`);
 });

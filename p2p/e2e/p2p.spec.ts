@@ -83,7 +83,7 @@ test("guests wait read-only when the owner leaves", async ({ browser }) => {
   await guest.close();
 });
 
-test("save dialog shows the FiFolders registries and My Drive volume", async ({ page }) => {
+test("save dialog shows the TreFolders registries and My Drive volume", async ({ page }) => {
   await newDoc(page);
   await page.locator('[data-menu="file"]').click();
   await page.locator("#p2p-end").click();
@@ -182,7 +182,7 @@ test("outside sockets such as Nostr relays are real WebSockets", async ({ page }
   expect(native).toBe(true);
 });
 
-test("FiFolders saves only on Save, Cmd+S, or the dirty-only autosave", async ({ page }) => {
+test("TreFolders saves only on Save, Cmd+S, or the dirty-only autosave", async ({ page }) => {
   await page.addInitScript(() => {
     (window as unknown as { __p2pAutosaveMs: number }).__p2pAutosaveMs = 3000;
   });
@@ -191,7 +191,7 @@ test("FiFolders saves only on Save, Cmd+S, or the dirty-only autosave", async ({
   const status = page.locator("#status");
   const ops = () => page.evaluate(() => JSON.parse(localStorage.getItem("fifolders:ops") || "{}").ops || []);
   await expect(page.locator("#p2p-save")).toBeVisible();
-  // A FiFolders path with no stored piece is FiFolders' New document: "New, unsaved" until the first save (S12).
+  // A TreFolders path with no stored piece is TreFolders' New document: "New, unsaved" until the first save (S12).
   await expect(status).toHaveText("New, unsaved");
   // Status and Save sit to the right of the title.
   const [title, save] = await Promise.all([page.locator("#title").boundingBox(), page.locator("#p2p-save").boundingBox()]);
@@ -206,14 +206,14 @@ test("FiFolders saves only on Save, Cmd+S, or the dirty-only autosave", async ({
   const op = (await ops())[0];
   expect(op.kind).toBe("fel-save");
   expect(op.title).toBe("Renamed note");
-  await expect(status).toHaveText("Queued for FiFolders");
+  await expect(status).toHaveText("Queued for TreFolders");
   await page.evaluate(() => localStorage.setItem("fifolders:ops", JSON.stringify({ v: 1, ops: [] })));
   await expect(status).toHaveText("Saved to Filecoin");
   await page.keyboard.press("ControlOrMeta+s");
   await page.waitForTimeout(3500);
   expect(await ops()).toHaveLength(0);
   await page.evaluate(() => window.__editor!.insertText("!"));
-  await expect(status).toHaveText(/Unsaved changes|Queued for FiFolders/);
+  await expect(status).toHaveText(/Unsaved changes|Queued for TreFolders/);
   await expect.poll(async () => (await ops()).length, { timeout: 8000 }).toBe(1);
 });
 
@@ -317,7 +317,7 @@ test("touch selection shows a floating Comment bubble", async ({ browser }) => {
   await ctx.close();
 });
 
-test("guest names come from the wallet, the browser id, or the FiFolders display name", async ({ browser }) => {
+test("guest names come from the wallet, the browser id, or the TreFolders display name", async ({ browser }) => {
   const wallet = "0x4893FfF3611240fbB4Be68eFe4AA0Ec634279331";
   const names: string[] = [];
   for (let i = 0; i < 2; i++) {

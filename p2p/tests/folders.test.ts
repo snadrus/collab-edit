@@ -6,8 +6,8 @@ import {
   CALIBRATION_REGISTRY,
   FELANUMIO_DIR,
   FELARUMI_DIR,
-  FIGRID_DIR,
-  FIPEN_DIR,
+  TREGRID_DIR,
+  TREPEN_DIR,
   VOLUME_NAME,
   listSnapshots,
   memoryVolumeParts,
@@ -21,7 +21,7 @@ import {
 const OWNER = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
 
 describe("filecoin folders", () => {
-  it("uses the drive volume and the same registries as FiFolders", () => {
+  it("uses the drive volume and the same registries as TreFolders", () => {
     const mainnet = registryFor("mainnet");
     assert.equal(mainnet.address, "0x0ADf3E4fc709EAC4973Ca5D17FCfEB10eB7b01EB");
     assert.equal(mainnet.fromBlock, 6580537n);
@@ -51,8 +51,8 @@ describe("filecoin folders", () => {
 
     const volume = await openCalibrationVolume({ storage, registry, owner: OWNER });
     assert.equal(volume.name, VOLUME_NAME);
-    const docs = await listSnapshots(volume, FIPEN_DIR);
-    const sheets = await listSnapshots(volume, FIGRID_DIR);
+    const docs = await listSnapshots(volume, TREPEN_DIR);
+    const sheets = await listSnapshots(volume, TREGRID_DIR);
     assert.deepEqual(await listSnapshots(volume, FELARUMI_DIR), []);
     assert.deepEqual(await listSnapshots(volume, FELANUMIO_DIR), []);
     assert.deepEqual(docs.map((entry) => entry.path), [saved.path]);
@@ -80,8 +80,8 @@ describe("filecoin folders", () => {
   it("lists an empty folder as no files", async () => {
     const { storage, registry } = memoryVolumeParts(OWNER);
     const volume = await openVolume({ storage, registry, owner: OWNER, name: VOLUME_NAME });
-    assert.deepEqual(await listSnapshots(volume, FIPEN_DIR), []);
-    assert.deepEqual(await listSnapshots(volume, FIGRID_DIR), []);
+    assert.deepEqual(await listSnapshots(volume, TREPEN_DIR), []);
+    assert.deepEqual(await listSnapshots(volume, TREGRID_DIR), []);
     assert.deepEqual(await listSnapshots(volume, FELARUMI_DIR), []);
     assert.deepEqual(await listSnapshots(volume, FELANUMIO_DIR), []);
     assert.deepEqual(await volumeHistory(volume), []);
@@ -89,7 +89,7 @@ describe("filecoin folders", () => {
 });
 
 describe("Filecoin Drive names", () => {
-  it("FiPen and FiGrid saves carry Drive file name and folder metadata", async () => {
+  it("TrePen and TreGrid saves carry Drive file name and folder metadata", async () => {
     const { storage, registry } = memoryVolumeParts(OWNER);
     const enc = new TextEncoder();
     const doc = await saveSnapshot({ kind: "felarumi", title: "Notes", bytes: enc.encode("x".repeat(200)), owner: OWNER, storage, registry });
@@ -97,7 +97,7 @@ describe("Filecoin Drive names", () => {
     const meta = (storage as unknown as { metadata: Map<string, Record<string, string>> }).metadata;
     const docMeta = meta.get(doc.rootCid) ?? {};
     assert.equal(docMeta.label, "Notes.fipen");
-    assert.equal(docMeta.path, FIPEN_DIR.replace(/^\//, ""));
+    assert.equal(docMeta.path, TREPEN_DIR.replace(/^\//, ""));
     assert.equal(docMeta.version, undefined);
     assert.ok(!("version" in docMeta));
     assert.equal(meta.get(sheet.rootCid)?.label, "Budget.figrid");

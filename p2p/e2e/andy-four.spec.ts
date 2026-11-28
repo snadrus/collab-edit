@@ -1,5 +1,5 @@
 /**
- * Andy's four FiPen reports: spelling (Hunspell en_US), a guest's wallet save, guest highlighting, and the doc title.
+ * Andy's four TrePen reports: spelling (Hunspell en_US), a guest's wallet save, guest highlighting, and the doc title.
  * Real typing and clicks only; every test also fails on any caret/typing-offset mismatch.
  */
 import { expect, test, type Browser, type Page } from "playwright/test";
@@ -64,7 +64,7 @@ test("spelling: Hunspell en_US knows inflections and contractions, flags real ty
   await expect.poll(() => page.evaluate(() => (window as any).__editor.getText())).toContain("the ");
   await page.keyboard.type("The children's toys were happily organized. Running quickly, she didn't realize the analyses mattered. Note anwser goverment Zorblat.");
   await expect.poll(() => page.evaluate(() => (window as any).__editor.misspelled()), { timeout: 15_000 }).toEqual(["anwser", "goverment", "Zorblat"]);
-  await page.screenshot({ path: "/workspace/fipen-spell.png" });
+  await page.screenshot({ path: "/workspace/trepen-spell.png" });
   // Right-click the squiggled "anwser": the first suggestion is "answer".
   await page.keyboard.press("Control+End");
   for (let i = 0; i < "anwser goverment Zorblat.".length - 1; i++) await page.keyboard.press("ArrowLeft");
@@ -74,7 +74,7 @@ test("spelling: Hunspell en_US knows inflections and contractions, flags real ty
   await expect(menu).toBeVisible();
   await expect(menu.locator(".menu-label")).toHaveText("anwser");
   await expect(menu.locator("button").first()).toHaveText("answer");
-  await page.screenshot({ path: "/workspace/fipen-spell-menu.png" });
+  await page.screenshot({ path: "/workspace/trepen-spell-menu.png" });
   await menu.locator("button").first().click();
   await expect.poll(() => page.evaluate(() => (window as any).__editor.getText())).toContain("Note answer goverment");
   // Tools → Spelling: fix "goverment".
@@ -92,16 +92,16 @@ test("spelling: Hunspell en_US knows inflections and contractions, flags real ty
   await page.waitForFunction(() => (window as any).__editor?.ready === true);
   await page.waitForTimeout(1500);
   expect(await page.evaluate(() => (window as any).__editor.misspelled())).toEqual([]);
-  await page.screenshot({ path: "/workspace/fipen-spell-after-add.png" });
+  await page.screenshot({ path: "/workspace/trepen-spell-after-add.png" });
 });
 
-test("guest: share link drops the owner's FiFolders context; guest Save keeps a copy in the guest's own folders", async ({ browser }) => {
-  // The owner opened the doc from FiFolders (their own path, name, volume and wallet).
+test("guest: share link drops the owner's TreFolders context; guest Save keeps a copy in the guest's own folders", async ({ browser }) => {
+  // The owner opened the doc from TreFolders (their own path, name, volume and wallet).
   const ownerUrl = "/?wire=test&fifolders=1&path=%2FFiPen%2Fplan.fipen&name=plan.fipen&volume=default&owner=0x1111111111111111111111111111111111111111";
   const { owner, guest, link, close } = await pair(browser, ownerUrl);
   const params = new URL(link).searchParams;
   for (const key of ["fifolders", "path", "name", "volume", "owner"]) expect(params.has(key), key).toBe(false);
-  // The guest's wallet (mock EIP-1193) is the one that commits the guest's copy, through the guest's own FiFolders.
+  // The guest's wallet (mock EIP-1193) is the one that commits the guest's copy, through the guest's own TreFolders.
   await guest.evaluate(() => {
     (window as any).ethereum = { request: async (r: { method: string }) => (r.method.endsWith("ccounts") ? ["0x2222222222222222222222222222222222222222"] : "0x4cb2f") };
   });
@@ -141,7 +141,7 @@ test("guest highlighting: named carets and selections in stable per-person color
   const avatar = owner.locator("#avatars .avatar:not(.self)");
   await expect(avatar).toHaveAttribute("title", guestName);
   // Live rename over the wire: the label and avatar follow, the color stays.
-  // (The guest sets a display name in their FiFolders tab on the same site.)
+  // (The guest sets a display name in their TreFolders tab on the same site.)
   const folders = await guestCtx.newPage();
   await folders.goto("/?wire=test");
   await folders.evaluate(() => localStorage.setItem("fifolders:display-name", "Pat Guest"));
@@ -163,14 +163,14 @@ test("guest highlighting: named carets and selections in stable per-person color
   await owner.keyboard.press("Control+End");
   await expect(guest.locator(".remote-caret")).toHaveCount(1);
   await owner.locator(".remote-caret").hover();
-  await owner.screenshot({ path: "/workspace/fipen-guest-highlight.png" });
+  await owner.screenshot({ path: "/workspace/trepen-guest-highlight.png" });
   await noCaretMismatch(owner);
   await noCaretMismatch(guest);
   void link;
   await close();
 });
 
-test("title: a guest on an old link with the owner's FiFolders name does not rename the doc", async ({ browser }) => {
+test("title: a guest on an old link with the owner's TreFolders name does not rename the doc", async ({ browser }) => {
   const perms = { permissions: ["clipboard-read", "clipboard-write"] };
   const ownerCtx = await browser.newContext(perms);
   const owner = await ownerCtx.newPage();

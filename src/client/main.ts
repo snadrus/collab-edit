@@ -224,7 +224,7 @@ function docUrl(id: string): string {
 
 async function mountHome(): Promise<void> {
   (document.querySelector("#home") as HTMLElement).hidden = false;
-  document.title = "FiPen";
+  document.title = "TrePen";
   const recent = document.querySelector("#recent") as HTMLElement;
   const blank = document.querySelector("#blank") as HTMLButtonElement;
   blank.addEventListener("click", async () => {
@@ -296,7 +296,7 @@ function attachWallet(renameSelf: () => void): void {
     broken = !!hook.failed;
   } catch (err) {
     broken = true;
-    console.warn("FiPen: wallet unavailable", err);
+    console.warn("TrePen: wallet unavailable", err);
   }
   if (broken) walletNotice();
 }
@@ -482,7 +482,7 @@ function mountEditor(id: string, shareToken = ""): void {
     const size = document.querySelector("#size") as HTMLSelectElement;
     const sizeText = String(state.size);
     if ([...size.options].some((o) => o.value === sizeText)) size.value = sizeText;
-    document.title = (title.value || "Untitled document") + " - FiPen";
+    document.title = (title.value || "Untitled document") + " - TrePen";
     syncMode();
     syncSigned();
   };
@@ -654,7 +654,7 @@ function mountEditor(id: string, shareToken = ""): void {
 
   title.addEventListener("change", () => sendTitle());
   title.addEventListener("input", () => {
-    document.title = title.value + " - FiPen";
+    document.title = title.value + " - TrePen";
   });
   let titleTimer = 0;
   title.addEventListener("input", () => {
@@ -747,7 +747,7 @@ function mountEditor(id: string, shareToken = ""): void {
     citation: () => openCitation(),
     bibliography: () => editor.insertBibliography(),
     preferences: () => openPreferences(),
-    addons: () => openDialog("Add-ons", "FiPen does not run third-party add-ons or scripts."),
+    addons: () => openDialog("Add-ons", "TrePen does not run third-party add-ons or scripts."),
     "menu-search": () => openMenuSearch(),
     undo: () => editor.undo(),
     redo: () => editor.redo(),
@@ -1166,7 +1166,7 @@ function mountEditor(id: string, shareToken = ""): void {
 
   async function importFile(file: File): Promise<void> {
     const name = file.name.toLowerCase();
-    if (name.endsWith(".fipen") || name.endsWith(".felarumi") || name.endsWith(".json")) importBundle(fromFelarumi(await file.text()));
+    if (name.endsWith(".fipen") || name.endsWith(".trepen") || name.endsWith(".felarumi") || name.endsWith(".json")) importBundle(fromFelarumi(await file.text()));
     else if (name.endsWith(".docx")) editor.replaceDocument(await fromDocx(new Uint8Array(await file.arrayBuffer())));
     else if (name.endsWith(".md") || name.endsWith(".markdown")) editor.replaceDocument(fromMarkdown(await file.text()));
     else if (name.endsWith(".html") || name.endsWith(".htm")) editor.replaceDocument(fromHtml(await file.text()));

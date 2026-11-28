@@ -240,7 +240,7 @@ test("dropping a desktop image inserts it at the drop point, shows a drop caret,
     { x: caret.x - 40, y: caret.y + caret.height / 2 },
   );
   await expect(page.locator(".drop-caret")).toBeVisible();
-  await page.screenshot({ path: "/workspace/fipen-after-image-dropcaret.png" });
+  await page.screenshot({ path: "/workspace/trepen-after-image-dropcaret.png" });
   await dropFile(page, caret.x - 40, caret.y + caret.height / 2);
   await expect.poll(() => imageCount(page)).toBe(1);
   await expect(page.locator(".drop-caret")).toBeHidden();
@@ -258,7 +258,7 @@ test("dropping a desktop image inserts it at the drop point, shows a drop caret,
   });
   expect(prevented).toBe(true);
   expect(page.url()).toBe(url);
-  await page.screenshot({ path: "/workspace/fipen-after-image-drop.png" });
+  await page.screenshot({ path: "/workspace/trepen-after-image-drop.png" });
 });
 
 test("dragging an image from another page inserts it", async ({ page }) => {
@@ -321,7 +321,7 @@ test("toolbar image button picks a file; corner resize keeps the aspect ratio; i
   const after = (await firstImage(pa))!;
   expect(after.iw / after.ih).toBeCloseTo(img.iw / img.ih, 1);
   await expect.poll(async () => (await firstImage(pb))!.iw).toBe(after.iw);
-  await pa.screenshot({ path: "/workspace/fipen-after-image-resize.png" });
+  await pa.screenshot({ path: "/workspace/trepen-after-image-resize.png" });
   await ca.close();
   await cb.close();
 });
@@ -333,7 +333,7 @@ test("Home/End move to the start/end of the visual (wrapped) line, like Docs", a
   await page.evaluate((t) => (window as unknown as { __editor: { insertText: (t: string) => void } }).__editor.insertText(t), words);
   const sel = () => page.evaluate(() => (window as unknown as { __editor: { selection: () => { head: number } } }).__editor.selection().head);
   void ed;
-  // The canvas requests the text font on first draw; when it lands lines rewrap (and FiPen relayouts). Wait for it.
+  // The canvas requests the text font on first draw; when it lands lines rewrap (and TrePen relayouts). Wait for it.
   await page.waitForFunction(() => document.fonts.status === "loaded");
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   await page.keyboard.press("ControlOrMeta+Home");

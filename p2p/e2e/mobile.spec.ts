@@ -1,6 +1,6 @@
 import { expect, test } from "playwright/test";
 
-test("FiGrid on a phone: no horizontal page overflow; the grid is wider than the comments panel", async ({ page }) => {
+test("TreGrid on a phone: no horizontal page overflow; the grid is wider than the comments panel", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/sheets?wire=test");
   await page.locator("#blank").click();
@@ -12,7 +12,7 @@ test("FiGrid on a phone: no horizontal page overflow; the grid is wider than the
   expect(status.x + status.width).toBeLessThanOrEqual(390);
 });
 
-test("FiPen on a phone: text reflows to the screen width (readable size, no sideways scroll); the page size is unchanged", async ({ page }) => {
+test("TrePen on a phone: text reflows to the screen width (readable size, no sideways scroll); the page size is unchanged", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?wire=test");
   await page.locator("#blank").click();
@@ -23,7 +23,7 @@ test("FiPen on a phone: text reflows to the screen width (readable size, no side
   expect(pageBox.width).toBeLessThanOrEqual(390);
   expect(pageBox.width).toBeGreaterThan(300);
   expect(await page.evaluate(() => document.body.classList.contains("phone-fit"))).toBe(true);
-  await page.screenshot({ path: "/workspace/fipen-after-phone-reflow.png" });
+  await page.screenshot({ path: "/workspace/trepen-after-phone-reflow.png" });
   // Back to a desktop width: the real page returns.
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect.poll(async () => (await page.locator("#pages .page").first().boundingBox())!.width).toBeGreaterThan(700);

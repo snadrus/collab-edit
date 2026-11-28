@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Install packages/fil-folders, packages/fiperson, and packages/sponsored-client
+ * Install packages/fil-folders, packages/treperson, and packages/sponsored-client
  * from snadrus/filecoin-folders at the pinned commit.
  * The monorepo root depends on `workspace:*`, which npm cannot install, so this
  * checks out those packages, builds dist/, and leaves them in node_modules.
@@ -33,9 +33,9 @@ if (Number(process.versions.node.split(".")[0]) < 22) {
 
 const dest = path.join(root, "node_modules", "fil-folders");
 const stamp = path.join(dest, ".commit");
-const personDest = path.join(root, "node_modules", "fiperson");
+const personDest = path.join(root, "node_modules", "treperson");
 const personStamp = path.join(personDest, ".commit");
-const sponsoredDest = path.join(root, "node_modules", "@fifolders", "sponsored-client");
+const sponsoredDest = path.join(root, "node_modules", "@trefolders", "sponsored-client");
 const sponsoredStamp = path.join(sponsoredDest, ".commit");
 const fresh = (s, file) => fs.existsSync(s) && fs.readFileSync(s, "utf8").trim() === COMMIT && fs.existsSync(file);
 if (
@@ -49,7 +49,7 @@ if (
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "fil-folders-"));
 try {
   execFileSync("git", ["clone", "--filter=blob:none", "--sparse", "--depth", "1", REPO, tmp], { stdio: "inherit" });
-  execFileSync("git", ["sparse-checkout", "set", "packages/fil-folders", "packages/fiperson", "packages/sponsored-client", "deployments"], { cwd: tmp, stdio: "inherit" });
+  execFileSync("git", ["sparse-checkout", "set", "packages/fil-folders", "packages/treperson", "packages/sponsored-client", "deployments"], { cwd: tmp, stdio: "inherit" });
   const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: tmp, encoding: "utf8" }).trim();
   if (head !== COMMIT) {
     execFileSync("git", ["fetch", "--depth", "1", "origin", COMMIT], { cwd: tmp, stdio: "inherit" });
@@ -67,7 +67,7 @@ try {
   execFileSync(process.execPath, [tsc, "-p", "tsconfig.build.json"], { cwd: dest, stdio: "inherit" });
   fs.writeFileSync(stamp, COMMIT + "\n");
   fs.rmSync(personDest, { recursive: true, force: true });
-  fs.cpSync(path.join(tmp, "packages", "fiperson"), personDest, { recursive: true });
+  fs.cpSync(path.join(tmp, "packages", "treperson"), personDest, { recursive: true });
   execFileSync(process.execPath, [tsc, "-p", "tsconfig.build.json"], { cwd: personDest, stdio: "inherit" });
   fs.writeFileSync(personStamp, COMMIT + "\n");
   const sponsoredSrc = path.join(tmp, "packages", "sponsored-client");

@@ -1,10 +1,10 @@
 /**
- * FiPen @-mentions UI: the "Notify <name>?" sidebar and the person card. All data and sending come from
- * FiPerson (`fiperson/people` details, `fiperson/notify` notify); nothing is sent without the user's click.
+ * TrePen @-mentions UI: the "Notify <name>?" sidebar and the person card. All data and sending come from
+ * TrePerson (`treperson/people` details, `treperson/notify` notify); nothing is sent without the user's click.
  */
-import { details, personUrl } from "fiperson/people";
-import { notify, notifyChannelLabel } from "fiperson/notify";
-import { cachedIdentity } from "fiperson/view";
+import { details, personUrl } from "treperson/people";
+import { notify, notifyChannelLabel } from "treperson/notify";
+import { cachedIdentity } from "treperson/view";
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = ""): HTMLElementTagNameMap[K] {
   const n = document.createElement(tag);

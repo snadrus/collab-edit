@@ -58,7 +58,7 @@ export async function synapseAdapter(opts: {
   const client = opts.client ?? (await connectSynapse(network, opts.privateKey, opts.provider));
   return {
     async put(bytes: Uint8Array): Promise<string> {
-      // Same provider choice as FiFolders and the folder save: reuse the wallet's existing datasets
+      // Same provider choice as TreFolders and the folder save: reuse the wallet's existing datasets
       // (no new-dataset fee) and size the payment check for this upload.
       // Providers reject pieces under 127 bytes with a bare network error.
       if (bytes.byteLength < MIN_PIECE_BYTES) throw new Error(TOO_SMALL);
@@ -161,15 +161,15 @@ export function explainFilecoinError(err: unknown, network: FilecoinNetwork): st
   if (/returned no data|is not a contract|exit=\[33\]|reverted/.test(text) && /getclientdatasets|getproviders|0x$|no data/.test(text))
     return `The storage contracts did not answer on ${label}. Check that your wallet is on ${label} and try again.`;
   if (/allowance|approv|insufficient.*(funds|balance)|lockup|deposit|operator/.test(text))
-    return "Storage payments are not set up for this wallet. Open FiFolders, approve USDFC payments (deposit and operator approval), then save again.";
-  if (/session key|expired/.test(text)) return "Your FiFolders session key is missing or expired. Refresh it in the FiFolders account menu, then save again.";
+    return "Storage payments are not set up for this wallet. Open TreFolders, approve USDFC payments (deposit and operator approval), then save again.";
+  if (/session key|expired/.test(text)) return "Your TreFolders session key is missing or expired. Refresh it in the TreFolders account menu, then save again.";
   if (err instanceof Error && err.message === STALE_BUILD) return STALE_BUILD;
   return "Saving to Filecoin failed: " + (innerReason(err) || "unknown error").slice(0, 200);
 }
 
 export const UNANCHORED = "unanchored";
 
-export const STALE_BUILD = "FiPen was updated. Reload the page to continue.";
+export const STALE_BUILD = "TrePen was updated. Reload the page to continue.";
 
 /** True for the browser errors a lazy chunk gives when a deploy replaced its hashed file. */
 export function isChunkLoadError(err: unknown): boolean {

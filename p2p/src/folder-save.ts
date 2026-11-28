@@ -14,16 +14,16 @@ import {
   type Volume,
 } from "fil-folders";
 import type { Address, Hex } from "viem";
-import { DEFAULT_VOLUME, registryConfig, type ChainChoice } from "@fifolders/sponsored-client";
+import { DEFAULT_VOLUME, registryConfig, type ChainChoice } from "@trefolders/sponsored-client";
 import { withTransientRetry } from "./rpc-retry.ts";
 import { RPC_URLS, ensureWalletChain, lazy, type Eip1193Provider } from "./storage.ts";
 
-/** Same volume as FiFolders / Filecoin Drive. The registry key is keccak256(name). */
+/** Same volume as TreFolders / Filecoin Drive. The registry key is keccak256(name). */
 export const VOLUME_NAME = DEFAULT_VOLUME;
 
-export const FIPEN_DIR = "/FiPen";
-export const FIGRID_DIR = "/FiGrid";
-/** Legacy folders. New saves use /FiPen and /FiGrid. These stay listed. */
+export const TREPEN_DIR = "/FiPen";
+export const TREGRID_DIR = "/FiGrid";
+/** Legacy folders. New saves use /TrePen and /TreGrid. These stay listed. */
 export const FELARUMI_DIR = "/Felarumi";
 export const FELANUMIO_DIR = "/Felanumio";
 
@@ -42,7 +42,7 @@ export function registryFor(network: "mainnet" | "calibration"): { address: Addr
 
 export function snapshotPath(kind: "felarumi" | "felanumio", title: string): string {
   const clean = title.replace(/[\\/\u0000]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120) || "Untitled";
-  const dir = kind === "felarumi" ? FIPEN_DIR : FIGRID_DIR;
+  const dir = kind === "felarumi" ? TREPEN_DIR : TREGRID_DIR;
   const ext = kind === "felarumi" ? ".fipen" : ".figrid";
   return `${dir}/${clean}${ext}`;
 }
@@ -54,7 +54,7 @@ export interface SaveResult {
   version: bigint;
 }
 
-/** Write a snapshot into the FiFolders volume and compare-and-swap the registry head. */
+/** Write a snapshot into the TreFolders volume and compare-and-swap the registry head. */
 export async function saveSnapshot(opts: {
   kind: "felarumi" | "felanumio";
   title: string;

@@ -1,4 +1,4 @@
-/** FiPen/FiGrid person wiring. All names, identity reads and avatars come from FiPerson (`fiperson/view`). */
+/** TrePen/TreGrid person wiring. All names, identity reads and avatars come from TrePerson (`treperson/view`). */
 import {
   CALIBRATION_REGISTRY,
   CALIBRATION_RPC,
@@ -13,9 +13,9 @@ import {
   resolveDisplayName,
   resolveIdentity,
   type ResolvedIdentity,
-} from "fiperson/view";
+} from "treperson/view";
 
-export { WALLET_KEY, avatarInnerHtml, cachedIdentity, guestName, resolveDisplayName } from "fiperson/view";
+export { WALLET_KEY, avatarInnerHtml, cachedIdentity, guestName, resolveDisplayName } from "treperson/view";
 
 export function myWallet(): string | null {
   try {
@@ -161,7 +161,7 @@ export function safeOff(provider: unknown, event: string, fn: (value: unknown) =
  * Wallet account or network switch: restart the person in place (no reload, no prompt).
  * accountsChanged → remember the new wallet (or forget it), re-read its identity, call `onChange`.
  * chainChanged → `onChange` too (the network decides which identity registry is read). Also follows
- * another tab (FiFolders) writing the wallet key. Listens on `window.ethereum` and on every EIP-6963
+ * another tab (TreFolders) writing the wallet key. Listens on `window.ethereum` and on every EIP-6963
  * announced provider. Never throws: a broken wallet only loses live switching. Returns a test hook
  * that applies a change directly; `.failed` is true when `window.ethereum` threw on subscribe.
  */

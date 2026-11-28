@@ -1,7 +1,7 @@
 import { expect, test } from "playwright/test";
 
 type Ed = { getText(): string; paraAt(i: number): { list?: string } };
-test("FiPen autolist like Docs: '* ' / '- ' start a bulleted list, '1. ' a numbered one; not mid-line", async ({ page }) => {
+test("TrePen autolist like Docs: '* ' / '- ' start a bulleted list, '1. ' a numbered one; not mid-line", async ({ page }) => {
   await page.goto("/?wire=test");
   await page.locator("#blank").click();
   await page.waitForFunction(() => (window as unknown as { __editor?: { ready: boolean } }).__editor?.ready === true && location.hash.length > 1);
