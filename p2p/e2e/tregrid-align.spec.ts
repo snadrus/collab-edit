@@ -1,6 +1,6 @@
 import { expect, test } from "playwright/test";
 
-test("FiGrid default alignment like Sheets: numbers/dates right, TRUE/FALSE center, text left; explicit Left wins", async ({ page }) => {
+test("TreGrid default alignment like Sheets: numbers/dates right, TRUE/FALSE center, text left; explicit Left wins", async ({ page }) => {
   await page.goto("/sheets?wire=test");
   await page.locator("#blank").click();
   await page.waitForFunction(() => (window as unknown as { __sheet?: { ready: boolean } }).__sheet?.ready === true && location.hash.length > 1);
@@ -12,5 +12,5 @@ test("FiGrid default alignment like Sheets: numbers/dates right, TRUE/FALSE cent
   await page.locator("#grid").click({ position: { x: 80, y: 40 } });
   await page.locator("#align").selectOption("left");
   expect(await align(0)).toBe("left");
-  await page.screenshot({ path: "/workspace/overnight-figrid-align.png" });
+  await page.screenshot({ path: "/workspace/overnight-tregrid-align.png" });
 });

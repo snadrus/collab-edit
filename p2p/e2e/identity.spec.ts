@@ -32,16 +32,16 @@ async function openDoc(page: Page): Promise<void> {
   await page.waitForFunction(() => (window as unknown as { __editor?: { ready: boolean } }).__editor?.ready === true && location.hash.length > 1);
 }
 
-test("FiPen: no identity -> clicking your name opens 'Configure your identity' linking to /identity/ with a return URL", async ({ browser }) => {
+test("TrePen: no identity -> clicking your name opens 'Configure your identity' linking to /identity/ with a return URL", async ({ browser }) => {
   const ctx = await browser.newContext();
   await setup(ctx, null);
   const page = await ctx.newPage();
   await openDoc(page);
   await expect(page.locator("#name-btn")).toHaveText(/^[A-Z][a-z]+ [A-Z][a-z]+$/);
   // No emoji: your avatar is the wallet's deterministic pixel art.
-  await expect(page.locator("#avatars .avatar.self svg.fiperson-pixel")).toHaveCount(1);
+  await expect(page.locator("#avatars .avatar.self svg.treperson-pixel")).toHaveCount(1);
   await expectCentered(page.locator("#avatars .avatar.self"));
-  await page.locator("#avatars .avatar.self").screenshot({ path: test.info().outputPath("fipen-avatar.png") });
+  await page.locator("#avatars .avatar.self").screenshot({ path: test.info().outputPath("trepen-avatar.png") });
   await page.locator("#name-btn").click();
   const pop = page.locator("#identity-pop");
   await expect(pop).toContainText("Configure your identity");
@@ -58,7 +58,7 @@ test("FiPen: no identity -> clicking your name opens 'Configure your identity' l
   await ctx.close();
 });
 
-test("FiPen: with identity -> name and avatar come from it; pop-up shows it with Edit", async ({ browser }) => {
+test("TrePen: with identity -> name and avatar come from it; pop-up shows it with Edit", async ({ browser }) => {
   const ctx = await browser.newContext();
   await setup(ctx, { v: 1, schema: "fil-identity/profile", address: WALLET, displayName: "Andy Jackson", avatar: { emoji: "🦊", color: "#1a73e8" }, bio: "Hi", updatedAt: "2026-11-02T00:00:00Z" });
   const page = await ctx.newPage();
@@ -71,7 +71,7 @@ test("FiPen: with identity -> name and avatar come from it; pop-up shows it with
   await ctx.close();
 });
 
-test("FiPen: a peer sees the resolved identity name", async ({ browser }) => {
+test("TrePen: a peer sees the resolved identity name", async ({ browser }) => {
   const a = await browser.newContext();
   await setup(a, { v: 1, schema: "fil-identity/profile", address: WALLET, displayName: "Andy Jackson", updatedAt: "2026-11-02T00:00:00Z" });
   const pa = await a.newPage();
@@ -85,21 +85,21 @@ test("FiPen: a peer sees the resolved identity name", async ({ browser }) => {
   await b.close();
 });
 
-test("FiGrid: clicking your avatar opens the identity pop-up", async ({ browser }) => {
+test("TreGrid: clicking your avatar opens the identity pop-up", async ({ browser }) => {
   const ctx = await browser.newContext();
   await setup(ctx, null);
   const page = await ctx.newPage();
   await page.goto("/sheets?wire=test");
   await page.locator("#blank").click();
   await page.waitForFunction(() => (window as unknown as { __sheet?: { ready: boolean } }).__sheet?.ready === true && location.hash.length > 1);
-  await expect(page.locator("[data-testid=self-avatar] svg.fiperson-pixel")).toHaveCount(1);
+  await expect(page.locator("[data-testid=self-avatar] svg.treperson-pixel")).toHaveCount(1);
   await expectCentered(page.getByTestId("self-avatar"));
   await page.getByTestId("self-avatar").click();
   await expect(page.locator("#identity-pop")).toContainText("Configure your identity");
   await ctx.close();
 });
 
-test("FiPen: wallet account switch renames you in place (no reload, no prompt); chain switch keeps the doc", async ({ browser }) => {
+test("TrePen: wallet account switch renames you in place (no reload, no prompt); chain switch keeps the doc", async ({ browser }) => {
   const OTHER = "0x4444444444444444444444444444444444444444";
   const ctx = await browser.newContext();
   await ctx.addInitScript(

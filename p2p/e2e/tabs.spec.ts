@@ -61,7 +61,7 @@ test("S80 tabs: add, type into each tab separately, rename, outline under each t
   await expect(panel.locator('li[data-tab] .toc-list').first().getByTestId("toc-entry")).toHaveText(["Overview", "Goals"]);
   await panel.getByTestId("toc-entry").filter({ hasText: "Goals" }).click();
   await expect(panel.locator(".tab-row.current .tab-name")).toHaveText("Tab 1");
-  await page.screenshot({ path: "/workspace/fipen-tabs.png" });
+  await page.screenshot({ path: "/workspace/trepen-tabs.png" });
   await page.keyboard.type("!!");
   expect((await tabs(page))[0].text).toContain("!!Goals");
   await expect(panel.locator(".toc-list button.active")).toHaveText("!!Goals");
@@ -167,7 +167,7 @@ test("S83 tabs on a phone: sidebar is a drawer, picking a tab closes it", async 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(1);
   await page.locator("#tabs-toggle").click();
-  await page.screenshot({ path: "/workspace/fipen-tabs-phone.png" });
+  await page.screenshot({ path: "/workspace/trepen-tabs-phone.png" });
   await ctx.close();
 });
 
@@ -202,7 +202,7 @@ for (const [label, viewport] of [["desktop", { width: 1280, height: 800 }], ["ph
     expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
     await list.evaluate((el) => (el.scrollTop = el.scrollHeight));
     await expect(panel.getByTestId("toc-entry").filter({ hasText: "Section 30" })).toBeInViewport();
-    await page.screenshot({ path: `/workspace/fipen-sidebar-local-${label}.png` });
+    await page.screenshot({ path: `/workspace/trepen-sidebar-local-${label}.png` });
     if (label === "desktop") {
       // Typing still lands where the caret is, with the sidebar open.
       await page.locator("#pages .page").first().click({ position: { x: 200, y: 150 } });

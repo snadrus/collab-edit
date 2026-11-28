@@ -7,8 +7,8 @@ import { getBlob, listRecords, loadRecord, putBlob, saveRecord } from "./idb.ts"
 import {
   FELANUMIO_DIR,
   FELARUMI_DIR,
-  FIGRID_DIR,
-  FIPEN_DIR,
+  TREGRID_DIR,
+  TREPEN_DIR,
   listSnapshots,
   openDriveVolume,
   registryFor,
@@ -27,7 +27,7 @@ import {
   settleReturnedCheckout,
   signIn,
   type Identity,
-} from "@fifolders/sponsored-client";
+} from "@trefolders/sponsored-client";
 import { DEFAULT_NETWORK, commpAdapter, commpOf, fileAdapter, ipfsAdapter, explainFilecoinError, innerReason, isChunkLoadError, lazy, STALE_BUILD, normalizeNetwork, savedVersionUrls, walletNetwork, warmSigningModules, synapseAdapter, type FilecoinNetwork, type StorageAdapter, type SynapseLike } from "./storage.ts";
 import type { Wire } from "./wire.ts";
 import { installGuestCopy, receiveCopy } from "./guest-copy.ts";
@@ -219,8 +219,8 @@ async function connectWire(room: string, secret: string): Promise<Wire> {
   return connectTrystero(room, secret);
 }
 
-/** Asks the FiFolders tab that opened this file for its bytes (same origin; works for encrypted volumes too). */
-function askFiFolders(cid: string, path: string, timeoutMs = 4000): Promise<Uint8Array | null> {
+/** Asks the TreFolders tab that opened this file for its bytes (same origin; works for encrypted volumes too). */
+function askTreFolders(cid: string, path: string, timeoutMs = 4000): Promise<Uint8Array | null> {
   return new Promise((resolve) => {
     let channel: BroadcastChannel;
     try {
@@ -242,7 +242,7 @@ function askFiFolders(cid: string, path: string, timeoutMs = 4000): Promise<Uint
     };
     const ask = () => channel.postMessage({ want: cid, path, nonce });
     ask();
-    // FiFolders may still be loading its tree; ask again until the timeout.
+    // TreFolders may still be loading its tree; ask again until the timeout.
     const again = window.setInterval(ask, 700);
     const timer = window.setTimeout(() => done(null), timeoutMs);
   });
@@ -253,7 +253,7 @@ async function readSavedVersion(): Promise<Record<string, unknown> | null> {
   const cid = params.get("cid") || params.get("pieceCid") || "";
   if (!cid) return null;
   let bytes = await getBlob(cid).catch(() => null);
-  if (!bytes && params.get("fifolders") === "1") bytes = await askFiFolders(cid, params.get("path") || "");
+  if (!bytes && params.get("fifolders") === "1") bytes = await askTreFolders(cid, params.get("path") || "");
   for (const url of bytes ? [] : savedVersionUrls(cid, params.get("owner") || "", currentNetwork())) {
     try {
       const res = await fetch(url);
@@ -279,8 +279,8 @@ function showStale(err: unknown): void {
   const bar = document.querySelector("#p2p-wait") as HTMLElement | null;
   if (!bar) return;
   bar.hidden = false;
-  const app = location.pathname.includes("/figrid") || new URLSearchParams(location.search).get("spa")?.startsWith("/s/") ? "FiGrid" : "FiPen";
-  bar.textContent = stale ? STALE_BUILD.replace("FiPen", app) + " " : "Could not connect. ";
+  const app = location.pathname.includes("/tregrid") || location.pathname.includes("/figrid") || new URLSearchParams(location.search).get("spa")?.startsWith("/s/") ? "TreGrid" : "TrePen";
+  bar.textContent = stale ? STALE_BUILD.replace("TrePen", app) + " " : "Could not connect. ";
   const button = document.createElement("button");
   button.type = "button";
   button.id = "p2p-reload";
@@ -300,7 +300,7 @@ function noticeCopy(from: string): void {
       "position:fixed;right:16px;bottom:16px;z-index:50;max-width:340px;background:#fff;color:#202124;border:1px solid #dadce0;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.15);padding:12px 14px;font:14px/1.4 system-ui,sans-serif";
     document.body.append(el);
   }
-  el.textContent = `${from} saved a copy while you were away. Find it in FiFolders under Participant copies. `;
+  el.textContent = `${from} saved a copy while you were away. Find it in TreFolders under Participant copies. `;
   const ok = document.createElement("button");
   ok.type = "button";
   ok.textContent = "OK";
@@ -347,7 +347,7 @@ async function hostDoc(sock: AppSocket, wire: Wire, id: string): Promise<void> {
     void saveRecord({ key: "doc:" + id, kind: "doc", id, title: record.title, updated: Date.now(), rev: record.rev, data: record });
   });
   if (docSession.server.rev === 0 && !data?.snapshot) {
-    // Opened from a saved piece (?cid= or FiFolders' ?pieceCid=): start from its content.
+    // Opened from a saved piece (?cid= or TreFolders' ?pieceCid=): start from its content.
     const parsed = (await readSavedVersion()) as { snapshot?: Snapshot; title?: string; contentCid?: string; threads?: Thread[] } | null;
     if (parsed?.snapshot) docSession.replace(parsed.snapshot, parsed.title, parsed.contentCid, parsed.threads);
   }
@@ -728,7 +728,7 @@ async function exportActive(saveDownload = false): Promise<string> {
   const cid = await files.put(bytes);
   await putBlob(cid, bytes);
   setCid(cid);
-  if (saveDownload) download(bytes, docSession ? "fipen.json" : "figrid.json");
+  if (saveDownload) download(bytes, docSession ? "trepen.json" : "tregrid.json");
   return raw;
 }
 
@@ -781,7 +781,7 @@ async function openSponsoredDrive(network: FilecoinNetwork, kind: "restore" | "s
   if (kind === "restore" || kind === "saved") {
     const session = await restore(network);
     if (session) return session;
-    if (kind === "restore") throw new Error("No FiFolders session on this device. Save with your passkey, or use Advanced to connect a wallet.");
+    if (kind === "restore") throw new Error("No TreFolders session on this device. Save with your passkey, or use Advanced to connect a wallet.");
   }
   let identity: Identity;
   if (kind === "wallet") {
@@ -794,7 +794,7 @@ async function openSponsoredDrive(network: FilecoinNetwork, kind: "restore" | "s
   } else {
     let key = kind === "saved" || kind === "restore" ? loadPasskey() : null;
     if (kind === "existing" || (!key && kind !== "new")) key = await existingPasskey(network);
-    if (kind === "new" || !key) key = await createPasskey("FiFolders");
+    if (kind === "new" || !key) key = await createPasskey("TreFolders");
     if (!key) throw new Error("No passkey was created.");
     savePasskey(key);
     identity = { kind: "passkey", key };
@@ -849,14 +849,14 @@ function installUi(): void {
   const dialog = document.createElement("div");
   dialog.id = "p2p-dialog";
   dialog.hidden = true;
-  dialog.innerHTML = `<div class="card"><h2>Save this session</h2><p>Saves to the same Filecoin Drive volume as FiFolders (“My Drive”).</p>
+  dialog.innerHTML = `<div class="card"><h2>Save this session</h2><p>Saves to the same Filecoin Drive volume as TreFolders (“My Drive”).</p>
     <label><input type="radio" name="p2p-net" value="mainnet" checked> Filecoin mainnet</label>
     <label><input type="radio" name="p2p-net" value="calibration"> Calibration testnet</label>
     <p id="p2p-registry"></p>
     <button type="button" id="p2p-passkey">Save with your passkey</button>
     <p class="note"><button type="button" id="p2p-passkey-existing" class="text">Use an existing passkey</button></p>
     <details id="p2p-advanced"><summary>Advanced</summary>
-      <p>Use a browser wallet or a key. On a sponsored network the file is still stored under your FiFolders storage account.</p>
+      <p>Use a browser wallet or a key. On a sponsored network the file is still stored under your TreFolders storage account.</p>
       <button type="button" id="p2p-wallet">Connect wallet</button>
       <input id="p2p-key" type="password" placeholder="Or paste a private key" autocomplete="off">
       <button type="button" id="p2p-key-save">Save with key</button>
@@ -1027,12 +1027,12 @@ function installUi(): void {
       });
     }
     clearBrowser();
-    const docs = [...(await listSnapshots(volume, FIPEN_DIR)), ...(await listSnapshots(volume, FELARUMI_DIR))];
-    const sheets = [...(await listSnapshots(volume, FIGRID_DIR)), ...(await listSnapshots(volume, FELANUMIO_DIR))];
+    const docs = [...(await listSnapshots(volume, TREPEN_DIR)), ...(await listSnapshots(volume, FELARUMI_DIR))];
+    const sheets = [...(await listSnapshots(volume, TREGRID_DIR)), ...(await listSnapshots(volume, FELANUMIO_DIR))];
     const files = [...docs, ...sheets].filter((entry) => entry.type === "file");
     if (!files.length) {
       const empty = document.createElement("p");
-      empty.textContent = "No files in /FiPen, /FiGrid, /Felarumi, or /Felanumio";
+      empty.textContent = "No files in /TrePen, /TreGrid, /Felarumi, or /Felanumio";
       filesEl.append(empty);
     }
     for (const entry of files) {
@@ -1052,7 +1052,7 @@ function installUi(): void {
       filesEl.append(button);
     }
     await paintHistory(volume);
-    status.textContent = files.length ? "Choose a file" : "No files in /FiPen, /FiGrid, /Felarumi, or /Felanumio";
+    status.textContent = files.length ? "Choose a file" : "No files in /TrePen, /TreGrid, /Felarumi, or /Felanumio";
   }
 }
 
@@ -1153,8 +1153,8 @@ const SAVE_TEXT: Record<SaveState, string> = {
   saved: "Saved to Filecoin",
   dirty: "Unsaved changes",
   saving: "Saving…",
-  // Embedded: FiFolders owns the commit; "Saved to Filecoin" waits for its on-chain confirmation.
-  queued: "Queued for FiFolders",
+  // Embedded: TreFolders owns the commit; "Saved to Filecoin" waits for its on-chain confirmation.
+  queued: "Queued for TreFolders",
   failed: "Save failed",
 };
 
@@ -1228,7 +1228,7 @@ function installSaveButton(save: () => void): void {
   );
 }
 
-/** The owner's session came back from this browser's own store (a reload), not fresh from FiFolders. */
+/** The owner's session came back from this browser's own store (a reload), not fresh from TreFolders. */
 let restoredSession = false;
 
 /** A guest (no local session): Save keeps a copy in the guest's own folders, committed with their own wallet. */
@@ -1276,8 +1276,8 @@ function syncSessionTitle(title: string): void {
 const DEFAULT_TITLES = new Set(["", "Untitled document", "Untitled spreadsheet", "Untitled"]);
 
 /**
- * The name FiFolders wants on open, or "" to keep the document's own title. The document's title is the source of
- * truth (like Docs); FiFolders' name wins only on a fresh open, for a doc with no title yet, or after a rename done in
+ * The name TreFolders wants on open, or "" to keep the document's own title. The document's title is the source of
+ * truth (like Docs); TreFolders' name wins only on a fresh open, for a doc with no title yet, or after a rename done in
  * the folders since this editor last saved. A stale `?name=` (reloaded tab, old link) never puts an old title back.
  */
 function folderName(path: string, urlName: string, own: string): string {
@@ -1287,7 +1287,7 @@ function folderName(path: string, urlName: string, own: string): string {
   } catch {
     alias = undefined;
   }
-  const strip = (file: string) => (file.split("/").pop() || "").replace(/\.(felarumi|felanumio|fipen|figrid)$/i, "");
+  const strip = (file: string) => (file.split("/").pop() || "").replace(/\.(felarumi|felanumio|fipen|figrid|trepen|tregrid)$/i, "");
   if (alias?.path) {
     const current = strip(alias.path);
     return current && current !== (alias.title || "").trim() ? current : "";
@@ -1301,7 +1301,7 @@ function keepUrlName(title: string, params: URLSearchParams): void {
   const clean = title.trim();
   const name = params.get("name") || "";
   if (!clean || !name) return;
-  const ext = (name.match(/\.(felarumi|felanumio|fipen|figrid)$/i) || [""])[0];
+  const ext = (name.match(/\.(felarumi|felanumio|fipen|figrid|trepen|tregrid)$/i) || [""])[0];
   if (name === clean + ext) return;
   params.set("name", clean + ext);
   const url = new URL(location.href);
@@ -1319,7 +1319,7 @@ function installSaveFlow(): void {
   let baseTitle = "";
   let sent = "";
   let sentTitle = "";
-  // A new embedded doc that FiFolders has never confirmed: any content is unsaved, even after a reload.
+  // A new embedded doc that TreFolders has never confirmed: any content is unsaved, even after a reload.
   let neverSaved = false;
   const readOps = (): { id?: string; kind?: string; path?: string; stage?: string; status?: string; content?: string }[] => {
     try {
@@ -1329,10 +1329,10 @@ function installSaveFlow(): void {
       return [];
     }
   };
-  // Only this editor's own row: FiFolders' "Save pending" placeholder for the same path has no content and is not ours.
-  // Only this editor's own row: FiFolders' "Save pending" placeholder for the same path has no content and is not ours.
+  // Only this editor's own row: TreFolders' "Save pending" placeholder for the same path has no content and is not ours.
+  // Only this editor's own row: TreFolders' "Save pending" placeholder for the same path has no content and is not ours.
   const ownOp = () => readOps().find((item) => item.id === id);
-  // Embedded docs remember what FiFolders last confirmed, so a reload still knows saved from unsaved.
+  // Embedded docs remember what TreFolders last confirmed, so a reload still knows saved from unsaved.
   const savedKey = "fipen:saved:" + path;
   const savedHash = (): string => {
     try {
@@ -1364,7 +1364,7 @@ function installSaveFlow(): void {
     if (embedded) {
       const op = ownOp();
       if (sent && (!op || op.stage === "saved" || op.stage === "done" || op.status === "done")) {
-        // FiFolders drops the op once the bytes are in the volume.
+        // TreFolders drops the op once the bytes are in the volume.
         rememberSaved(sent, sentTitle);
         sent = "";
       } else if (op && (op.status === "error" || op.stage === "error" || op.stage === "interrupted")) return "failed";
@@ -1379,8 +1379,8 @@ function installSaveFlow(): void {
     }
     if (!dirty(raw)) {
       if (filecoinMark.saved || savedHash()) return "saved";
-      // "New, unsaved" until the first Filecoin save: a fresh standalone doc, or a FiFolders New doc
-      // (embedded with a path but no stored piece yet). An existing FiFolders file opens with its pieceCid.
+      // "New, unsaved" until the first Filecoin save: a fresh standalone doc, or a TreFolders New doc
+      // (embedded with a path but no stored piece yet). An existing TreFolders file opens with its pieceCid.
       return params.get("cid") || params.get("pieceCid") ? "clean" : "fresh";
     }
     return "dirty";
@@ -1423,7 +1423,7 @@ function installSaveFlow(): void {
       channel.postMessage({ v: 1 });
       channel.close();
     } catch {
-      // The storage write is enough for the FiFolders tab.
+      // The storage write is enough for the TreFolders tab.
     }
     paint();
   };
@@ -1470,8 +1470,8 @@ function installSaveFlow(): void {
   });
   const tick = () => {
     const title = document.querySelector("#title") as HTMLInputElement | null;
-    const name = (params.get("name") || "").replace(/\.(felarumi|felanumio|fipen|figrid)$/i, "");
-    // Only the owner's own FiFolders tab names the document, once, when it opens. A guest never renames it from a
+    const name = (params.get("name") || "").replace(/\.(felarumi|felanumio|fipen|figrid|trepen|tregrid)$/i, "");
+    // Only the owner's own TreFolders tab names the document, once, when it opens. A guest never renames it from a
     // URL, and a title the user already typed is never put back to the file name.
     if (title && !title.dataset.typed) {
       title.addEventListener("input", (event) => {
@@ -1511,7 +1511,7 @@ function installSaveFlow(): void {
     if (!raw || baseRaw) return;
     baseRaw = raw;
     neverSaved = embedded && !params.get("pieceCid") && !params.get("cid");
-    const name = (params.get("name") || "").replace(/\.(felarumi|felanumio|fipen|figrid)$/i, "");
+    const name = (params.get("name") || "").replace(/\.(felarumi|felanumio|fipen|figrid|trepen|tregrid)$/i, "");
     baseTitle = embedded && name ? name : activeTitle();
     paint();
   };

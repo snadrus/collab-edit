@@ -44,7 +44,7 @@ export interface RemoteCaret {
   color: string;
   anchor: number;
   head: number;
-  /** Peer's wallet, when it shares one (FiPerson @-mention suggestions). */
+  /** Peer's wallet, when it shares one (TrePerson @-mention suggestions). */
   addr?: string;
 }
 
@@ -488,7 +488,7 @@ export class Editor {
     if (!problem) return "";
     this.caretStats.mismatches++;
     this.caretStats.last = `${reason}: ${problem}`;
-    console.warn("FiPen caret desync", { reason, problem, head: this.head, anchor: this.anchor, tab: this.tabId, mismatches: this.caretStats.mismatches });
+    console.warn("TrePen caret desync", { reason, problem, head: this.head, anchor: this.anchor, tab: this.tabId, mismatches: this.caretStats.mismatches });
     const w = window as unknown as { __caretStrict?: boolean; __caretErrors?: string[] };
     if (w.__caretStrict) (w.__caretErrors ??= []).push(this.caretStats.last);
     // Resync the screen from the model: show the tab that holds the caret, then redraw.

@@ -39,7 +39,7 @@ function bookUrl(id: string): string {
     hash = "";
   }
   const base = hostBase();
-  const prefix = base.endsWith("/felanumio") || base.endsWith("/figrid") ? base : base + "/sheets";
+  const prefix = base.endsWith("/felanumio") || base.endsWith("/tregrid") || base.endsWith("/figrid") ? base : base + "/sheets";
   return withKeptQuery(prefix + "/b/" + id, hash);
 }
 
@@ -159,8 +159,8 @@ function mount(id: string, share: string): void {
   const send = (msg: unknown) => {
     if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
   };
-  /** Browser tab reads "<title> - FiGrid", like "<title> - Google Sheets". */
-  const syncTabTitle = () => { document.title = (title.value.trim() || "Untitled spreadsheet") + " - FiGrid"; };
+  /** Browser tab reads "<title> - TreGrid", like "<title> - Google Sheets". */
+  const syncTabTitle = () => { document.title = (title.value.trim() || "Untitled spreadsheet") + " - TreGrid"; };
   syncTabTitle();
   // Local undo/redo for cell edits (values and styles), like Sheets' Ctrl+Z / Ctrl+Y. Row/column/sheet
   // changes (ours or a peer's) shift coordinates, so they clear the history rather than undo the wrong cell.
@@ -1069,7 +1069,7 @@ function mount(id: string, share: string): void {
     formula.focus();
   });
 
-  // Emacs keys while editing a cell (same "fipen:emacs-keys" setting as FiPen; default on for Mac).
+  // Emacs keys while editing a cell (same "fipen:emacs-keys" setting as TrePen; default on for Mac).
   let killed = "";
   formula.addEventListener("keydown", (ev) => {
     const saved = localStorage.getItem("fipen:emacs-keys");
@@ -1187,15 +1187,15 @@ function mount(id: string, share: string): void {
     }
     return out;
   }
-  /** HTML table of shown values; FiGrid-to-FiGrid paste reads the raw cells (formulas) from data attributes. */
+  /** HTML table of shown values; TreGrid-to-TreGrid paste reads the raw cells (formulas) from data attributes. */
   function copyHtml(): string {
     const box = bounds();
     const raw = selectionGrid();
     const vis = selectionShown();
     return `<table data-figrid-origin="${box.r1},${box.c1}">` + vis.map((row, i) => "<tr>" + row.map((value, j) => `<td data-figrid-raw="${esc(raw[i][j])}">${esc(value)}</td>`).join("") + "</tr>").join("") + "</table>";
   }
-  /** Raw cells from a FiGrid copy, formulas shifted to the paste position like Sheets; null for other sources. */
-  function figridPaste(html: string): string[][] | null {
+  /** Raw cells from a TreGrid copy, formulas shifted to the paste position like Sheets; null for other sources. */
+  function tregridPaste(html: string): string[][] | null {
     if (!html.includes("data-figrid-origin")) return null;
     const doc = new DOMParser().parseFromString(html, "text/html");
     const table = doc.querySelector("table[data-figrid-origin]");
@@ -1209,7 +1209,7 @@ function mount(id: string, share: string): void {
       return raw.startsWith("=") ? shiftFormula(raw, dr, dc) : raw;
     }));
   }
-  /** Paste raw FiGrid cells verbatim (no CSV/number conversion of formulas). */
+  /** Paste raw TreGrid cells verbatim (no CSV/number conversion of formulas). */
   function pasteRaw(grid: string[][]): void {
     editing = false;
     const origin = bounds();
@@ -1358,7 +1358,7 @@ function mount(id: string, share: string): void {
         try {
           for (const item of await navigator.clipboard.read()) {
             if (!item.types.includes("text/html")) continue;
-            const own = figridPaste(await (await item.getType("text/html")).text());
+            const own = tregridPaste(await (await item.getType("text/html")).text());
             if (own) return pasteRaw(own);
           }
         } catch {
@@ -1421,7 +1421,7 @@ function mount(id: string, share: string): void {
     if (!data) return;
     const html = data.getData("text/html");
     const plain = data.getData("text/plain");
-    const own = html ? figridPaste(html) : null;
+    const own = html ? tregridPaste(html) : null;
     if (own && own.length) {
       ev.preventDefault();
       pasteRaw(own);
@@ -1600,7 +1600,7 @@ function mount(id: string, share: string): void {
     try {
       (window as unknown as { __walletSwitch?: (a: string[]) => Promise<void> }).__walletSwitch = watchWallet(() => paintAvatars(sid));
     } catch (err) {
-      console.warn("FiGrid: wallet unavailable", err);
+      console.warn("TreGrid: wallet unavailable", err);
     }
   }, 0);
   mountOfflineChip();

@@ -46,7 +46,7 @@ export interface CharStyle {
   alt?: string;
   /** Image rotation in degrees. */
   rot?: number;
-  /** Wallet address of a person chip (FiPerson id). */
+  /** Wallet address of a person chip (TrePerson id). */
   addr?: string;
   /** PieceCID of the unsigned document this signature commits to. */
   cid?: string;

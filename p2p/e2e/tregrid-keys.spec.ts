@@ -1,6 +1,6 @@
 import { expect, test } from "playwright/test";
 
-test("FiGrid keyboard like Sheets: Tab, Shift+Enter, Ctrl+Home/End/Arrow, Delete clears, typing replaces, cursor scrolls into view", async ({ page }) => {
+test("TreGrid keyboard like Sheets: Tab, Shift+Enter, Ctrl+Home/End/Arrow, Delete clears, typing replaces, cursor scrolls into view", async ({ page }) => {
   await page.goto("/sheets?wire=test");
   await page.locator("#blank").click();
   await page.waitForFunction(() => (window as unknown as { __sheet?: { ready: boolean } }).__sheet?.ready === true && location.hash.length > 1);
@@ -34,7 +34,7 @@ test("FiGrid keyboard like Sheets: Tab, Shift+Enter, Ctrl+Home/End/Arrow, Delete
   expect(await page.locator("#stage").evaluate((el) => el.scrollTop)).toBe(0);
 });
 
-test("FiGrid Ctrl+Z / Ctrl+Y undo and redo cell edits (values and bold), like Sheets", async ({ page }) => {
+test("TreGrid Ctrl+Z / Ctrl+Y undo and redo cell edits (values and bold), like Sheets", async ({ page }) => {
   await page.goto("/sheets?wire=test");
   await page.locator("#blank").click();
   await page.waitForFunction(() => (window as unknown as { __sheet?: { ready: boolean } }).__sheet?.ready === true && location.hash.length > 1);
@@ -61,7 +61,7 @@ test("FiGrid Ctrl+Z / Ctrl+Y undo and redo cell edits (values and bold), like Sh
   expect(await raw(0, 0)).toBe("1");
 });
 
-test("FiGrid Edit menu has Undo and Redo", async ({ page }) => {
+test("TreGrid Edit menu has Undo and Redo", async ({ page }) => {
   await page.goto("/sheets?wire=test");
   await page.locator("#blank").click();
   await page.waitForFunction(() => (window as unknown as { __sheet?: { ready: boolean } }).__sheet?.ready === true && location.hash.length > 1);
@@ -71,7 +71,7 @@ test("FiGrid Edit menu has Undo and Redo", async ({ page }) => {
   expect(await page.evaluate(() => (window as unknown as { __sheet: { raw(r: number, c: number): string } }).__sheet.raw(0, 0))).toBe("");
 });
 
-test("FiGrid new sheet is Sheets-sized: the cursor can go to row 120 and column Z, and typing there works", async ({ page }) => {
+test("TreGrid new sheet is Sheets-sized: the cursor can go to row 120 and column Z, and typing there works", async ({ page }) => {
   await page.goto("/sheets?wire=test");
   await page.locator("#blank").click();
   await page.waitForFunction(() => (window as unknown as { __sheet?: { ready: boolean } }).__sheet?.ready === true && location.hash.length > 1);
@@ -84,22 +84,22 @@ test("FiGrid new sheet is Sheets-sized: the cursor can go to row 120 and column 
   expect(await page.evaluate(() => (window as unknown as { __sheet: { raw(r: number, c: number): string } }).__sheet.raw(119, 25))).toBe("far");
 });
 
-test("FiGrid browser tab shows the sheet title (yours and a peer's rename), like Sheets", async ({ browser }) => {
+test("TreGrid browser tab shows the sheet title (yours and a peer's rename), like Sheets", async ({ browser }) => {
   const a = await (await browser.newContext()).newPage();
   await a.goto("/sheets?wire=test");
   await a.locator("#blank").click();
   await a.waitForFunction(() => (window as unknown as { __sheet?: { ready: boolean } }).__sheet?.ready === true && location.hash.length > 1);
-  await expect(a).toHaveTitle("Untitled spreadsheet - FiGrid");
+  await expect(a).toHaveTitle("Untitled spreadsheet - TreGrid");
   const b = await (await browser.newContext()).newPage();
   await b.goto(a.url());
   await b.waitForFunction(() => (window as unknown as { __sheet?: { ready: boolean } }).__sheet?.ready === true);
   await a.locator("#title").fill("Budget 2027");
   await a.locator("#title").press("Enter");
-  await expect(a).toHaveTitle("Budget 2027 - FiGrid");
-  await expect(b).toHaveTitle("Budget 2027 - FiGrid");
+  await expect(a).toHaveTitle("Budget 2027 - TreGrid");
+  await expect(b).toHaveTitle("Budget 2027 - TreGrid");
 });
 
-test("FiGrid copy: other apps get values (text/plain), FiGrid paste keeps formulas shifted like Sheets", async ({ browser }) => {
+test("TreGrid copy: other apps get values (text/plain), TreGrid paste keeps formulas shifted like Sheets", async ({ browser }) => {
   const ctx = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
   const page = await ctx.newPage();
   await page.goto("/sheets?wire=test");

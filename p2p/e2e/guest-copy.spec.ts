@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "playwright/test";
 
 /* User story: I'm a guest editing a shared doc. The owner's computer goes to sleep. My edits can't reach them.
-   After a short while FiPen quietly offers "Owner is away. Save a copy to your folders?". I save a copy into my own
-   FiFolders drive; it records the original owner, document and base version. When the owner comes back, they get the
-   copy too, listed for FiFolders' "Participant copies", so they can bring it into their own drive. */
+   After a short while TrePen quietly offers "Owner is away. Save a copy to your folders?". I save a copy into my own
+   TreFolders drive; it records the original owner, document and base version. When the owner comes back, they get the
+   copy too, listed for TreFolders' "Participant copies", so they can bring it into their own drive. */
 
 type Api = { ready: boolean; getText: () => string; insertText: (t: string) => void };
 
@@ -38,7 +38,7 @@ test("guest with unsaved edits is offered a copy after the owner goes away; the 
   await pb.keyboard.type(" plus my edits");
   await expect(pb.locator("#p2p-copy")).toBeVisible({ timeout: 15_000 });
   await expect(pb.locator("#p2p-copy-text")).toHaveText("Owner is away. Save a copy to your folders?");
-  await pb.screenshot({ path: "/workspace/fipen-after-guest-copy-offer.png" });
+  await pb.screenshot({ path: "/workspace/trepen-after-guest-copy-offer.png" });
   await pb.locator("#p2p-copy-save").click();
   await expect(pb.locator("#p2p-copy-open")).toBeVisible();
   const op = (await ops(pb)).find((item) => item.id?.startsWith("copy:doc:"))!;
@@ -57,12 +57,12 @@ test("guest with unsaved edits is offered a copy after the owner goes away; the 
   const copies = await pa.evaluate(() => JSON.parse(localStorage.getItem("fifolders:copies") || "[]") as { from: string; content: string; origin: { doc: string } }[]);
   expect(copies).toHaveLength(1);
   expect(copies[0].content).toContain("plus my edits");
-  await pa.screenshot({ path: "/workspace/fipen-after-guest-copy-owner.png" });
+  await pa.screenshot({ path: "/workspace/trepen-after-guest-copy-owner.png" });
   await owner.close();
   await guest.close();
 });
 
-test("FiGrid guest gets the same offer", async ({ browser }) => {
+test("TreGrid guest gets the same offer", async ({ browser }) => {
   const owner = await browser.newContext();
   const guest = await browser.newContext();
   await guest.addInitScript(() => ((window as unknown as { __p2pCopyOfferMs: number }).__p2pCopyOfferMs = 2000));

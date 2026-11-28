@@ -1,6 +1,6 @@
 import { expect, test } from "playwright/test";
 
-test("FiPen: pasting an HTML table (from Sheets/FiGrid/a web page) makes a table, like Google Docs", async ({ browser }) => {
+test("TrePen: pasting an HTML table (from Sheets/TreGrid/a web page) makes a table, like Google Docs", async ({ browser }) => {
   const ctx = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
   const page = await ctx.newPage();
   await page.goto("/?wire=test");
@@ -22,5 +22,5 @@ test("FiPen: pasting an HTML table (from Sheets/FiGrid/a web page) makes a table
     return [ed.styleAt(i + 1).b, ed.styleAt(i + 17).b ?? false, ed.styleAt(i + 11).b];
   }, at);
   expect(bold).toEqual([true, false, true]);
-  await page.screenshot({ path: "/workspace/overnight-fipen-paste-table.png" });
+  await page.screenshot({ path: "/workspace/overnight-trepen-paste-table.png" });
 });
