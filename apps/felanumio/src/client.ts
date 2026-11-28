@@ -1193,20 +1193,20 @@ function mount(id: string, share: string): void {
     const box = bounds();
     const raw = selectionGrid();
     const vis = selectionShown();
-    return `<table data-figrid-origin="${box.r1},${box.c1}">` + vis.map((row, i) => "<tr>" + row.map((value, j) => `<td data-figrid-raw="${esc(raw[i][j])}">${esc(value)}</td>`).join("") + "</tr>").join("") + "</table>";
+    return `<table data-tregrid-origin="${box.r1},${box.c1}">` + vis.map((row, i) => "<tr>" + row.map((value, j) => `<td data-tregrid-raw="${esc(raw[i][j])}">${esc(value)}</td>`).join("") + "</tr>").join("") + "</table>";
   }
   /** Raw cells from a TreGrid copy, formulas shifted to the paste position like Sheets; null for other sources. */
   function tregridPaste(html: string): string[][] | null {
-    if (!html.includes("data-figrid-origin")) return null;
+    if (!html.includes("data-tregrid-origin")) return null;
     const doc = new DOMParser().parseFromString(html, "text/html");
-    const table = doc.querySelector("table[data-figrid-origin]");
+    const table = doc.querySelector("table[data-tregrid-origin]");
     if (!table) return null;
-    const [sr, sc] = (table.getAttribute("data-figrid-origin") || "0,0").split(",").map(Number);
+    const [sr, sc] = (table.getAttribute("data-tregrid-origin") || "0,0").split(",").map(Number);
     const dest = bounds();
     const dr = dest.r1 - (sr || 0);
     const dc = dest.c1 - (sc || 0);
     return [...table.querySelectorAll("tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => {
-      const raw = td.getAttribute("data-figrid-raw") ?? td.textContent ?? "";
+      const raw = td.getAttribute("data-tregrid-raw") ?? td.textContent ?? "";
       return raw.startsWith("=") ? shiftFormula(raw, dr, dc) : raw;
     }));
   }
