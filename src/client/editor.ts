@@ -33,7 +33,7 @@ import { assignBookmarks, bookmarkAt, bookmarkId, headingsOf, insertTocDelta, up
 import { bibliographyLines, citeLabel } from "../shared/tools.ts";
 import { addColumnDelta, addRowDelta, insertTableDelta, removeColumnDelta, removeRowDelta, tableAt, tableRowAt } from "../shared/table.ts";
 import { spellHits, spellSuggestions, dictReady } from "./dict.ts";
-import { caretBox, contentWidth, drawPage, hitTest, imageBox, layoutDoc, markerHit, onNeedPaint, pageSize, PAGE_H, PAGE_W, setImageDraft, setLayoutRange, signatureChipRect, stackOffset, type Layout } from "./layout.ts";
+import { caretBox, contentWidth, drawPage, hitTest, imageBox, layoutDoc, markerHit, onNeedPaint, pageSize, viewFit, PAGE_H, PAGE_W, setImageDraft, setLayoutRange, signatureChipRect, stackOffset, type Layout } from "./layout.ts";
 import { type Tab, FIRST_TAB_ID, tabAt, addTabDelta, deleteTabDelta, moveTabDelta, newTabId, renameTabDelta, tabRange, tabsOf, tocOf } from "../shared/tabs.ts";
 import { clipboardToDelta } from "./paste.ts";
 import { type ImageData, imageSources, loadImages } from "./images.ts";
@@ -1044,11 +1044,13 @@ export class Editor {
       const page = Number(pageEl.dataset.page || 0);
       const point = this.pointFromEvent(ev as MouseEvent, pageEl);
       const box = pageSize();
-      if (point.y < 52) {
+      // Phone reflow has no header/footer bands (the margin is 16px), so the first line must stay tappable.
+      const bands = viewFit() == null;
+      if (bands && point.y < 52) {
         this.hooks.onMargin?.("header");
         return;
       }
-      if (point.y > box.h - 40) {
+      if (bands && point.y > box.h - 40) {
         this.hooks.onMargin?.("footer");
         return;
       }
