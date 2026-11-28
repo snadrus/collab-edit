@@ -52,6 +52,8 @@ export function contentWidth(): number {
 let specW = DEFAULT_PAGE.w;
 let specML = DEFAULT_PAGE.ml;
 let specMR = DEFAULT_PAGE.mr;
+let specMT = DEFAULT_PAGE.mt;
+let specMB = DEFAULT_PAGE.mb;
 let specPageless = false;
 /** Phone reflow: lay text out to the screen width (CSS px) instead of shrinking a Letter page. */
 let fitWidth: number | null = null;
@@ -62,11 +64,16 @@ function applyFit(): void {
     PAGE_W = fitWidth;
     ML = PHONE_MARGIN;
     MR = PHONE_MARGIN;
+    // Letter's 96px top margin is the empty band on phones; reflow uses the same compact inset as the sides.
+    MT = PHONE_MARGIN;
+    MB = PHONE_MARGIN;
     PAGELESS = true;
   } else {
     PAGE_W = specW;
     ML = specML;
     MR = specMR;
+    MT = specMT;
+    MB = specMB;
     PAGELESS = specPageless;
     if (!PAGELESS) FLOW_H = PAGE_H;
   }
@@ -91,8 +98,8 @@ export function currentPage(): PageSpec {
     h: PAGE_H,
     ml: specML,
     mr: specMR,
-    mt: MT,
-    mb: MB,
+    mt: specMT,
+    mb: specMB,
     paper: paperName,
     orient: orientName,
     pageless: specPageless,
@@ -126,6 +133,8 @@ export function applyPage(input: unknown): PageSpec {
   specW = next.w;
   specML = next.ml;
   specMR = next.mr;
+  specMT = next.mt;
+  specMB = next.mb;
   specPageless = next.pageless;
   applyFit();
   return next;
