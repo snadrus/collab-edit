@@ -926,7 +926,7 @@ export class Editor {
         }
         const lo = Math.min(this.anchor, this.head);
         const hi = Math.max(this.anchor, this.head);
-        if (hi > lo && idx > lo && idx < hi) {
+        if (hi > lo && idx >= lo && idx <= hi) {
           this.anchor = idx;
           this.head = idx;
           this.ignoreMouseUntil = now + 1500;
