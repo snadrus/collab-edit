@@ -918,6 +918,7 @@ export class Editor {
           const [a, b] = wordBounds(this.doc, idx);
           this.anchor = a;
           this.head = b;
+          this.lastTap = null; // a third tap must not chain into another double-tap
           this.ignoreMouseUntil = now + 1500;
           this.sampleTyping();
           this.render();
@@ -1788,8 +1789,14 @@ export class Editor {
   }
 
   private pageFromPoint(x: number, y: number): HTMLElement | null {
-    const el = document.elementFromPoint(x, y);
-    return (el?.closest(".page") as HTMLElement) || null;
+    // Skip the selection handles / action bar — they sit over the page and would
+    // otherwise hide the canvas from hit-testing (notably while dragging a handle).
+    for (const el of document.elementsFromPoint(x, y)) {
+      if ((el as Element).closest?.("#sel-bar, .sel-handle, #context")) continue;
+      const page = (el as Element).closest?.(".page") as HTMLElement | null;
+      if (page) return page;
+    }
+    return null;
   }
 
   selectionPoint(): { x: number; y: number; h: number; collapsed: boolean } {
