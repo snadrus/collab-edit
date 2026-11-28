@@ -21,10 +21,13 @@ import { RPC_URLS, ensureWalletChain, lazy, type Eip1193Provider } from "./stora
 /** Same volume as TreFolders / Filecoin Drive. The registry key is keccak256(name). */
 export const VOLUME_NAME = DEFAULT_VOLUME;
 
-export const TREPEN_DIR = "/FiPen";
-export const TREGRID_DIR = "/FiGrid";
-/** Legacy folders. New saves use /TrePen and /TreGrid. These stay listed. */
+export const TREPEN_DIR = "/TrePen";
+export const TREGRID_DIR = "/TreGrid";
+/** Legacy folders. New saves use /TrePen and /TreGrid (.trepen / .tregrid). These stay listed. */
 export const FELARUMI_DIR = "/Felarumi";
+/** Folders from before the Tre rename. Still listed. */
+export const FIPEN_DIR = "/FiPen";
+export const FIGRID_DIR = "/FiGrid";
 export const FELANUMIO_DIR = "/Felanumio";
 
 /** Calibration v1 FolderRegistry (createViemRegistry migrates to v2). Mainnet uses FolderRegistryV2. */
@@ -43,7 +46,7 @@ export function registryFor(network: "mainnet" | "calibration"): { address: Addr
 export function snapshotPath(kind: "felarumi" | "felanumio", title: string): string {
   const clean = title.replace(/[\\/\u0000]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120) || "Untitled";
   const dir = kind === "felarumi" ? TREPEN_DIR : TREGRID_DIR;
-  const ext = kind === "felarumi" ? ".fipen" : ".figrid";
+  const ext = kind === "felarumi" ? ".trepen" : ".tregrid";
   return `${dir}/${clean}${ext}`;
 }
 

@@ -715,7 +715,7 @@ function mountEditor(id: string, shareToken = ""): void {
         .then((r) => r.json())
         .then((body: { id: string }) => window.open(docUrl(body.id), "_blank", "noopener"));
     },
-    "download-felarumi": () => saveFile(safeName(title.value, ".fipen"), new Blob([toFelarumi(title.value, editor.doc, editor.threads)], { type: "application/json" })),
+    "download-felarumi": () => saveFile(safeName(title.value, ".trepen"), new Blob([toFelarumi(title.value, editor.doc, editor.threads)], { type: "application/json" })),
     "download-docx": () => void toDocx(editor.doc).then((buf) => saveFile(safeName(title.value, ".docx"), new Blob([buf as BlobPart]))),
     "download-odt": () => void toOdt(editor.doc).then((buf) => saveFile(safeName(title.value, ".odt"), new Blob([buf as BlobPart]))),
     "download-html": () => saveFile(safeName(title.value, ".html"), new Blob([toHtml(editor.doc, title.value)], { type: "text/html" })),

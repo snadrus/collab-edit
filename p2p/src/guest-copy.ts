@@ -94,7 +94,7 @@ export const COPIES_DIR = "/Copies";
 
 export function queueCopy(kind: CopyKind, id: string, content: string, title: string): string {
   const dir = COPIES_DIR;
-  const ext = kind === "doc" ? ".fipen" : ".figrid";
+  const ext = kind === "doc" ? ".trepen" : ".tregrid";
   const name = copyTitle(title).replace(/[\\/:*?"<>|]+/g, " ").trim() + ext;
   const path = `${dir}/${name}`;
   let ops: Record<string, unknown>[] = [];

@@ -6,6 +6,8 @@ import {
   CALIBRATION_REGISTRY,
   FELANUMIO_DIR,
   FELARUMI_DIR,
+  FIGRID_DIR,
+  FIPEN_DIR,
   TREGRID_DIR,
   TREPEN_DIR,
   VOLUME_NAME,
@@ -35,15 +37,15 @@ describe("filecoin folders", () => {
   });
 
   it("saves docs and sheets on volume My Drive and reads them back", async () => {
-    assert.equal(snapshotPath("felarumi", "My/Doc"), "/FiPen/My Doc.fipen");
-    assert.equal(snapshotPath("felanumio", ""), "/FiGrid/Untitled.figrid");
+    assert.equal(snapshotPath("felarumi", "My/Doc"), "/TrePen/My Doc.trepen");
+    assert.equal(snapshotPath("felanumio", ""), "/TreGrid/Untitled.tregrid");
     const { storage, registry } = memoryVolumeParts(OWNER);
     const doc = new TextEncoder().encode('{"kind":"felarumi-p2p","contentCid":"bafyunsigned"}');
     const book = new TextEncoder().encode('{"kind":"felanumio-p2p"}');
     const saved = await saveSnapshot({ kind: "felarumi", title: "Notes", bytes: doc, owner: OWNER, storage, registry });
     const sheet = await saveSnapshot({ kind: "felanumio", title: "Budget", bytes: book, owner: OWNER, storage, registry });
-    assert.equal(saved.path, "/FiPen/Notes.fipen");
-    assert.equal(sheet.path, "/FiGrid/Budget.figrid");
+    assert.equal(saved.path, "/TrePen/Notes.trepen");
+    assert.equal(sheet.path, "/TreGrid/Budget.tregrid");
     assert.equal(saved.version, 1n);
     assert.equal(sheet.version, 2n);
     assert.notEqual(saved.rootCid, sheet.rootCid);
@@ -77,6 +79,17 @@ describe("filecoin folders", () => {
     assert.equal(updated.at(-1)?.change, "updated");
   });
 
+  it("still lists and reads files saved before the rename (/FiPen/*.fipen, /FiGrid/*.figrid)", async () => {
+    const { storage, registry } = memoryVolumeParts(OWNER);
+    const volume = await openVolume({ storage, registry, owner: OWNER, name: VOLUME_NAME });
+    await volume.put("/FiPen/Old.fipen", new TextEncoder().encode("old doc"));
+    await volume.put("/FiGrid/Old.figrid", new TextEncoder().encode("old sheet"));
+    assert.deepEqual((await listSnapshots(volume, FIPEN_DIR)).map((entry) => entry.path), ["/FiPen/Old.fipen"]);
+    assert.deepEqual((await listSnapshots(volume, FIGRID_DIR)).map((entry) => entry.path), ["/FiGrid/Old.figrid"]);
+    assert.deepEqual(await listSnapshots(volume, TREPEN_DIR), []);
+    assert.equal(new TextDecoder().decode(await volume.get("/FiPen/Old.fipen")), "old doc");
+  });
+
   it("lists an empty folder as no files", async () => {
     const { storage, registry } = memoryVolumeParts(OWNER);
     const volume = await openVolume({ storage, registry, owner: OWNER, name: VOLUME_NAME });
@@ -96,11 +109,11 @@ describe("Filecoin Drive names", () => {
     const sheet = await saveSnapshot({ kind: "felanumio", title: "Budget", bytes: enc.encode("y".repeat(200)), owner: OWNER, storage, registry });
     const meta = (storage as unknown as { metadata: Map<string, Record<string, string>> }).metadata;
     const docMeta = meta.get(doc.rootCid) ?? {};
-    assert.equal(docMeta.label, "Notes.fipen");
+    assert.equal(docMeta.label, "Notes.trepen");
     assert.equal(docMeta.path, TREPEN_DIR.replace(/^\//, ""));
     assert.equal(docMeta.version, undefined);
     assert.ok(!("version" in docMeta));
-    assert.equal(meta.get(sheet.rootCid)?.label, "Budget.figrid");
+    assert.equal(meta.get(sheet.rootCid)?.label, "Budget.tregrid");
     assert.equal(meta.get(sheet.rootCid)?.version, undefined);
   });
 });

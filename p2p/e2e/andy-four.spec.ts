@@ -116,7 +116,7 @@ test("guest: share link drops the owner's TreFolders context; guest Save keeps a
   const ops = await guest.evaluate(() => JSON.parse(localStorage.getItem("fifolders:ops") || "{}").ops || []);
   expect(ops).toHaveLength(1);
   expect(ops[0].kind).toBe("fel-save");
-  expect(ops[0].path).toBe("/Copies/plan (my copy).fipen");
+  expect(ops[0].path).toBe("/Copies/plan (my copy).trepen");
   expect(JSON.parse(ops[0].content).snapshot.text).toContain("Owner line and guest");
   // Keyboard save does the same; the owner's own row and title are untouched.
   await guest.keyboard.press("Control+s");

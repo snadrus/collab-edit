@@ -7,6 +7,8 @@ import { DocSession, type DocRecord } from "./docs-hub.ts";
 import { getBlob, listRecords, loadRecord, putBlob, saveRecord } from "./idb.ts";
 import {
   FELANUMIO_DIR,
+  FIGRID_DIR,
+  FIPEN_DIR,
   FELARUMI_DIR,
   TREGRID_DIR,
   TREPEN_DIR,
@@ -1031,8 +1033,8 @@ function installUi(): void {
       });
     }
     clearBrowser();
-    const docs = [...(await listSnapshots(volume, TREPEN_DIR)), ...(await listSnapshots(volume, FELARUMI_DIR))];
-    const sheets = [...(await listSnapshots(volume, TREGRID_DIR)), ...(await listSnapshots(volume, FELANUMIO_DIR))];
+    const docs = [...(await listSnapshots(volume, TREPEN_DIR)), ...(await listSnapshots(volume, FIPEN_DIR)), ...(await listSnapshots(volume, FELARUMI_DIR))];
+    const sheets = [...(await listSnapshots(volume, TREGRID_DIR)), ...(await listSnapshots(volume, FIGRID_DIR)), ...(await listSnapshots(volume, FELANUMIO_DIR))];
     const files = [...docs, ...sheets].filter((entry) => entry.type === "file");
     if (!files.length) {
       const empty = document.createElement("p");
