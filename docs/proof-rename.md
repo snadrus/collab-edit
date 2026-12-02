@@ -1,4 +1,6 @@
 The later Proof → Proven rename (ProvenPen, ProvenGrid, ProvenStorage) is in [proven-rename.md](proven-rename.md).
+The `/proofpen` and `/proofgrid` prefixes added here were later removed; editors are served at
+`/provenpen/` and `/provengrid/` (filecoin-folders 301s the old Proof paths).
 
 # Tre → Proof rename (collab-edit)
 

@@ -113,12 +113,12 @@ const server = createServer((req, res) => {
   const url = new URL(req.url || "/", "http://localhost");
   const pathname = url.pathname;
   const under = (prefixes: string[]) => prefixes.some((p) => pathname === p || pathname === `${p}/` || pathname.startsWith(`${p}/`));
-  // Same prefixes host-base.ts understands, so local smoke can hit /proofpen and /trepen (and the grid pair).
-  if (under(["/provenpen", "/proofpen", "/trepen", "/fipen", "/felarumi"]) || pathname === "/" || pathname.startsWith("/d/") || /^\/[vce]\/[^/]+\/?$/.test(pathname)) {
+  // Same prefixes host-base.ts understands, so local smoke can hit /provenpen and /trepen (and the grid pair).
+  if (under(["/provenpen", "/trepen", "/fipen", "/felarumi"]) || pathname === "/" || pathname.startsWith("/d/") || /^\/[vce]\/[^/]+\/?$/.test(pathname)) {
     sendFile(res, path.join(DIST, "index.html"));
     return;
   }
-  if (under(["/provengrid", "/proofgrid", "/tregrid", "/figrid", "/felanumio"]) || pathname === "/sheets" || pathname === "/sheets/" || pathname.startsWith("/sheets/b/") || /^\/sheets\/[vce]\/[^/]+\/?$/.test(pathname)) {
+  if (under(["/provengrid", "/tregrid", "/figrid", "/felanumio"]) || pathname === "/sheets" || pathname === "/sheets/" || pathname.startsWith("/sheets/b/") || /^\/sheets\/[vce]\/[^/]+\/?$/.test(pathname)) {
     sendFile(res, path.join(DIST, "sheets/index.html"));
     return;
   }

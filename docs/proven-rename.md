@@ -5,9 +5,11 @@ Imports now use `provenperson` and `@provenstorage/sponsored-client`. The pinned
 commit in `package.json` is `68d8111`, which landed the counterpart rename.
 
 `p2p/src/host-base.ts` and the local p2p host accept `/provenpen` and `/provengrid`, and still accept
-`/proofpen`, `/proofgrid`, `/trepen`, `/tregrid`, `/fipen`, `/figrid`, `/felarumi`, `/felanumio`
-so the hosting switch does not break. `apps/felanumio/src/client.ts` treats `/provengrid` as a grid
-base, and `p2p/src/boot.ts` detects `/provengrid` when naming a stale-build message.
+`/trepen`, `/tregrid`, `/fipen`, `/figrid`, `/felarumi`, `/felanumio`. The temporary `/proofpen` and
+`/proofgrid` prefixes were dropped once filecoin-folders (from `33f8793`) began serving the editors
+at `/provenpen/` and `/provengrid/` and 301ing the old Proof paths. `apps/felanumio/src/client.ts`
+treats `/provengrid` as a grid base, and `p2p/src/boot.ts` detects `/provengrid` when naming a
+stale-build message.
 
 Kept so live files, links and other tabs keep working:
 

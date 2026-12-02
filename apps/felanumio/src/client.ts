@@ -39,7 +39,7 @@ function bookUrl(id: string): string {
     hash = "";
   }
   const base = hostBase();
-  const prefix = base.endsWith("/felanumio") || base.endsWith("/provengrid") || base.endsWith("/proofgrid") || base.endsWith("/tregrid") || base.endsWith("/figrid") ? base : base + "/sheets";
+  const prefix = base.endsWith("/felanumio") || base.endsWith("/provengrid") || base.endsWith("/tregrid") || base.endsWith("/figrid") ? base : base + "/sheets";
   return withKeptQuery(prefix + "/b/" + id, hash);
 }
 
