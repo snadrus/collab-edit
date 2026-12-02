@@ -770,9 +770,12 @@ function mount(id: string, share: string): void {
           el.style.color = "#fff";
         }
       } else el.textContent = (person.name[0] || "?").toUpperCase();
-      el.title = person.name;
+      el.title = mine ? "Your account" : person.name;
       if (mine) {
         el.dataset.testid = "self-avatar";
+        el.setAttribute("role", "button");
+        el.setAttribute("aria-label", "Your account");
+        el.tabIndex = 0;
         el.style.cursor = "pointer";
         el.addEventListener("click", () =>
           showSelfIdentity(el, () => {
@@ -834,6 +837,20 @@ function mount(id: string, share: string): void {
       paintGrid();
     }
   });
+  const toolbar = document.querySelector(".toolbar") as HTMLElement | null;
+  const paintToolbarFade = () => {
+    if (!toolbar) return;
+    if (!window.matchMedia("(max-width: 640px)").matches) {
+      toolbar.classList.remove("overflow-end", "overflow-start");
+      return;
+    }
+    const max = toolbar.scrollWidth - toolbar.clientWidth;
+    toolbar.classList.toggle("overflow-start", toolbar.scrollLeft > 2);
+    toolbar.classList.toggle("overflow-end", max - toolbar.scrollLeft > 2);
+  };
+  toolbar?.addEventListener("scroll", paintToolbarFade, { passive: true });
+  paintToolbarFade();
+  window.addEventListener("resize", paintToolbarFade);
 
   /** Put the cursor at (r, c), clamped, and scroll the stage so the cell is on screen (as Sheets does). */
   function jumpTo(r: number, c: number, extend: boolean): void {

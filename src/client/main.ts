@@ -2710,8 +2710,13 @@ function paintAvatars(editor: Editor, selfSid: string): void {
     el.style.background = mine ? "#f1f3f4" : hexAlpha(person.color, 0.16);
     el.style.color = mine ? "#202124" : person.color;
     el.style.boxShadow = mine ? "none" : `0 0 0 2px ${person.color}`;
-    el.title = person.name;
+    el.title = mine ? "Your account" : person.name;
     el.dataset.sid = person.sid;
+    if (mine) {
+      el.setAttribute("role", "button");
+      el.setAttribute("aria-label", "Your account");
+      el.tabIndex = 0;
+    }
     const own = mine ? selfPerson() : null;
     if (own && (own.avatar?.emoji || own.address)) {
       el.innerHTML = avatarInnerHtml(own, 32);
@@ -2740,6 +2745,10 @@ function paintAvatars(editor: Editor, selfSid: string): void {
 
 function bindMenus(editor: Editor, actions: Record<string, () => void>): void {
   const bar = document.querySelector("#menubar") as HTMLElement;
+  const toolbar = document.querySelector("#toolbar") as HTMLElement | null;
+  const overflow = bar.querySelector("#menu-overflow") as HTMLElement | null;
+  const morePop = bar.querySelector<HTMLElement>("[data-pop='more']");
+  const phoneUi = () => window.matchMedia("(max-width: 640px)").matches;
   // Phones show menus as bottom sheets over a scrim; a tap on the scrim only closes the menu.
   const scrim = document.createElement("div");
   scrim.className = "menu-scrim";
@@ -2747,7 +2756,51 @@ function bindMenus(editor: Editor, actions: Record<string, () => void>): void {
   const close = () => {
     for (const pop of bar.querySelectorAll<HTMLElement>(".menu-pop[data-pop]")) pop.hidden = true;
     for (const btn of bar.querySelectorAll(".menu-btn")) btn.setAttribute("aria-expanded", "false");
+    for (const sub of bar.querySelectorAll(".menu-sub.open")) sub.classList.remove("open");
     document.body.classList.remove("menu-open");
+  };
+  const openMenu = (name: string) => {
+    const pop = bar.querySelector<HTMLElement>(`[data-pop="${name}"]`);
+    const menuBtn = bar.querySelector<HTMLElement>(`.menu-btn[data-menu="${name}"]`);
+    if (!pop) return;
+    close();
+    pop.hidden = false;
+    menuBtn?.setAttribute("aria-expanded", "true");
+    document.body.classList.add("menu-open");
+  };
+  /** On phones, menus that would clip off the bar move into a More sheet. Desktop is unchanged. */
+  const layoutOverflow = () => {
+    if (!overflow || !morePop) return;
+    const menus = [...bar.querySelectorAll<HTMLElement>(":scope > .menu:not(#menu-overflow)")];
+    for (const menu of menus) menu.classList.remove("overflowed");
+    overflow.hidden = true;
+    morePop.replaceChildren();
+    if (!phoneUi()) return;
+    const fits = () => bar.scrollWidth <= bar.clientWidth + 1;
+    if (fits()) return;
+    overflow.hidden = false;
+    for (let i = menus.length - 1; i >= 0 && !fits(); i--) menus[i].classList.add("overflowed");
+    for (const menu of menus) {
+      if (!menu.classList.contains("overflowed")) continue;
+      const src = menu.querySelector<HTMLElement>(".menu-btn");
+      if (!src?.dataset.menu) continue;
+      const item = document.createElement("button");
+      item.type = "button";
+      item.dataset.openMenu = src.dataset.menu;
+      item.textContent = src.textContent?.trim() || src.dataset.menu;
+      morePop.append(item);
+    }
+    if (!morePop.childElementCount) overflow.hidden = true;
+  };
+  const paintToolbarFade = () => {
+    if (!toolbar) return;
+    if (!phoneUi()) {
+      toolbar.classList.remove("overflow-start", "overflow-end");
+      return;
+    }
+    const max = toolbar.scrollWidth - toolbar.clientWidth;
+    toolbar.classList.toggle("overflow-start", toolbar.scrollLeft > 2);
+    toolbar.classList.toggle("overflow-end", max - toolbar.scrollLeft > 2);
   };
   bar.addEventListener("click", (ev) => {
     const target = ev.target as HTMLElement;
@@ -2755,10 +2808,27 @@ function bindMenus(editor: Editor, actions: Record<string, () => void>): void {
       close();
       return;
     }
+    const subLabel = target.closest(".sub-label") as HTMLElement | null;
+    if (subLabel && phoneUi()) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const wrap = subLabel.closest(".menu-sub");
+      if (!wrap) return;
+      const open = !wrap.classList.contains("open");
+      for (const other of wrap.parentElement?.querySelectorAll(".menu-sub.open") || []) other.classList.remove("open");
+      wrap.classList.toggle("open", open);
+      return;
+    }
+    const jump = target.closest("[data-open-menu]") as HTMLElement | null;
+    if (jump?.dataset.openMenu) {
+      openMenu(jump.dataset.openMenu);
+      return;
+    }
     const menuBtn = target.closest(".menu-btn") as HTMLElement | null;
     if (menuBtn) {
       const name = menuBtn.dataset.menu;
-      const pop = bar.querySelector(`[data-pop="${name}"]`) as HTMLElement;
+      const pop = name ? bar.querySelector<HTMLElement>(`[data-pop="${name}"]`) : null;
+      if (!name || !pop) return;
       const open = pop.hidden;
       close();
       pop.hidden = !open;
@@ -2776,7 +2846,16 @@ function bindMenus(editor: Editor, actions: Record<string, () => void>): void {
   document.addEventListener("mousedown", (ev) => {
     if (!(ev.target as HTMLElement).closest("#menubar")) close();
   });
+  toolbar?.addEventListener("scroll", paintToolbarFade, { passive: true });
+  const relayout = () => {
+    layoutOverflow();
+    paintToolbarFade();
+  };
+  relayout();
+  window.addEventListener("resize", relayout);
+  void document.fonts?.ready.then(relayout);
 }
+
 
 function boot(): void {
   const path = routePath();

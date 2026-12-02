@@ -658,8 +658,15 @@ body.phone-fit .menubar { overflow-x: auto; scrollbar-width: none; }
   .share { font-size: 0; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; flex: none; }
   .share::before { content: "person_add"; font-family: "Material Symbols Outlined"; font-size: 22px; }
   .p2p-save { min-height: 32px; }
-  .menubar { padding: 0 4px; }
+  .menubar { padding: 0 4px; overflow-x: hidden; display: flex; align-items: center; }
   .menu-btn { height: 40px; padding: 0 10px; }
+  /* Menus that do not fit stay in the DOM (so their bottom sheet can open) but take no bar space. */
+  .menu.overflowed { width: 0; min-width: 0; margin: 0; padding: 0; overflow: visible; pointer-events: none; }
+  .menu.overflowed > .menu-btn { display: none; }
+  .menu.overflowed > .menu-pop { pointer-events: auto; }
+  #menu-overflow { margin-left: auto; flex: none; }
+  #menu-more { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; }
+  #menu-more .material-symbols-outlined { font-size: 22px; }
   .toolbar { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 4px 6px; gap: 2px; overscroll-behavior-x: contain; }
   .toolbar::-webkit-scrollbar { display: none; }
   .toolbar > * { flex: none; }
@@ -669,14 +676,32 @@ body.phone-fit .menubar { overflow-x: auto; scrollbar-width: none; }
   /* Bold / italic / underline were past the right edge of the first screen; keep them next to undo/redo. */
   .toolbar #undo, .toolbar #redo { order: -3; }
   .toolbar #bold, .toolbar #italic, .toolbar #underline { order: -2; }
+  /* Fade the trailing (and leading) edge so a swipe to the rest of the toolbar is obvious. */
+  .toolbar.overflow-end {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
+  .toolbar.overflow-start {
+    -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent);
+  }
+  .toolbar.overflow-start.overflow-end {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+  }
   .menu-pop:not(.sub) {
     position: fixed; left: 0; right: 0; top: auto; bottom: 0; min-width: 0; max-height: 72vh; overflow-y: auto;
     border-radius: 16px 16px 0 0; padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 71;
   }
   .menu-pop button, .menu-sub > .sub-label { height: 48px; font-size: 15px; padding: 0 20px; }
-  .menu-pop.sub, .menu-sub:hover > .menu-pop.sub { display: block; position: static; box-shadow: none; padding: 0 0 4px 16px; min-width: 0; }
-  .menu-sub > .sub-label { color: var(--muted); font-size: 13px; height: 36px; }
-  .menu-sub > .sub-label::after { content: ""; }
+  /* Submenus open on tap, not hover (hover sticks after a tap on touch). */
+  .menu-pop.sub, .menu-sub:hover > .menu-pop.sub, .menu-sub:focus-within > .menu-pop.sub {
+    display: none; position: static; box-shadow: none; padding: 0 0 4px 16px; min-width: 0;
+  }
+  .menu-sub.open > .menu-pop.sub { display: block; }
+  .menu-sub > .sub-label { color: var(--ink); font-size: 15px; height: 48px; }
+  .menu-sub > .sub-label::after { content: "expand_more"; font-family: "Material Symbols Outlined"; font-size: 20px; }
+  .menu-sub.open > .sub-label::after { content: "expand_less"; }
   .menu-scrim { display: none; }
   body.menu-open .menu-scrim { display: block; position: fixed; inset: 0; background: rgba(32, 33, 36, 0.32); z-index: 70; }
   #tabs-toggle { bottom: 52px; width: 44px; height: 44px; } /* above the tab bar, not on the first tab */
