@@ -1,7 +1,7 @@
 /** Prefix used when ProvenPen and ProvenGrid are hosted under ProvenStorage Pages. Legacy prefixes still resolve. */
 export function hostBase(): string {
   const path = location.pathname;
-  const prefixes = ["/provengrid", "/provenpen", "/proofgrid", "/proofpen", "/tregrid", "/trepen", "/figrid", "/fipen", "/felanumio", "/felarumi"];
+  const prefixes = ["/provengrid", "/provenpen", "/tregrid", "/trepen", "/figrid", "/fipen", "/felanumio", "/felarumi"];
   for (const prefix of prefixes) {
     if (path === prefix || path.startsWith(`${prefix}/`)) return prefix;
   }

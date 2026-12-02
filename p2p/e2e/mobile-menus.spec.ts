@@ -3,7 +3,7 @@ import { expect, test, devices, type Page, type Locator } from "playwright/test"
 const MENUS = ["file", "edit", "view", "insert", "format", "tools", "extensions", "help"] as const;
 
 async function openDoc(page: Page): Promise<void> {
-  await page.goto("/proofpen/?wire=test");
+  await page.goto("/provenpen/?wire=test");
   await page.locator("#blank").tap();
   await page.waitForFunction(() => (window as unknown as { __editor?: { ready: boolean } }).__editor?.ready === true);
 }
@@ -237,7 +237,7 @@ test.describe("ProvenPen menus on a Pixel-sized phone", () => {
 });
 
 test("desktop menus stay in the bar and do not use More", async ({ page }) => {
-  await page.goto("/proofpen/?wire=test");
+  await page.goto("/provenpen/?wire=test");
   await page.locator("#blank").click();
   await page.waitForFunction(() => (window as unknown as { __editor?: { ready: boolean } }).__editor?.ready === true);
   await expect(page.locator("#menu-overflow")).toBeHidden();

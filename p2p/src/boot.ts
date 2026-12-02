@@ -285,7 +285,7 @@ function showStale(err: unknown): void {
   const bar = document.querySelector("#p2p-wait") as HTMLElement | null;
   if (!bar) return;
   bar.hidden = false;
-  const app = location.pathname.includes("/provengrid") || location.pathname.includes("/proofgrid") || location.pathname.includes("/tregrid") || location.pathname.includes("/figrid") || new URLSearchParams(location.search).get("spa")?.startsWith("/s/") ? "ProvenGrid" : "ProvenPen";
+  const app = location.pathname.includes("/provengrid") || location.pathname.includes("/tregrid") || location.pathname.includes("/figrid") || new URLSearchParams(location.search).get("spa")?.startsWith("/s/") ? "ProvenGrid" : "ProvenPen";
   bar.textContent = stale ? STALE_BUILD.replace("ProvenPen", app) + " " : "Could not connect. ";
   const button = document.createElement("button");
   button.type = "button";
