@@ -17,7 +17,7 @@
     "p2p": "node scripts/install-fil-folders.mjs && node --disable-warning=ExperimentalWarning --experimental-strip-types p2p/serve.ts"
   },
   "externalGitDependencies": {
-    "fil-folders": "git+https://github.com/snadrus/filecoin-folders.git#679c87738a075c6c42fb896b17a50ed6016a2b8c"
+    "fil-folders": "git+https://github.com/snadrus/filecoin-folders.git#2d672b006a3f1ef5ae4ce9aac51d68dfb8bb29e5"
   },
   "dependencies": {
     "@filoz/keysmith": "0.2.0",

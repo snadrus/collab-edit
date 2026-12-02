@@ -615,7 +615,7 @@ body.print-preview #scroll { background: #e8eaed; }
   body, #editor, #scroll { background: white; height: auto; }
 }
 
-/* TrePerson pixel avatar fills the round frame inside its border (box-sizing safe), centered. */
+/* ProofPerson pixel avatar fills the round frame inside its border (box-sizing safe), centered. */
 .avatar svg.treperson-pixel { width: 100%; height: 100%; display: block; }
 .avatar[data-kind="pixel"], .avatar:has(> svg.treperson-pixel) { padding: 0; overflow: hidden; }
 .at-item.at-person { justify-content: flex-start; gap: 8px; align-items: center; }

@@ -1,7 +1,7 @@
 import nspell from "nspell";
 import { misspellings, type SpellHit } from "../shared/spell.ts";
 
-// Hunspell en_US (SCOWL, via the dictionary-en package) checked with nspell. TrePen paints text on a
+// Hunspell en_US (SCOWL, via the dictionary-en package) checked with nspell. ProofPen paints text on a
 // canvas, and browsers do not expose their native spell-checker results to script, so a real
 // Hunspell dictionary (with affix rules: plurals, tenses, -ly, contractions) is the closest match.
 type Speller = { correct(word: string): boolean; suggest(word: string): string[] };

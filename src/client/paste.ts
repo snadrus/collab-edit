@@ -117,7 +117,7 @@ function walk(node: Node, text: Attrs, para: Attrs, ops: Op[]): void {
 }
 
 /**
- * An HTML table (from Docs, Sheets, TreGrid, a web page) becomes a TrePen table, like pasting into Google Docs:
+ * An HTML table (from Docs, Sheets, ProofGrid, a web page) becomes a ProofPen table, like pasting into Google Docs:
  * each row is cells separated by CELL and closed by ROW (the same shape Insert → Table makes).
  */
 function pasteTable(table: HTMLElement, text: Attrs, para: Attrs, ops: Op[]): void {

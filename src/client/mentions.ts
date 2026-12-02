@@ -1,10 +1,10 @@
 /**
- * TrePen @-mentions UI: the "Notify <name>?" sidebar and the person card. All data and sending come from
- * TrePerson (`treperson/people` details, `treperson/notify` notify); nothing is sent without the user's click.
+ * ProofPen @-mentions UI: the "Notify <name>?" sidebar and the person card. All data and sending come from
+ * ProofPerson (`proofperson/people` details, `proofperson/notify` notify); nothing is sent without the user's click.
  */
-import { details, personUrl } from "treperson/people";
-import { notify, notifyChannelLabel } from "treperson/notify";
-import { cachedIdentity } from "treperson/view";
+import { details, personUrl } from "proofperson/people";
+import { notify, notifyChannelLabel } from "proofperson/notify";
+import { cachedIdentity } from "proofperson/view";
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = ""): HTMLElementTagNameMap[K] {
   const n = document.createElement(tag);

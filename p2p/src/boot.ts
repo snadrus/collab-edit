@@ -30,7 +30,7 @@ import {
   settleReturnedCheckout,
   signIn,
   type Identity,
-} from "@trefolders/sponsored-client";
+} from "@proofsilo/sponsored-client";
 import { DEFAULT_NETWORK, commpAdapter, commpOf, fileAdapter, ipfsAdapter, explainFilecoinError, innerReason, isChunkLoadError, lazy, STALE_BUILD, normalizeNetwork, savedVersionUrls, walletNetwork, warmSigningModules, synapseAdapter, type FilecoinNetwork, type StorageAdapter, type SynapseLike } from "./storage.ts";
 import type { Wire } from "./wire.ts";
 import { installGuestCopy, receiveCopy } from "./guest-copy.ts";
@@ -224,8 +224,8 @@ async function connectWire(room: string, secret: string): Promise<Wire> {
   return connectTrystero(room, secret);
 }
 
-/** Asks the TreFolders tab that opened this file for its bytes (same origin; works for encrypted volumes too). */
-function askTreFolders(cid: string, path: string, timeoutMs = 4000): Promise<Uint8Array | null> {
+/** Asks the ProofSilo tab that opened this file for its bytes (same origin; works for encrypted volumes too). */
+function askProofSilo(cid: string, path: string, timeoutMs = 4000): Promise<Uint8Array | null> {
   return new Promise((resolve) => {
     let channel: BroadcastChannel;
     try {
@@ -247,7 +247,7 @@ function askTreFolders(cid: string, path: string, timeoutMs = 4000): Promise<Uin
     };
     const ask = () => channel.postMessage({ want: cid, path, nonce });
     ask();
-    // TreFolders may still be loading its tree; ask again until the timeout.
+    // ProofSilo may still be loading its tree; ask again until the timeout.
     const again = window.setInterval(ask, 700);
     const timer = window.setTimeout(() => done(null), timeoutMs);
   });
@@ -259,7 +259,7 @@ async function readSavedVersion(): Promise<Record<string, unknown> | null> {
   const privateBytes = splitPrivateFragment(location.hash).fp ? await readPrivateVersion().catch(() => null) : null;
   if (!cid && !privateBytes) return null;
   let bytes = privateBytes ?? (await getBlob(cid).catch(() => null));
-  if (!bytes && cid && params.get("fifolders") === "1") bytes = await askTreFolders(cid, params.get("path") || "");
+  if (!bytes && cid && params.get("fifolders") === "1") bytes = await askProofSilo(cid, params.get("path") || "");
   for (const url of bytes || !cid ? [] : savedVersionUrls(cid, params.get("owner") || "", currentNetwork())) {
     try {
       const res = await fetch(url);
@@ -285,8 +285,8 @@ function showStale(err: unknown): void {
   const bar = document.querySelector("#p2p-wait") as HTMLElement | null;
   if (!bar) return;
   bar.hidden = false;
-  const app = location.pathname.includes("/tregrid") || location.pathname.includes("/figrid") || new URLSearchParams(location.search).get("spa")?.startsWith("/s/") ? "TreGrid" : "TrePen";
-  bar.textContent = stale ? STALE_BUILD.replace("TrePen", app) + " " : "Could not connect. ";
+  const app = location.pathname.includes("/proofgrid") || location.pathname.includes("/tregrid") || location.pathname.includes("/figrid") || new URLSearchParams(location.search).get("spa")?.startsWith("/s/") ? "ProofGrid" : "ProofPen";
+  bar.textContent = stale ? STALE_BUILD.replace("ProofPen", app) + " " : "Could not connect. ";
   const button = document.createElement("button");
   button.type = "button";
   button.id = "p2p-reload";
@@ -306,7 +306,7 @@ function noticeCopy(from: string): void {
       "position:fixed;right:16px;bottom:16px;z-index:50;max-width:340px;background:#fff;color:#202124;border:1px solid #dadce0;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.15);padding:12px 14px;font:14px/1.4 system-ui,sans-serif";
     document.body.append(el);
   }
-  el.textContent = `${from} saved a copy while you were away. Find it in TreFolders under Participant copies. `;
+  el.textContent = `${from} saved a copy while you were away. Find it in ProofSilo under Participant copies. `;
   const ok = document.createElement("button");
   ok.type = "button";
   ok.textContent = "OK";
@@ -353,7 +353,7 @@ async function hostDoc(sock: AppSocket, wire: Wire, id: string): Promise<void> {
     void saveRecord({ key: "doc:" + id, kind: "doc", id, title: record.title, updated: Date.now(), rev: record.rev, data: record });
   });
   if (docSession.server.rev === 0 && !data?.snapshot) {
-    // Opened from a saved piece (?cid= or TreFolders' ?pieceCid=): start from its content.
+    // Opened from a saved piece (?cid= or ProofSilo' ?pieceCid=): start from its content.
     const parsed = (await readSavedVersion()) as { snapshot?: Snapshot; title?: string; contentCid?: string; threads?: Thread[] } | null;
     if (parsed?.snapshot) docSession.replace(parsed.snapshot, parsed.title, parsed.contentCid, parsed.threads);
   }
@@ -787,7 +787,7 @@ async function openSponsoredDrive(network: FilecoinNetwork, kind: "restore" | "s
   if (kind === "restore" || kind === "saved") {
     const session = await restore(network);
     if (session) return session;
-    if (kind === "restore") throw new Error("No TreFolders session on this device. Save with your passkey, or use Advanced to connect a wallet.");
+    if (kind === "restore") throw new Error("No ProofSilo session on this device. Save with your passkey, or use Advanced to connect a wallet.");
   }
   let identity: Identity;
   if (kind === "wallet") {
@@ -800,7 +800,7 @@ async function openSponsoredDrive(network: FilecoinNetwork, kind: "restore" | "s
   } else {
     let key = kind === "saved" || kind === "restore" ? loadPasskey() : null;
     if (kind === "existing" || (!key && kind !== "new")) key = await existingPasskey(network);
-    if (kind === "new" || !key) key = await createPasskey("TreFolders");
+    if (kind === "new" || !key) key = await createPasskey("ProofSilo");
     if (!key) throw new Error("No passkey was created.");
     savePasskey(key);
     identity = { kind: "passkey", key };
@@ -855,14 +855,14 @@ function installUi(): void {
   const dialog = document.createElement("div");
   dialog.id = "p2p-dialog";
   dialog.hidden = true;
-  dialog.innerHTML = `<div class="card"><h2>Save this session</h2><p>Saves to the same Filecoin Drive volume as TreFolders (“My Drive”).</p>
+  dialog.innerHTML = `<div class="card"><h2>Save this session</h2><p>Saves to the same Filecoin Drive volume as ProofSilo (“My Drive”).</p>
     <label><input type="radio" name="p2p-net" value="mainnet" checked> Filecoin mainnet</label>
     <label><input type="radio" name="p2p-net" value="calibration"> Calibration testnet</label>
     <p id="p2p-registry"></p>
     <button type="button" id="p2p-passkey">Save with your passkey</button>
     <p class="note"><button type="button" id="p2p-passkey-existing" class="text">Use an existing passkey</button></p>
     <details id="p2p-advanced"><summary>Advanced</summary>
-      <p>Use a browser wallet or a key. On a sponsored network the file is still stored under your TreFolders storage account.</p>
+      <p>Use a browser wallet or a key. On a sponsored network the file is still stored under your ProofSilo storage account.</p>
       <button type="button" id="p2p-wallet">Connect wallet</button>
       <input id="p2p-key" type="password" placeholder="Or paste a private key" autocomplete="off">
       <button type="button" id="p2p-key-save">Save with key</button>
@@ -1159,8 +1159,8 @@ const SAVE_TEXT: Record<SaveState, string> = {
   saved: "Saved to Filecoin",
   dirty: "Unsaved changes",
   saving: "Saving…",
-  // Embedded: TreFolders owns the commit; "Saved to Filecoin" waits for its on-chain confirmation.
-  queued: "Queued for TreFolders",
+  // Embedded: ProofSilo owns the commit; "Saved to Filecoin" waits for its on-chain confirmation.
+  queued: "Queued for ProofSilo",
   failed: "Save failed",
 };
 
@@ -1234,7 +1234,7 @@ function installSaveButton(save: () => void): void {
   );
 }
 
-/** The owner's session came back from this browser's own store (a reload), not fresh from TreFolders. */
+/** The owner's session came back from this browser's own store (a reload), not fresh from ProofSilo. */
 let restoredSession = false;
 
 /** A guest (no local session): Save keeps a copy in the guest's own folders, committed with their own wallet. */
@@ -1282,8 +1282,8 @@ function syncSessionTitle(title: string): void {
 const DEFAULT_TITLES = new Set(["", "Untitled document", "Untitled spreadsheet", "Untitled"]);
 
 /**
- * The name TreFolders wants on open, or "" to keep the document's own title. The document's title is the source of
- * truth (like Docs); TreFolders' name wins only on a fresh open, for a doc with no title yet, or after a rename done in
+ * The name ProofSilo wants on open, or "" to keep the document's own title. The document's title is the source of
+ * truth (like Docs); ProofSilo' name wins only on a fresh open, for a doc with no title yet, or after a rename done in
  * the folders since this editor last saved. A stale `?name=` (reloaded tab, old link) never puts an old title back.
  */
 function folderName(path: string, urlName: string, own: string): string {
@@ -1326,7 +1326,7 @@ function installSaveFlow(): void {
   let baseTitle = "";
   let sent = "";
   let sentTitle = "";
-  // A new embedded doc that TreFolders has never confirmed: any content is unsaved, even after a reload.
+  // A new embedded doc that ProofSilo has never confirmed: any content is unsaved, even after a reload.
   let neverSaved = false;
   const readOps = (): { id?: string; kind?: string; path?: string; stage?: string; status?: string; content?: string }[] => {
     try {
@@ -1336,10 +1336,10 @@ function installSaveFlow(): void {
       return [];
     }
   };
-  // Only this editor's own row: TreFolders' "Save pending" placeholder for the same path has no content and is not ours.
-  // Only this editor's own row: TreFolders' "Save pending" placeholder for the same path has no content and is not ours.
+  // Only this editor's own row: ProofSilo' "Save pending" placeholder for the same path has no content and is not ours.
+  // Only this editor's own row: ProofSilo' "Save pending" placeholder for the same path has no content and is not ours.
   const ownOp = () => readOps().find((item) => item.id === id);
-  // Embedded docs remember what TreFolders last confirmed, so a reload still knows saved from unsaved.
+  // Embedded docs remember what ProofSilo last confirmed, so a reload still knows saved from unsaved.
   const savedKey = "fipen:saved:" + path;
   const savedHash = (): string => {
     try {
@@ -1371,7 +1371,7 @@ function installSaveFlow(): void {
     if (embedded) {
       const op = ownOp();
       if (sent && (!op || op.stage === "saved" || op.stage === "done" || op.status === "done")) {
-        // TreFolders drops the op once the bytes are in the volume.
+        // ProofSilo drops the op once the bytes are in the volume.
         rememberSaved(sent, sentTitle);
         sent = "";
       } else if (op && (op.status === "error" || op.stage === "error" || op.stage === "interrupted")) return "failed";
@@ -1386,8 +1386,8 @@ function installSaveFlow(): void {
     }
     if (!dirty(raw)) {
       if (filecoinMark.saved || savedHash()) return "saved";
-      // "New, unsaved" until the first Filecoin save: a fresh standalone doc, or a TreFolders New doc
-      // (embedded with a path but no stored piece yet). An existing TreFolders file opens with its pieceCid.
+      // "New, unsaved" until the first Filecoin save: a fresh standalone doc, or a ProofSilo New doc
+      // (embedded with a path but no stored piece yet). An existing ProofSilo file opens with its pieceCid.
       return params.get("cid") || params.get("pieceCid") ? "clean" : "fresh";
     }
     return "dirty";
@@ -1430,7 +1430,7 @@ function installSaveFlow(): void {
       channel.postMessage({ v: 1 });
       channel.close();
     } catch {
-      // The storage write is enough for the TreFolders tab.
+      // The storage write is enough for the ProofSilo tab.
     }
     paint();
   };
@@ -1478,7 +1478,7 @@ function installSaveFlow(): void {
   const tick = () => {
     const title = document.querySelector("#title") as HTMLInputElement | null;
     const name = (params.get("name") || "").replace(/\.(felarumi|felanumio|fipen|figrid|trepen|tregrid)$/i, "");
-    // Only the owner's own TreFolders tab names the document, once, when it opens. A guest never renames it from a
+    // Only the owner's own ProofSilo tab names the document, once, when it opens. A guest never renames it from a
     // URL, and a title the user already typed is never put back to the file name.
     if (title && !title.dataset.typed) {
       title.addEventListener("input", (event) => {
@@ -1506,7 +1506,7 @@ function installSaveFlow(): void {
     }
     const home = document.querySelector("#home") as HTMLElement | null;
     const blank = document.querySelector("#blank") as HTMLButtonElement | null;
-    // A private TreFolders link (#fp=…) opens straight into a document holding the shared file.
+    // A private ProofSilo link (#fp=…) opens straight into a document holding the shared file.
     if ((embedded || privateLink) && home && !home.hidden && blank && !blank.dataset.fifolders) {
       blank.dataset.fifolders = "1";
       blank.click();

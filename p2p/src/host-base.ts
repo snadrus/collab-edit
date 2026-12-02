@@ -1,7 +1,7 @@
-/** Prefix used when TrePen and TreGrid are hosted under TreFolders Pages. Legacy prefixes still resolve. */
+/** Prefix used when ProofPen and ProofGrid are hosted under ProofSilo Pages. Legacy prefixes still resolve. */
 export function hostBase(): string {
   const path = location.pathname;
-  const prefixes = ["/tregrid", "/trepen", "/figrid", "/fipen", "/felanumio", "/felarumi"];
+  const prefixes = ["/proofgrid", "/proofpen", "/tregrid", "/trepen", "/figrid", "/fipen", "/felanumio", "/felarumi"];
   for (const prefix of prefixes) {
     if (path === prefix || path.startsWith(`${prefix}/`)) return prefix;
   }
@@ -19,7 +19,7 @@ export function routePath(): string {
   return path || "/";
 }
 
-/** Keep TreFolders query params (and wire) when the editor moves to a document or book. */
+/** Keep ProofSilo query params (and wire) when the editor moves to a document or book. */
 export function withKeptQuery(path: string, hash: string): string {
   const params = new URLSearchParams(location.search);
   params.delete("spa");
@@ -34,10 +34,10 @@ export function withKeptQuery(path: string, hash: string): string {
   return target + (query ? `?${query}` : "") + (hash ? `#${hash}` : "");
 }
 
-/** TreFolders params that describe the owner's own file and wallet. A share link must not carry them to a guest. */
+/** ProofSilo params that describe the owner's own file and wallet. A share link must not carry them to a guest. */
 export const OWNER_PARAMS = ["fifolders", "path", "name", "volume", "owner", "pieceCid", "folder"];
 
-/** The link a collaborator should open: same document and wire, none of the owner's TreFolders context. */
+/** The link a collaborator should open: same document and wire, none of the owner's ProofSilo context. */
 export function shareLink(href: string): string {
   const url = new URL(href, location.href);
   for (const key of OWNER_PARAMS) url.searchParams.delete(key);

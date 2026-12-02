@@ -1,4 +1,4 @@
-import { findClubsUrl, needsClubScan, suggest } from "treperson/people";
+import { findClubsUrl, needsClubScan, suggest } from "proofperson/people";
 import { dropOptions } from "../shared/doc.ts";
 import type { Thread } from "../shared/threads.ts";
 import type { Editor } from "./editor.ts";
@@ -52,7 +52,7 @@ export function mountChrome(
     toast: (s: string) => void;
     people: () => Person[];
     canResolve?: () => boolean;
-    /** Doc participants with a wallet (peers + people already mentioned), for TrePerson suggestions. */
+    /** Doc participants with a wallet (peers + people already mentioned), for ProofPerson suggestions. */
     participants?: () => { address: string; name?: string }[];
     /** A person chip was inserted from the @ menu. */
     onMention?: (address: string, name: string) => void;
@@ -309,7 +309,7 @@ export function mountChrome(
       { label: "Horizontal line", detail: "", run: () => editor.insertRule() },
       { label: "Page break", detail: "", run: () => editor.insertPageBreak() },
     ];
-    // TrePerson owns who can be mentioned (club-mates + participants); TrePen only renders suggest() results.
+    // ProofPerson owns who can be mentioned (club-mates + participants); ProofPen only renders suggest() results.
     const found = suggest(query, { participants: opts.participants?.() ?? [], limit: 6 });
     const people: AtItem[] = found.map((p) => ({
       label: p.name,
@@ -326,7 +326,7 @@ export function mountChrome(
     for (const p of opts.people().filter((x) => x.sid !== editor.sync.sid && !known.has(x.name)))
       if (!q || p.name.toLowerCase().includes(q)) people.push({ label: p.name, detail: "In this document", person: true, run: () => editor.insertEmbed({ embed: "person", label: p.name }) });
     if (!people.length && needsClubScan())
-      people.push({ label: "Find my club-mates", detail: "TrePerson: Find all my Clubs", icon: "", person: true, run: () => (editor.closeAt(), window.open(findClubsUrl(), "_blank", "noopener")) });
+      people.push({ label: "Find my club-mates", detail: "ProofPerson: Find all my Clubs", icon: "", person: true, run: () => (editor.closeAt(), window.open(findClubsUrl(), "_blank", "noopener")) });
     const rest = items.filter((item) => !q || item.label.toLowerCase().includes(q) || item.detail.toLowerCase().includes(q));
     // People first while typing a name (Google Docs), the insert menu first for a bare "@".
     return [...people, ...rest];
