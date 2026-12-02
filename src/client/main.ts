@@ -680,11 +680,13 @@ function mountEditor(id: string, shareToken = ""): void {
     openShare();
   });
 
-  document.querySelector("#toolbar")!.addEventListener("mousedown", (ev) => {
+  const keepCaret = (ev: Event) => {
     const target = ev.target as HTMLElement;
     if (target.closest("select, input")) return;
     ev.preventDefault();
-  });
+  };
+  document.querySelector("#toolbar")!.addEventListener("mousedown", keepCaret);
+  document.querySelector("#toolbar-more-pop")?.addEventListener("mousedown", keepCaret);
   for (const sel of ["#table-tools", "#findbar"]) {
     document.querySelector(sel)!.addEventListener("mousedown", (ev) => {
       const target = ev.target as HTMLElement;
@@ -2757,6 +2759,7 @@ function bindMenus(editor: Editor, actions: Record<string, () => void>): void {
     for (const pop of bar.querySelectorAll<HTMLElement>(".menu-pop[data-pop]")) pop.hidden = true;
     for (const btn of bar.querySelectorAll(".menu-btn")) btn.setAttribute("aria-expanded", "false");
     for (const sub of bar.querySelectorAll(".menu-sub.open")) sub.classList.remove("open");
+    closeToolbarMore();
     document.body.classList.remove("menu-open");
   };
   const openMenu = (name: string) => {
@@ -2792,15 +2795,49 @@ function bindMenus(editor: Editor, actions: Record<string, () => void>): void {
     }
     if (!morePop.childElementCount) overflow.hidden = true;
   };
-  const paintToolbarFade = () => {
-    if (!toolbar) return;
-    if (!phoneUi()) {
-      toolbar.classList.remove("overflow-start", "overflow-end");
+  const tbOverflow = document.querySelector("#toolbar-overflow") as HTMLElement | null;
+  const tbMoreBtn = document.querySelector("#toolbar-more") as HTMLElement | null;
+  const tbMorePop = document.querySelector("#toolbar-more-pop") as HTMLElement | null;
+  const toolbarHome = toolbar ? [...toolbar.children] : [];
+  const closeToolbarMore = () => {
+    if (!tbMorePop || !tbMoreBtn) return;
+    tbMorePop.hidden = true;
+    tbMoreBtn.setAttribute("aria-expanded", "false");
+  };
+  const openToolbarMore = () => {
+    if (!tbMorePop || !tbMoreBtn || tbMorePop.hidden === false) return;
+    close();
+    tbMorePop.hidden = false;
+    tbMoreBtn.setAttribute("aria-expanded", "true");
+    document.body.classList.add("menu-open");
+    const tb = toolbar?.getBoundingClientRect();
+    if (tb) document.body.style.setProperty("--tb-h", `${Math.round(tb.height)}px`);
+  };
+  const layoutToolbarOverflow = () => {
+    if (!toolbar || !tbOverflow || !tbMorePop || !tbMoreBtn) return;
+    closeToolbarMore();
+    for (const el of toolbarHome) toolbar.append(el);
+    tbOverflow.hidden = true;
+    toolbar.classList.remove("overflow-start", "overflow-end");
+    if (!phoneUi() || toolbar.clientWidth <= 0) return;
+    tbOverflow.hidden = false;
+    const fits = () => toolbar.scrollWidth <= toolbar.clientWidth + 1;
+    if (fits()) {
+      tbOverflow.hidden = true;
       return;
     }
-    const max = toolbar.scrollWidth - toolbar.clientWidth;
-    toolbar.classList.toggle("overflow-start", toolbar.scrollLeft > 2);
-    toolbar.classList.toggle("overflow-end", max - toolbar.scrollLeft > 2);
+    let guard = 40;
+    while (!fits() && guard--) {
+      const vis = [...toolbar.children].filter((el) => el !== tbOverflow && getComputedStyle(el).display !== "none") as HTMLElement[];
+      vis.sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
+      if (!vis.length) break;
+      tbMorePop.insertBefore(vis[vis.length - 1], tbMorePop.firstChild);
+    }
+    const remaining = [...toolbar.children].filter((el) => el !== tbOverflow && getComputedStyle(el).display !== "none") as HTMLElement[];
+    remaining.sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
+    const lastBar = remaining[remaining.length - 1];
+    if (lastBar?.classList.contains("sep")) tbMorePop.insertBefore(lastBar, tbMorePop.firstChild);
+    if (!tbMorePop.childElementCount) tbOverflow.hidden = true;
   };
   bar.addEventListener("click", (ev) => {
     const target = ev.target as HTMLElement;
@@ -2843,13 +2880,19 @@ function bindMenus(editor: Editor, actions: Record<string, () => void>): void {
       editor.focus();
     }
   });
-  document.addEventListener("mousedown", (ev) => {
-    if (!(ev.target as HTMLElement).closest("#menubar")) close();
+  tbMoreBtn?.addEventListener("click", (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (tbMorePop?.hidden === false) close();
+    else openToolbarMore();
   });
-  toolbar?.addEventListener("scroll", paintToolbarFade, { passive: true });
+  document.addEventListener("mousedown", (ev) => {
+    const target = ev.target as HTMLElement;
+    if (!target.closest("#menubar, #toolbar-more-pop, #toolbar-overflow")) close();
+  });
   const relayout = () => {
     layoutOverflow();
-    paintToolbarFade();
+    layoutToolbarOverflow();
   };
   relayout();
   window.addEventListener("resize", relayout);

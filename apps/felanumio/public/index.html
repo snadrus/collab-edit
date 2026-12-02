@@ -68,7 +68,7 @@
         </div>
       </div>
     </div>
-    <div class="toolbar">
+    <div class="toolbar" id="toolbar">
       <button type="button" class="tool" id="bold" title="Bold"><span class="material-symbols-outlined">format_bold</span></button>
       <button type="button" class="tool" id="italic" title="Italic"><span class="material-symbols-outlined">format_italic</span></button>
       <select id="format">
@@ -87,7 +87,11 @@
       <label class="swatch">Fill <input id="fill" type="color" value="#ffffff"></label>
       <button type="button" class="tool" id="border" title="Borders"><span class="material-symbols-outlined">border_all</span></button>
       <button type="button" class="tool" id="side-toggle" title="Comments" aria-label="Comments" aria-expanded="false"><span class="material-symbols-outlined">comment</span></button>
+      <div class="toolbar-overflow" id="toolbar-overflow" hidden>
+        <button type="button" id="toolbar-more" class="tool" title="More tools" aria-label="More tools" aria-haspopup="true" aria-expanded="false"><span class="material-symbols-outlined">more_horiz</span></button>
+      </div>
     </div>
+    <div id="toolbar-more-pop" class="toolbar-more-pop" hidden role="dialog" aria-label="More tools"></div>
     <div class="formula-bar">
       <span id="namebox">A1</span>
       <input id="formula" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" inputmode="text">

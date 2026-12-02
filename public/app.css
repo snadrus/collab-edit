@@ -646,13 +646,14 @@ body.print-preview #scroll { background: #e8eaed; }
 
 /* Phone reflow: the text is laid out to the screen width, so hide page rulers and side gutters. */
 body.phone-fit #ruler, body.phone-fit #vruler { display: none !important; }
-body.phone-fit #scroll { overflow-x: hidden; }
+body.phone-fit, body.phone-fit #scroll { overflow-x: hidden; }
+body.phone-fit { max-width: 100%; }
 body.phone-fit #stack { width: auto; margin: 8px; }
 body.phone-fit #comment-add { left: auto; right: 4px; }
 body.phone-fit #notes { left: auto; right: 0; width: min(280px, 90vw); }
 body.phone-fit .menubar { overflow-x: auto; scrollbar-width: none; }
 
-/* Phones (Docs mobile): one scrolling toolbar row, menus as bottom sheets, toolbar above the keyboard while typing. */
+/* Phones (Docs mobile): menus as bottom sheets, toolbar above the keyboard while typing; tools that don't fit go in a ⋯ sheet. */
 @media (max-width: 640px) {
   .topbar { min-width: 0; }
   .share { font-size: 0; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; flex: none; }
@@ -667,28 +668,30 @@ body.phone-fit .menubar { overflow-x: auto; scrollbar-width: none; }
   #menu-overflow { margin-left: auto; flex: none; }
   #menu-more { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; }
   #menu-more .material-symbols-outlined { font-size: 22px; }
-  .toolbar { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 4px 6px; gap: 2px; overscroll-behavior-x: contain; }
-  .toolbar::-webkit-scrollbar { display: none; }
+  .toolbar { flex-wrap: nowrap; overflow-x: hidden; overflow-y: hidden; min-width: 0; padding: 4px 6px; gap: 2px; }
   .toolbar > * { flex: none; }
   .toolbar .icon { width: 40px; height: 40px; }
   .toolbar select { height: 40px; max-width: 120px; }
   .toolbar #zoom { display: none; } /* reflowed to the screen: zoom does nothing on a phone */
-  /* Bold / italic / underline were past the right edge of the first screen; keep them next to undo/redo. */
+  /* Bold / italic / underline stay next to undo/redo on the first screen. */
   .toolbar #undo, .toolbar #redo { order: -3; }
   .toolbar #bold, .toolbar #italic, .toolbar #underline { order: -2; }
-  /* Fade the trailing (and leading) edge so a swipe to the rest of the toolbar is obvious. */
-  .toolbar.overflow-end {
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  #toolbar-overflow { margin-left: auto; flex: none; }
+  #toolbar-more { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; }
+  #toolbar-more .material-symbols-outlined { font-size: 22px; }
+  .toolbar-more-pop {
+    position: fixed; left: 0; right: 0; top: auto; bottom: 0; z-index: 71;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+    max-height: 72vh; overflow-y: auto;
+    background: #fff; border-radius: 16px 16px 0 0;
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -4px 16px rgba(60, 64, 67, 0.25);
   }
-  .toolbar.overflow-start {
-    -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent);
-    mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent);
-  }
-  .toolbar.overflow-start.overflow-end {
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
-    mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
-  }
+  .toolbar-more-pop[hidden] { display: none !important; }
+  .toolbar-more-pop > * { order: 0 !important; flex: none; }
+  .toolbar-more-pop .icon { width: 40px; height: 40px; }
+  .toolbar-more-pop select { height: 40px; max-width: none; min-width: 112px; }
+  body.phone-editing .toolbar-more-pop { bottom: calc(var(--kb, 0px) + var(--tb-h, 56px)); }
   .menu-pop:not(.sub) {
     position: fixed; left: 0; right: 0; top: auto; bottom: 0; min-width: 0; max-height: 72vh; overflow-y: auto;
     border-radius: 16px 16px 0 0; padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 71;
@@ -715,4 +718,4 @@ body.phone-fit .menubar { overflow-x: auto; scrollbar-width: none; }
   body.phone-editing #tabs, body.phone-editing #tabs-toggle { display: none !important; }
   body.phone-editing #scroll { padding-bottom: calc(56px + var(--kb, 0px)); }
 }
-@media (min-width: 641px) { .menu-scrim { display: none; } }
+@media (min-width: 641px) { .menu-scrim, #toolbar-overflow, .toolbar-more-pop { display: none; } }

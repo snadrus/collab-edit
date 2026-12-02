@@ -838,19 +838,6 @@ function mount(id: string, share: string): void {
     }
   });
   const toolbar = document.querySelector(".toolbar") as HTMLElement | null;
-  const paintToolbarFade = () => {
-    if (!toolbar) return;
-    if (!window.matchMedia("(max-width: 640px)").matches) {
-      toolbar.classList.remove("overflow-end", "overflow-start");
-      return;
-    }
-    const max = toolbar.scrollWidth - toolbar.clientWidth;
-    toolbar.classList.toggle("overflow-start", toolbar.scrollLeft > 2);
-    toolbar.classList.toggle("overflow-end", max - toolbar.scrollLeft > 2);
-  };
-  toolbar?.addEventListener("scroll", paintToolbarFade, { passive: true });
-  paintToolbarFade();
-  window.addEventListener("resize", paintToolbarFade);
 
   /** Put the cursor at (r, c), clamped, and scroll the stage so the cell is on screen (as Sheets does). */
   function jumpTo(r: number, c: number, extend: boolean): void {
@@ -1475,10 +1462,59 @@ function mount(id: string, share: string): void {
   const menuScrim = document.createElement("div");
   menuScrim.className = "menu-scrim";
   menubar.append(menuScrim);
+  const phoneUi = () => window.matchMedia("(max-width: 640px)").matches;
+  const tbOverflow = document.querySelector("#toolbar-overflow") as HTMLElement | null;
+  const tbMoreBtn = document.querySelector("#toolbar-more") as HTMLElement | null;
+  const tbMorePop = document.querySelector("#toolbar-more-pop") as HTMLElement | null;
+  const toolbarHome = toolbar ? [...toolbar.children] : [];
+  const closeToolbarMore = () => {
+    if (!tbMorePop || !tbMoreBtn) return;
+    tbMorePop.hidden = true;
+    tbMoreBtn.setAttribute("aria-expanded", "false");
+  };
   const closeMenus = () => {
     for (const el of document.querySelectorAll<HTMLElement>(".menu-pop")) el.hidden = true;
+    closeToolbarMore();
     document.body.classList.remove("menu-open");
   };
+  const openToolbarMore = () => {
+    if (!tbMorePop || !tbMoreBtn || tbMorePop.hidden === false) return;
+    closeMenus();
+    tbMorePop.hidden = false;
+    tbMoreBtn.setAttribute("aria-expanded", "true");
+    document.body.classList.add("menu-open");
+  };
+  const layoutToolbarOverflow = () => {
+    if (!toolbar || !tbOverflow || !tbMorePop || !tbMoreBtn) return;
+    closeToolbarMore();
+    for (const el of toolbarHome) toolbar.append(el);
+    tbOverflow.hidden = true;
+    toolbar.classList.remove("overflow-start", "overflow-end");
+    if (!phoneUi() || toolbar.clientWidth <= 0) return;
+    tbOverflow.hidden = false;
+    const fits = () => toolbar.scrollWidth <= toolbar.clientWidth + 1;
+    if (fits()) {
+      tbOverflow.hidden = true;
+      return;
+    }
+    let guard = 20;
+    while (!fits() && guard--) {
+      const vis = [...toolbar.children].filter((el) => el !== tbOverflow && getComputedStyle(el).display !== "none") as HTMLElement[];
+      vis.sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
+      if (!vis.length) break;
+      tbMorePop.insertBefore(vis[vis.length - 1], tbMorePop.firstChild);
+    }
+    if (!tbMorePop.childElementCount) tbOverflow.hidden = true;
+  };
+  tbMoreBtn?.addEventListener("click", (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (tbMorePop?.hidden === false) closeMenus();
+    else openToolbarMore();
+  });
+  layoutToolbarOverflow();
+  window.addEventListener("resize", layoutToolbarOverflow);
+  void document.fonts?.ready.then(layoutToolbarOverflow);
   menubar.addEventListener("click", (ev) => {
     const target = ev.target as HTMLElement;
     if (target === menuScrim) return closeMenus();
@@ -1497,7 +1533,7 @@ function mount(id: string, share: string): void {
     actions[act.dataset.act]?.();
   });
   document.addEventListener("pointerdown", (ev) => {
-    if (document.body.classList.contains("menu-open") && !(ev.target as HTMLElement).closest("#menubar")) closeMenus();
+    if (document.body.classList.contains("menu-open") && !(ev.target as HTMLElement).closest("#menubar, #toolbar-more-pop, #toolbar-overflow")) closeMenus();
   });
 
   // Phones: comments, charts and versions live in a bottom sheet behind the toolbar's Comments button.
@@ -1507,7 +1543,11 @@ function mount(id: string, share: string): void {
     document.body.classList.toggle("side-open", open);
     sideToggle.setAttribute("aria-expanded", String(open));
   };
-  sideToggle.addEventListener("click", () => setSide(!document.body.classList.contains("side-open")));
+  sideToggle.addEventListener("click", () => {
+    closeToolbarMore();
+    document.body.classList.remove("menu-open");
+    setSide(!document.body.classList.contains("side-open"));
+  });
   document.querySelector("#side-close")!.addEventListener("click", () => setSide(false));
   new MutationObserver(() => {
     if (!(side.querySelector("#chartbox") as HTMLElement).hidden || !(side.querySelector("#history") as HTMLElement).hidden) setSide(true);
