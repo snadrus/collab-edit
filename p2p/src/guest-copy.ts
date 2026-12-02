@@ -1,7 +1,7 @@
 /**
  * Guest safety net: when the owner has not been reachable for a while and this guest still has edits the owner never
- * acknowledged, offer (quietly) to save a copy into the guest's own ProofSilo drive. The copy records where it came from.
- * When the owner comes back, the copy is also handed to the owner's ProofPen/ProofGrid, which lists it in their ProofSilo
+ * acknowledged, offer (quietly) to save a copy into the guest's own ProvenStorage drive. The copy records where it came from.
+ * When the owner comes back, the copy is also handed to the owner's ProvenPen/ProvenGrid, which lists it in their ProvenStorage
  * ("Participant copies") so they can bring it into their own drive and keep owning the document.
  */
 
@@ -26,7 +26,7 @@ export interface CopyState {
   dirty: boolean;
 }
 
-/** A copy handed to the owner, stored on the owner's origin for ProofSilo. */
+/** A copy handed to the owner, stored on the owner's origin for ProvenStorage. */
 export interface ParticipantCopy {
   id: string;
   kind: CopyKind;
@@ -36,7 +36,7 @@ export interface ParticipantCopy {
   origin: CopyOrigin;
   /** "version": nothing changed on the owner's side since the guest's base, so it can become the next version. */
   fit: "version" | "diverged";
-  /** The owner's ProofSilo path for the original, when the owner has it open from ProofSilo. */
+  /** The owner's ProvenStorage path for the original, when the owner has it open from ProvenStorage. */
   path: string;
   received: number;
 }
@@ -68,7 +68,7 @@ function pendingKey(kind: CopyKind, id: string): string {
   return `p2p:guest-copy:${kind}:${id}`;
 }
 
-function notifyProofSilo(): void {
+function notifyProvenStorage(): void {
   try {
     const channel = new BroadcastChannel("fifolders-ops");
     channel.postMessage({ v: 1 });
@@ -88,7 +88,7 @@ export function copyTitle(title: string): string {
   return `${(title || "Untitled").trim()} (my copy)`;
 }
 
-/** Queue the copy into this browser's ProofSilo drive (the guest's own wallet commits it). */
+/** Queue the copy into this browser's ProvenStorage drive (the guest's own wallet commits it). */
 /** Guest copies wait in the guest's own drive under one clear folder. */
 export const COPIES_DIR = "/Copies";
 
@@ -109,7 +109,7 @@ export function queueCopy(kind: CopyKind, id: string, content: string, title: st
   ops = ops.filter((op) => op.id !== opId);
   ops.push({ id: opId, v: 1, kind: "fel-save", label: copyTitle(title), status: "pending", stage: "saving", path, name, title: copyTitle(title), content, created: now, updated: now });
   localStorage.setItem("fifolders:ops", JSON.stringify({ v: 1, ops }));
-  notifyProofSilo();
+  notifyProvenStorage();
   return path;
 }
 
@@ -175,7 +175,7 @@ export function installGuestCopy(h: GuestCopyHooks): { ownerBack: () => void; ac
     link.href = new URL("/", location.href).href;
     link.target = "_blank";
     link.rel = "noopener";
-    link.textContent = "Open ProofSilo to finish saving";
+    link.textContent = "Open ProvenStorage to finish saving";
     text.append(link);
     for (const b of bar!.querySelectorAll("button")) b.remove();
     const ok = document.createElement("button");
@@ -197,8 +197,8 @@ export function installGuestCopy(h: GuestCopyHooks): { ownerBack: () => void; ac
       const parsed = JSON.parse(localStorage.getItem("fifolders:ops") || "{}") as { ops?: Record<string, unknown>[] };
       const op = (parsed.ops || []).find((item) => item.id === copyOp);
       if (!op || op.stage === "saved" || op.stage === "done" || op.status === "done") return `Copy saved to your folders (${copyPath})`;
-      if (op.status === "error" || op.stage === "error" || op.stage === "interrupted") return "Copy not saved yet. Open ProofSilo to retry";
-      return `Copy waiting in your folders (${copyPath}). Open ProofSilo to finish saving`;
+      if (op.status === "error" || op.stage === "error" || op.stage === "interrupted") return "Copy not saved yet. Open ProvenStorage to retry";
+      return `Copy waiting in your folders (${copyPath}). Open ProvenStorage to finish saving`;
     } catch {
       return "";
     }
@@ -261,7 +261,7 @@ export function installGuestCopy(h: GuestCopyHooks): { ownerBack: () => void; ac
   };
 }
 
-/** Owner side: keep a participant's copy for ProofSilo' "Participant copies". */
+/** Owner side: keep a participant's copy for ProvenStorage's "Participant copies". */
 export function receiveCopy(kind: CopyKind, id: string, body: Record<string, unknown>, currentRev: number): ParticipantCopy | null {
   const origin = body.origin as CopyOrigin | undefined;
   if (typeof body.content !== "string" || !origin || origin.doc !== `${kind}:${id}`) return null;
@@ -286,6 +286,6 @@ export function receiveCopy(kind: CopyKind, id: string, body: Record<string, unk
   list = list.filter((item) => item.id !== copy.id);
   list.push(copy);
   localStorage.setItem(COPIES_KEY, JSON.stringify(list));
-  notifyProofSilo();
+  notifyProvenStorage();
   return copy;
 }

@@ -1,6 +1,6 @@
 import { expect, test } from "playwright/test";
 
-test("ProofGrid typed entry like Sheets: 1,000 / $5 / 50% / 2026-01-05 are numbers (sum, date math, right-aligned)", async ({ page }) => {
+test("ProvenGrid typed entry like Sheets: 1,000 / $5 / 50% / 2026-01-05 are numbers (sum, date math, right-aligned)", async ({ page }) => {
   await page.goto("/sheets?wire=test");
   await page.locator("#blank").click();
   await page.waitForFunction(() => (window as unknown as { __sheet?: { ready: boolean } }).__sheet?.ready === true && location.hash.length > 1);

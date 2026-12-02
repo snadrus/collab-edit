@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "playwright/test";
 
 /* User story: I'm a guest editing a shared doc. The owner's computer goes to sleep. My edits can't reach them.
-   After a short while ProofPen quietly offers "Owner is away. Save a copy to your folders?". I save a copy into my own
-   ProofSilo drive; it records the original owner, document and base version. When the owner comes back, they get the
-   copy too, listed for ProofSilo' "Participant copies", so they can bring it into their own drive. */
+   After a short while ProvenPen quietly offers "Owner is away. Save a copy to your folders?". I save a copy into my own
+   ProvenStorage drive; it records the original owner, document and base version. When the owner comes back, they get the
+   copy too, listed for ProvenStorage's "Participant copies", so they can bring it into their own drive. */
 
 type Api = { ready: boolean; getText: () => string; insertText: (t: string) => void };
 
@@ -62,7 +62,7 @@ test("guest with unsaved edits is offered a copy after the owner goes away; the 
   await guest.close();
 });
 
-test("ProofGrid guest gets the same offer", async ({ browser }) => {
+test("ProvenGrid guest gets the same offer", async ({ browser }) => {
   const owner = await browser.newContext();
   const guest = await browser.newContext();
   await guest.addInitScript(() => ((window as unknown as { __p2pCopyOfferMs: number }).__p2pCopyOfferMs = 2000));

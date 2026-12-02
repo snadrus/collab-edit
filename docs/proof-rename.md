@@ -1,3 +1,5 @@
+The later Proof → Proven rename (ProvenPen, ProvenGrid, ProvenStorage) is in [proven-rename.md](proven-rename.md).
+
 # Tre → Proof rename (collab-edit)
 
 TrePen → ProofPen, TreGrid → ProofGrid, TrePerson → ProofPerson, TreFolders → ProofSilo.

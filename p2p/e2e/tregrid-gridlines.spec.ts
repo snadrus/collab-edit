@@ -1,6 +1,6 @@
 import { expect, test } from "playwright/test";
 
-test("ProofGrid draws every grid line (tile edges used to drop every 4th row/column line)", async ({ page }) => {
+test("ProvenGrid draws every grid line (tile edges used to drop every 4th row/column line)", async ({ page }) => {
   await page.goto("/sheets?wire=test");
   await page.locator("#blank").click();
   await page.waitForFunction(() => (window as unknown as { __sheet?: { ready: boolean } }).__sheet?.ready === true && location.hash.length > 1);

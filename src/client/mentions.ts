@@ -1,10 +1,10 @@
 /**
- * ProofPen @-mentions UI: the "Notify <name>?" sidebar and the person card. All data and sending come from
- * ProofPerson (`proofperson/people` details, `proofperson/notify` notify); nothing is sent without the user's click.
+ * ProvenPen @-mentions UI: the "Notify <name>?" sidebar and the person card. All data and sending come from
+ * ProvenPerson (`provenperson/people` details, `provenperson/notify` notify); nothing is sent without the user's click.
  */
-import { details, personUrl } from "proofperson/people";
-import { notify, notifyChannelLabel } from "proofperson/notify";
-import { cachedIdentity } from "proofperson/view";
+import { details, personUrl } from "provenperson/people";
+import { notify, notifyChannelLabel } from "provenperson/notify";
+import { cachedIdentity } from "provenperson/view";
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = ""): HTMLElementTagNameMap[K] {
   const n = document.createElement(tag);

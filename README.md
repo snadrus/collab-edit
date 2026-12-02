@@ -1,12 +1,12 @@
-# ProofPen
+# ProvenPen
 
-ProofPen is a real-time collaborative rich-text editor. Several people can edit one document at once. Remote carets stay on the page; a person's name shows when you hover their caret, their selection, or their avatar.
+ProvenPen is a real-time collaborative rich-text editor. Several people can edit one document at once. Remote carets stay on the page; a person's name shows when you hover their caret, their selection, or their avatar.
 
-![ProofPen editor with two collaborators](docs/screenshot.png)
+![ProvenPen editor with two collaborators](docs/screenshot.png)
 
 ## Roadmap
 
-ProofPen is the writing app. ProofGrid, the spreadsheet, is served from the same process at [/sheets](http://localhost:8787/sheets). New documents are `.trepen` files and new spreadsheets are `.tregrid` files. Older `.fipen`, `.figrid`, `.felarumi` and `.felanumio` files still open.
+ProvenPen is the writing app. ProvenGrid, the spreadsheet, is served from the same process at [/sheets](http://localhost:8787/sheets). New documents are `.trepen` files and new spreadsheets are `.tregrid` files. Older `.fipen`, `.figrid`, `.felarumi` and `.felanumio` files still open.
 
 ## Run
 

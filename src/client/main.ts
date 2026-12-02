@@ -222,7 +222,7 @@ function docUrl(id: string): string {
   return withWire(hostBase() + "/d/" + id, hash);
 }
 
-/** A private ProofSilo link (`#…&fp=…`) keeps its private part when the blank document opens. */
+/** A private ProvenStorage link (`#…&fp=…`) keeps its private part when the blank document opens. */
 function withPrivateTail(url: string): string {
   const fp = location.hash.match(/(?:^#|&)(fp=.*)$/)?.[1];
   if (!fp) return url;
@@ -231,7 +231,7 @@ function withPrivateTail(url: string): string {
 
 async function mountHome(): Promise<void> {
   (document.querySelector("#home") as HTMLElement).hidden = false;
-  document.title = "ProofPen";
+  document.title = "ProvenPen";
   const recent = document.querySelector("#recent") as HTMLElement;
   const blank = document.querySelector("#blank") as HTMLButtonElement;
   blank.addEventListener("click", async () => {
@@ -303,7 +303,7 @@ function attachWallet(renameSelf: () => void): void {
     broken = !!hook.failed;
   } catch (err) {
     broken = true;
-    console.warn("ProofPen: wallet unavailable", err);
+    console.warn("ProvenPen: wallet unavailable", err);
   }
   if (broken) walletNotice();
 }
@@ -489,7 +489,7 @@ function mountEditor(id: string, shareToken = ""): void {
     const size = document.querySelector("#size") as HTMLSelectElement;
     const sizeText = String(state.size);
     if ([...size.options].some((o) => o.value === sizeText)) size.value = sizeText;
-    document.title = (title.value || "Untitled document") + " - ProofPen";
+    document.title = (title.value || "Untitled document") + " - ProvenPen";
     syncMode();
     syncSigned();
   };
@@ -663,7 +663,7 @@ function mountEditor(id: string, shareToken = ""): void {
 
   title.addEventListener("change", () => sendTitle());
   title.addEventListener("input", () => {
-    document.title = title.value + " - ProofPen";
+    document.title = title.value + " - ProvenPen";
   });
   let titleTimer = 0;
   title.addEventListener("input", () => {
@@ -756,7 +756,7 @@ function mountEditor(id: string, shareToken = ""): void {
     citation: () => openCitation(),
     bibliography: () => editor.insertBibliography(),
     preferences: () => openPreferences(),
-    addons: () => openDialog("Add-ons", "ProofPen does not run third-party add-ons or scripts."),
+    addons: () => openDialog("Add-ons", "ProvenPen does not run third-party add-ons or scripts."),
     "menu-search": () => openMenuSearch(),
     undo: () => editor.undo(),
     redo: () => editor.redo(),

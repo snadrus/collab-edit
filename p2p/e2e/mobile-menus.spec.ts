@@ -113,7 +113,7 @@ function phoneUse(dev: (typeof devices)[string]) {
   return { viewport: dev.viewport, userAgent: dev.userAgent, isMobile: dev.isMobile, hasTouch: dev.hasTouch, deviceScaleFactor: dev.deviceScaleFactor };
 }
 
-test.describe("ProofPen menus on an iPhone-sized phone", () => {
+test.describe("ProvenPen menus on an iPhone-sized phone", () => {
   test.use(phoneUse(devices["iPhone 13"]));
   test("every top-level menu and its items can be reached and tapped", async ({ page }) => {
     await openDoc(page);
@@ -121,7 +121,7 @@ test.describe("ProofPen menus on an iPhone-sized phone", () => {
   });
 });
 
-test.describe("ProofPen menus on a Pixel-sized phone", () => {
+test.describe("ProvenPen menus on a Pixel-sized phone", () => {
   test.use(phoneUse(devices["Pixel 5"]));
   test("every top-level menu and its items can be reached and tapped", async ({ page }) => {
     await openDoc(page);

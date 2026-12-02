@@ -23,7 +23,7 @@ import {
 const OWNER = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
 
 describe("filecoin folders", () => {
-  it("uses the drive volume and the same registries as ProofSilo", () => {
+  it("uses the drive volume and the same registries as ProvenStorage", () => {
     const mainnet = registryFor("mainnet");
     assert.equal(mainnet.address, "0x0ADf3E4fc709EAC4973Ca5D17FCfEB10eB7b01EB");
     assert.equal(mainnet.fromBlock, 6580537n);
@@ -102,7 +102,7 @@ describe("filecoin folders", () => {
 });
 
 describe("Filecoin Drive names", () => {
-  it("ProofPen and ProofGrid saves carry Drive file name and folder metadata", async () => {
+  it("ProvenPen and ProvenGrid saves carry Drive file name and folder metadata", async () => {
     const { storage, registry } = memoryVolumeParts(OWNER);
     const enc = new TextEncoder();
     const doc = await saveSnapshot({ kind: "felarumi", title: "Notes", bytes: enc.encode("x".repeat(200)), owner: OWNER, storage, registry });

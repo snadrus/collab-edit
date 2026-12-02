@@ -1,6 +1,6 @@
 import { expect, test } from "playwright/test";
 
-test("ProofGrid default alignment like Sheets: numbers/dates right, TRUE/FALSE center, text left; explicit Left wins", async ({ page }) => {
+test("ProvenGrid default alignment like Sheets: numbers/dates right, TRUE/FALSE center, text left; explicit Left wins", async ({ page }) => {
   await page.goto("/sheets?wire=test");
   await page.locator("#blank").click();
   await page.waitForFunction(() => (window as unknown as { __sheet?: { ready: boolean } }).__sheet?.ready === true && location.hash.length > 1);
