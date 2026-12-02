@@ -1,6 +1,6 @@
 import { expect, test } from "playwright/test";
 
-for (const [app, path, ready] of [["TrePen", "/?wire=test", "__editor"], ["TreGrid", "/sheets?wire=test", "__sheet"]] as const) {
+for (const [app, path, ready] of [["ProofPen", "/?wire=test", "__editor"], ["ProofGrid", "/sheets?wire=test", "__sheet"]] as const) {
   test(`${app} shows an offline chip while the browser is offline, like Docs/Sheets`, async ({ browser }) => {
     const ctx = await browser.newContext();
     const page = await ctx.newPage();

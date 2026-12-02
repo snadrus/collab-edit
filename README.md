@@ -1,12 +1,12 @@
-# TrePen
+# ProofPen
 
-TrePen is a real-time collaborative rich-text editor. Several people can edit one document at once. Remote carets stay on the page; a person's name shows when you hover their caret, their selection, or their avatar.
+ProofPen is a real-time collaborative rich-text editor. Several people can edit one document at once. Remote carets stay on the page; a person's name shows when you hover their caret, their selection, or their avatar.
 
-![TrePen editor with two collaborators](docs/screenshot.png)
+![ProofPen editor with two collaborators](docs/screenshot.png)
 
 ## Roadmap
 
-TrePen is the writing app. TreGrid, the spreadsheet, is served from the same process at [/sheets](http://localhost:8787/sheets). New documents are `.fipen` files and new spreadsheets are `.figrid` files. Older `.felarumi` and `.felanumio` files still open.
+ProofPen is the writing app. ProofGrid, the spreadsheet, is served from the same process at [/sheets](http://localhost:8787/sheets). New documents are `.trepen` files and new spreadsheets are `.tregrid` files. Older `.fipen`, `.figrid`, `.felarumi` and `.felanumio` files still open.
 
 ## Run
 

@@ -47,8 +47,8 @@ export async function buildStatic(): Promise<void> {
     outdir: DIST,
     target: "es2022",
     legalComments: "none",
-    // Public sponsor + registry values (same defaults as TreFolders pages.yml). import.meta.env is
-    // accessed dynamically by @trefolders/sponsored-client, so the whole object must be inlined.
+    // Public sponsor + registry values (same defaults as ProofSilo pages.yml). import.meta.env is
+    // accessed dynamically by @proofsilo/sponsored-client, so the whole object must be inlined.
     define: {
       "process.env.NODE_ENV": '"production"',
       "import.meta.env": JSON.stringify({
@@ -112,11 +112,13 @@ const wss = new WebSocketServer({ noServer: true });
 const server = createServer((req, res) => {
   const url = new URL(req.url || "/", "http://localhost");
   const pathname = url.pathname;
-  if (pathname === "/" || pathname.startsWith("/d/") || /^\/[vce]\/[^/]+\/?$/.test(pathname)) {
+  const under = (prefixes: string[]) => prefixes.some((p) => pathname === p || pathname === `${p}/` || pathname.startsWith(`${p}/`));
+  // Same prefixes host-base.ts understands, so local smoke can hit /proofpen and /trepen (and the grid pair).
+  if (under(["/proofpen", "/trepen", "/fipen", "/felarumi"]) || pathname === "/" || pathname.startsWith("/d/") || /^\/[vce]\/[^/]+\/?$/.test(pathname)) {
     sendFile(res, path.join(DIST, "index.html"));
     return;
   }
-  if (pathname === "/sheets" || pathname === "/sheets/" || pathname.startsWith("/sheets/b/") || /^\/sheets\/[vce]\/[^/]+\/?$/.test(pathname)) {
+  if (under(["/proofgrid", "/tregrid", "/figrid", "/felanumio"]) || pathname === "/sheets" || pathname === "/sheets/" || pathname.startsWith("/sheets/b/") || /^\/sheets\/[vce]\/[^/]+\/?$/.test(pathname)) {
     sendFile(res, path.join(DIST, "sheets/index.html"));
     return;
   }
@@ -175,5 +177,5 @@ server.on("upgrade", (req, socket, head) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`TrePen static host on http://${HOST}:${PORT}`);
+  console.log(`ProofPen static host on http://${HOST}:${PORT}`);
 });

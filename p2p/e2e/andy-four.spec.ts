@@ -1,5 +1,5 @@
 /**
- * Andy's four TrePen reports: spelling (Hunspell en_US), a guest's wallet save, guest highlighting, and the doc title.
+ * Andy's four ProofPen reports: spelling (Hunspell en_US), a guest's wallet save, guest highlighting, and the doc title.
  * Real typing and clicks only; every test also fails on any caret/typing-offset mismatch.
  */
 import { expect, test, type Browser, type Page } from "playwright/test";
@@ -95,13 +95,13 @@ test("spelling: Hunspell en_US knows inflections and contractions, flags real ty
   await page.screenshot({ path: "/workspace/trepen-spell-after-add.png" });
 });
 
-test("guest: share link drops the owner's TreFolders context; guest Save keeps a copy in the guest's own folders", async ({ browser }) => {
-  // The owner opened the doc from TreFolders (their own path, name, volume and wallet).
+test("guest: share link drops the owner's ProofSilo context; guest Save keeps a copy in the guest's own folders", async ({ browser }) => {
+  // The owner opened the doc from ProofSilo (their own path, name, volume and wallet).
   const ownerUrl = "/?wire=test&fifolders=1&path=%2FFiPen%2Fplan.fipen&name=plan.fipen&volume=default&owner=0x1111111111111111111111111111111111111111";
   const { owner, guest, link, close } = await pair(browser, ownerUrl);
   const params = new URL(link).searchParams;
   for (const key of ["fifolders", "path", "name", "volume", "owner"]) expect(params.has(key), key).toBe(false);
-  // The guest's wallet (mock EIP-1193) is the one that commits the guest's copy, through the guest's own TreFolders.
+  // The guest's wallet (mock EIP-1193) is the one that commits the guest's copy, through the guest's own ProofSilo.
   await guest.evaluate(() => {
     (window as any).ethereum = { request: async (r: { method: string }) => (r.method.endsWith("ccounts") ? ["0x2222222222222222222222222222222222222222"] : "0x4cb2f") };
   });
@@ -141,7 +141,7 @@ test("guest highlighting: named carets and selections in stable per-person color
   const avatar = owner.locator("#avatars .avatar:not(.self)");
   await expect(avatar).toHaveAttribute("title", guestName);
   // Live rename over the wire: the label and avatar follow, the color stays.
-  // (The guest sets a display name in their TreFolders tab on the same site.)
+  // (The guest sets a display name in their ProofSilo tab on the same site.)
   const folders = await guestCtx.newPage();
   await folders.goto("/?wire=test");
   await folders.evaluate(() => localStorage.setItem("fifolders:display-name", "Pat Guest"));
@@ -170,7 +170,7 @@ test("guest highlighting: named carets and selections in stable per-person color
   await close();
 });
 
-test("title: a guest on an old link with the owner's TreFolders name does not rename the doc", async ({ browser }) => {
+test("title: a guest on an old link with the owner's ProofSilo name does not rename the doc", async ({ browser }) => {
   const perms = { permissions: ["clipboard-read", "clipboard-write"] };
   const ownerCtx = await browser.newContext(perms);
   const owner = await ownerCtx.newPage();

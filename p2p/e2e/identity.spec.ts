@@ -32,7 +32,7 @@ async function openDoc(page: Page): Promise<void> {
   await page.waitForFunction(() => (window as unknown as { __editor?: { ready: boolean } }).__editor?.ready === true && location.hash.length > 1);
 }
 
-test("TrePen: no identity -> clicking your name opens 'Configure your identity' linking to /identity/ with a return URL", async ({ browser }) => {
+test("ProofPen: no identity -> clicking your name opens 'Configure your identity' linking to /identity/ with a return URL", async ({ browser }) => {
   const ctx = await browser.newContext();
   await setup(ctx, null);
   const page = await ctx.newPage();
@@ -58,7 +58,7 @@ test("TrePen: no identity -> clicking your name opens 'Configure your identity' 
   await ctx.close();
 });
 
-test("TrePen: with identity -> name and avatar come from it; pop-up shows it with Edit", async ({ browser }) => {
+test("ProofPen: with identity -> name and avatar come from it; pop-up shows it with Edit", async ({ browser }) => {
   const ctx = await browser.newContext();
   await setup(ctx, { v: 1, schema: "fil-identity/profile", address: WALLET, displayName: "Andy Jackson", avatar: { emoji: "🦊", color: "#1a73e8" }, bio: "Hi", updatedAt: "2026-11-02T00:00:00Z" });
   const page = await ctx.newPage();
@@ -71,7 +71,7 @@ test("TrePen: with identity -> name and avatar come from it; pop-up shows it wit
   await ctx.close();
 });
 
-test("TrePen: a peer sees the resolved identity name", async ({ browser }) => {
+test("ProofPen: a peer sees the resolved identity name", async ({ browser }) => {
   const a = await browser.newContext();
   await setup(a, { v: 1, schema: "fil-identity/profile", address: WALLET, displayName: "Andy Jackson", updatedAt: "2026-11-02T00:00:00Z" });
   const pa = await a.newPage();
@@ -85,7 +85,7 @@ test("TrePen: a peer sees the resolved identity name", async ({ browser }) => {
   await b.close();
 });
 
-test("TreGrid: clicking your avatar opens the identity pop-up", async ({ browser }) => {
+test("ProofGrid: clicking your avatar opens the identity pop-up", async ({ browser }) => {
   const ctx = await browser.newContext();
   await setup(ctx, null);
   const page = await ctx.newPage();
@@ -99,7 +99,7 @@ test("TreGrid: clicking your avatar opens the identity pop-up", async ({ browser
   await ctx.close();
 });
 
-test("TrePen: wallet account switch renames you in place (no reload, no prompt); chain switch keeps the doc", async ({ browser }) => {
+test("ProofPen: wallet account switch renames you in place (no reload, no prompt); chain switch keeps the doc", async ({ browser }) => {
   const OTHER = "0x4444444444444444444444444444444444444444";
   const ctx = await browser.newContext();
   await ctx.addInitScript(

@@ -1,6 +1,6 @@
 import { expect, test } from "playwright/test";
 
-test("TreGrid on a phone: no horizontal page overflow; the grid is wider than the comments panel", async ({ page }) => {
+test("ProofGrid on a phone: no horizontal page overflow; the grid is wider than the comments panel", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/sheets?wire=test");
   await page.locator("#blank").click();
@@ -12,7 +12,7 @@ test("TreGrid on a phone: no horizontal page overflow; the grid is wider than th
   expect(status.x + status.width).toBeLessThanOrEqual(390);
 });
 
-test("TrePen on a phone: text reflows to the screen width (readable size, no sideways scroll); the page size is unchanged", async ({ page }) => {
+test("ProofPen on a phone: text reflows to the screen width (readable size, no sideways scroll); the page size is unchanged", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?wire=test");
   await page.locator("#blank").click();

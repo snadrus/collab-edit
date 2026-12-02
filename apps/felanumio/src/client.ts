@@ -39,7 +39,7 @@ function bookUrl(id: string): string {
     hash = "";
   }
   const base = hostBase();
-  const prefix = base.endsWith("/felanumio") || base.endsWith("/tregrid") || base.endsWith("/figrid") ? base : base + "/sheets";
+  const prefix = base.endsWith("/felanumio") || base.endsWith("/proofgrid") || base.endsWith("/tregrid") || base.endsWith("/figrid") ? base : base + "/sheets";
   return withKeptQuery(prefix + "/b/" + id, hash);
 }
 
@@ -159,8 +159,8 @@ function mount(id: string, share: string): void {
   const send = (msg: unknown) => {
     if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
   };
-  /** Browser tab reads "<title> - TreGrid", like "<title> - Google Sheets". */
-  const syncTabTitle = () => { document.title = (title.value.trim() || "Untitled spreadsheet") + " - TreGrid"; };
+  /** Browser tab reads "<title> - ProofGrid", like "<title> - Google Sheets". */
+  const syncTabTitle = () => { document.title = (title.value.trim() || "Untitled spreadsheet") + " - ProofGrid"; };
   syncTabTitle();
   // Local undo/redo for cell edits (values and styles), like Sheets' Ctrl+Z / Ctrl+Y. Row/column/sheet
   // changes (ours or a peer's) shift coordinates, so they clear the history rather than undo the wrong cell.
@@ -1070,7 +1070,7 @@ function mount(id: string, share: string): void {
     formula.focus();
   });
 
-  // Emacs keys while editing a cell (same "fipen:emacs-keys" setting as TrePen; default on for Mac).
+  // Emacs keys while editing a cell (same "fipen:emacs-keys" setting as ProofPen; default on for Mac).
   let killed = "";
   formula.addEventListener("keydown", (ev) => {
     const saved = localStorage.getItem("fipen:emacs-keys");
@@ -1188,14 +1188,14 @@ function mount(id: string, share: string): void {
     }
     return out;
   }
-  /** HTML table of shown values; TreGrid-to-TreGrid paste reads the raw cells (formulas) from data attributes. */
+  /** HTML table of shown values; ProofGrid-to-ProofGrid paste reads the raw cells (formulas) from data attributes. */
   function copyHtml(): string {
     const box = bounds();
     const raw = selectionGrid();
     const vis = selectionShown();
     return `<table data-tregrid-origin="${box.r1},${box.c1}">` + vis.map((row, i) => "<tr>" + row.map((value, j) => `<td data-tregrid-raw="${esc(raw[i][j])}">${esc(value)}</td>`).join("") + "</tr>").join("") + "</table>";
   }
-  /** Raw cells from a TreGrid copy, formulas shifted to the paste position like Sheets; null for other sources. */
+  /** Raw cells from a ProofGrid copy, formulas shifted to the paste position like Sheets; null for other sources. */
   function tregridPaste(html: string): string[][] | null {
     if (!html.includes("data-tregrid-origin")) return null;
     const doc = new DOMParser().parseFromString(html, "text/html");
@@ -1210,7 +1210,7 @@ function mount(id: string, share: string): void {
       return raw.startsWith("=") ? shiftFormula(raw, dr, dc) : raw;
     }));
   }
-  /** Paste raw TreGrid cells verbatim (no CSV/number conversion of formulas). */
+  /** Paste raw ProofGrid cells verbatim (no CSV/number conversion of formulas). */
   function pasteRaw(grid: string[][]): void {
     editing = false;
     const origin = bounds();
@@ -1601,7 +1601,7 @@ function mount(id: string, share: string): void {
     try {
       (window as unknown as { __walletSwitch?: (a: string[]) => Promise<void> }).__walletSwitch = watchWallet(() => paintAvatars(sid));
     } catch (err) {
-      console.warn("TreGrid: wallet unavailable", err);
+      console.warn("ProofGrid: wallet unavailable", err);
     }
   }, 0);
   mountOfflineChip();
@@ -1737,7 +1737,7 @@ function personKey(fallback: string): string {
   return "p" + h.toString(36);
 }
 
-/** A private TreFolders link (`#…&fp=…`) keeps its private part when the blank document opens. */
+/** A private ProofSilo link (`#…&fp=…`) keeps its private part when the blank document opens. */
 function withPrivateTail(url: string): string {
   const fp = location.hash.match(/(?:^#|&)(fp=.*)$/)?.[1];
   if (!fp) return url;

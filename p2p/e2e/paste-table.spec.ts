@@ -1,6 +1,6 @@
 import { expect, test } from "playwright/test";
 
-test("TrePen: pasting an HTML table (from Sheets/TreGrid/a web page) makes a table, like Google Docs", async ({ browser }) => {
+test("ProofPen: pasting an HTML table (from Sheets/ProofGrid/a web page) makes a table, like Google Docs", async ({ browser }) => {
   const ctx = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
   const page = await ctx.newPage();
   await page.goto("/?wire=test");

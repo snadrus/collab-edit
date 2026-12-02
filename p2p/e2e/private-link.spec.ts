@@ -3,13 +3,13 @@ import { MemoryRegistry, contentCid, openVolume, type Storage } from "fil-folder
 import { Keysmith, createCredential, createPrivateStorage, defaultGroupKeyId, makeFileShare, encodeShareFragment, openCredential, volumeGroup, volumeKeyFromGroupKey } from "fil-folders/private";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
-/* User story: Andy saves "Plan.fipen" in a private TreFolders folder and sends me its share link. The link carries
-   the file key only in the URL fragment. I open it in TrePen: the editor fetches the encrypted piece from the storage
+/* User story: Andy saves "Plan.fipen" in a private ProofSilo folder and sends me its share link. The link carries
+   the file key only in the URL fragment. I open it in ProofPen: the editor fetches the encrypted piece from the storage
    provider's gated /download/ with the link's grant, decrypts it in my browser and shows the document. */
 
 type Api = { ready: boolean; getText: () => string };
 
-test("a private TreFolders link opens the decrypted document in TrePen", async ({ browser }) => {
+test("a private ProofSilo link opens the decrypted document in ProofPen", async ({ browser }) => {
   const owner = privateKeyToAccount(generatePrivateKey());
   const pieces = new Map<string, Uint8Array>();
   const inner: Storage = {
