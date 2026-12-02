@@ -2741,7 +2741,17 @@ function paintAvatars(editor: Editor, selfSid: string): void {
       if (mine && show) show(el);
       else editor.reveal(person.sid);
     });
-    root.appendChild(el);
+    // Self name already lives in #name-btn; peer names sit beside their avatars and wrap if needed.
+    const chip = document.createElement("div");
+    chip.className = mine ? "avatar-chip self" : "avatar-chip";
+    chip.append(el);
+    if (!mine) {
+      const label = document.createElement("span");
+      label.className = "avatar-name";
+      label.textContent = person.name;
+      chip.append(label);
+    }
+    root.appendChild(chip);
   }
 }
 

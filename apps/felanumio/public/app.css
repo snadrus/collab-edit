@@ -4,7 +4,11 @@ html, body { margin: 0; height: 100%; background: var(--page); color: var(--ink)
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 [hidden] { display: none !important; }
-.topbar { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 16px; background: white; border-bottom: 1px solid var(--line); }
+.topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 56px; padding: 0 16px; background: white; border-bottom: 1px solid var(--line); }
+.avatars { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-width: 0; flex: 0 1 auto; }
+.avatar { flex: none; margin-left: 0; }
+.avatar-chip { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+.avatar-name { font-size: 13px; line-height: 1.25; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
 .mark { width: 36px; height: 36px; border-radius: 8px; background: var(--green); color: white; display: grid; place-items: center; font-weight: 700; text-decoration: none; }
 .mark.logo { background: transparent; width: auto; height: auto; }
 .mark.logo img { width: 36px; height: 36px; display: block; }
@@ -45,7 +49,7 @@ button { cursor: pointer; }
 @media (max-width: 640px) {
   .topbar { gap: 8px; padding: 0 8px; min-width: 0; }
   #title { min-width: 0; font-size: 16px; }
-  #status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; max-width: 40vw; }
+  #status { font-size: 12px; white-space: normal; overflow: visible; }
   #body { flex-direction: column; }
   #side { display: none; }
   #stage { min-height: 0; }
@@ -57,15 +61,13 @@ button { cursor: pointer; }
   #app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
   #app > * { flex: 0 0 auto; }
   #app > #body { flex: 1 1 auto; height: auto; min-height: 0; }
-  .topbar { height: 52px; }
+  .topbar { min-height: 52px; height: auto; flex-wrap: wrap; }
   .mark.logo img { width: 30px; height: 30px; }
-  #title { flex: 1 1 96px; min-width: 88px; padding: 4px; text-overflow: ellipsis; }
-  .p2p-saverow { margin-left: 0; gap: 4px; }
-  .p2p-saverow #status { max-width: 22vw; font-size: 11px; }
+  #title { flex: 1 1 96px; min-width: 88px; padding: 4px; }
+  .p2p-saverow { margin-left: 0; gap: 4px; flex-wrap: wrap; white-space: normal; }
+  .p2p-saverow #status { font-size: 11px; white-space: normal; overflow: visible; }
   .p2p-save { min-height: 32px; padding: 2px 10px; }
-  /* Keep the self avatar so identity/account is reachable; hide peer avatars to save space. */
-  .avatars { display: flex; flex: none; }
-  .avatars .avatar:not(.self) { display: none; }
+  .avatars { display: flex; flex-wrap: wrap; flex: 0 1 auto; min-width: 0; }
   .share { font-size: 0; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; flex: none; }
   .share::before { content: "person_add"; font-family: "Material Symbols Outlined"; font-size: 22px; }
   .menubar { padding: 0 4px; }
