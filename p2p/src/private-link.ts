@@ -1,5 +1,5 @@
 /**
- * Private ProofPen / ProofGrid links. A file saved in a private ProofSilo folder is shared as
+ * Private ProvenPen / ProvenGrid links. A file saved in a private ProvenStorage folder is shared as
  * `…/?…#<room secret>&fp=<private share fragment>` (or `#fp=…` with no room). Everything after `fp=` is the
  * fil-folders private share fragment: the file key, a throwaway signer and its delivery. It stays in the URL
  * fragment, so it never reaches a server; the encrypted piece is fetched from the storage provider's gated
@@ -23,7 +23,7 @@ export function splitPrivateFragment(hash: string): { secret: string; fp: string
   return { secret, fp };
 }
 
-/** Add a private share fragment to a ProofPen/ProofGrid URL, keeping any room secret. */
+/** Add a private share fragment to a ProvenPen/ProvenGrid URL, keeping any room secret. */
 export function withPrivateFragment(url: string, shareFragment: string): string {
   const u = new URL(url);
   const { secret } = splitPrivateFragment(u.hash);

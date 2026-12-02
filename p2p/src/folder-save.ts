@@ -14,11 +14,11 @@ import {
   type Volume,
 } from "fil-folders";
 import type { Address, Hex } from "viem";
-import { DEFAULT_VOLUME, registryConfig, type ChainChoice } from "@proofsilo/sponsored-client";
+import { DEFAULT_VOLUME, registryConfig, type ChainChoice } from "@provenstorage/sponsored-client";
 import { withTransientRetry } from "./rpc-retry.ts";
 import { RPC_URLS, ensureWalletChain, lazy, type Eip1193Provider } from "./storage.ts";
 
-/** Same volume as ProofSilo / Filecoin Drive. The registry key is keccak256(name). */
+/** Same volume as ProvenStorage / Filecoin Drive. The registry key is keccak256(name). */
 export const VOLUME_NAME = DEFAULT_VOLUME;
 
 export const TREPEN_DIR = "/TrePen";
@@ -57,7 +57,7 @@ export interface SaveResult {
   version: bigint;
 }
 
-/** Write a snapshot into the ProofSilo volume and compare-and-swap the registry head. */
+/** Write a snapshot into the ProvenStorage volume and compare-and-swap the registry head. */
 export async function saveSnapshot(opts: {
   kind: "felarumi" | "felanumio";
   title: string;

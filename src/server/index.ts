@@ -358,5 +358,5 @@ server.on("upgrade", (req, socket, head) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`ProofPen listening on http://${HOST}:${PORT}`);
+  console.log(`ProvenPen listening on http://${HOST}:${PORT}`);
 });

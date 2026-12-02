@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "playwright/test";
 
-/* @-mentions with ProofPerson: suggestions from cached club-mates, person chip, card, "Notify <name>?" sidebar, mock Slack. */
+/* @-mentions with ProvenPerson: suggestions from cached club-mates, person chip, card, "Notify <name>?" sidebar, mock Slack. */
 
 const ME = "0x3333333333333333333333333333333333333333";
 const BEA = "0x5555555555555555555555555555555555555555";
@@ -60,7 +60,7 @@ async function newDoc(page: Page): Promise<void> {
 
 const text = (page: Page) => page.evaluate(() => (window as unknown as { __editor: { getText: () => string } }).__editor.getText());
 
-test("@ + letters suggests club-mates by ProofPerson name; chip syncs; Notify sidebar sends via (mock) Slack only on approve", async ({ browser }) => {
+test("@ + letters suggests club-mates by ProvenPerson name; chip syncs; Notify sidebar sends via (mock) Slack only on approve", async ({ browser }) => {
   const ctx = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
   const { sent } = await setup(ctx, { clubs: true, token: true });
   const page = await ctx.newPage();
@@ -191,7 +191,7 @@ test("first Notify opens Connect Slack (PKCE popup at /slack/callback/?start=1&t
   await ctx.close();
 });
 
-test("no club-mates cached: '@' offers 'Find my club-mates' linking to ProofPerson", async ({ browser }) => {
+test("no club-mates cached: '@' offers 'Find my club-mates' linking to ProvenPerson", async ({ browser }) => {
   const ctx = await browser.newContext();
   await setup(ctx, { clubs: false, token: false });
   const page = await ctx.newPage();
