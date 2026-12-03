@@ -791,7 +791,14 @@ function mount(id: string, share: string): void {
         el.style.color = person.color;
         el.style.boxShadow = `0 0 0 2px ${person.color}`;
       }
-      root.appendChild(el);
+      const chip = document.createElement("div");
+      chip.className = mine ? "avatar-chip self" : "avatar-chip";
+      chip.append(el);
+      const label = document.createElement("span");
+      label.className = "avatar-name";
+      label.textContent = person.name;
+      chip.append(label);
+      root.appendChild(chip);
     }
   }
 
