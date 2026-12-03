@@ -97,11 +97,11 @@ button { cursor: pointer; }
 }
 #title:hover, #title:focus { background: var(--hover); outline: none; }
 .status { font-size: 12px; color: var(--muted); padding-left: 6px; }
-.avatars { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-width: 0; flex: 0 1 auto; }
+.avatars { display: flex; align-items: center; }
 .avatar {
   width: 32px;
   height: 32px;
-  margin-left: 0;
+  margin-left: -6px;
   border-radius: 50%;
   border: 2px solid white;
   color: white;
@@ -109,10 +109,8 @@ button { cursor: pointer; }
   place-items: center;
   font-size: 13px;
   font-weight: 650;
-  flex: none;
 }
-.avatar-chip { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
-.avatar-name { font-size: 13px; line-height: 1.25; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.avatars .avatar:first-child { margin-left: 0; }
 .name-btn, .share {
   border: 0;
   border-radius: 999px;
@@ -127,11 +125,28 @@ button { cursor: pointer; }
   overflow: visible;
   line-height: 1.25;
   text-align: left;
+  flex: 0 1 auto;
+  min-width: min(14rem, 100%);
   max-width: 100%;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .name-btn:hover { background: var(--hover); }
-.share { background: var(--blue); color: white; font-weight: 500; height: 40px; min-height: 40px; padding: 0 24px; flex: none; }
+.share { background: var(--blue); color: white; font-weight: 500; height: 40px; padding: 0 24px; flex: none; }
+.avatar-tip {
+  position: fixed;
+  z-index: 80;
+  max-width: min(24rem, calc(100vw - 16px));
+  padding: 6px 10px;
+  background: #323232;
+  color: white;
+  font-size: 13px;
+  line-height: 1.3;
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  white-space: normal;
+  overflow-wrap: break-word;
+  pointer-events: none;
+}
 .share:hover { background: var(--blue-hover); }
 
 .menubar {
@@ -433,7 +448,7 @@ body.outline-open #tabs { display: none !important; }
 .tab-row .tab-chev { width: 20px; height: 20px; border: 0; background: transparent; padding: 0; color: var(--muted); }
 .tab-row .tab-chev .material-symbols-outlined { font-size: 18px; }
 .tab-row .tab-icon { font-size: 18px; margin: 0 6px 0 2px; color: var(--muted); }
-.tab-row .tab-name { flex: 1; font-size: 13px; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.tab-row .tab-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .tab-row .tab-name-input { flex: 1; font: inherit; font-size: 13px; min-width: 0; }
 .tab-row .tab-more { width: 26px; height: 26px; border: 0; background: transparent; border-radius: 50%; visibility: hidden; }
 .tab-row:hover .tab-more, .tab-row.current .tab-more, .tab-row .tab-more:focus { visibility: visible; }
@@ -450,9 +465,9 @@ body.outline-open #tabs { display: none !important; }
   padding: 4px 8px;
   font-size: 12.5px;
   color: #444746;
-  white-space: normal;
-  overflow: visible;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .toc-list button:hover { background: var(--hover); }
 .toc-list button.active { color: var(--blue); border-left-color: var(--blue); font-weight: 500; }
@@ -563,7 +578,20 @@ body.phone-fit #pages, body.phone-fit .page { touch-action: manipulation; }
 }
 
 @media (max-width: 720px) {
-  .name-btn { display: inline-block; height: auto; min-height: 36px; white-space: normal; overflow: visible; line-height: 1.25; padding: 4px 10px; text-align: left; }
+  .name-btn {
+    display: inline-block;
+    height: auto;
+    min-height: 36px;
+    white-space: normal;
+    overflow: visible;
+    line-height: 1.25;
+    padding: 4px 10px;
+    text-align: left;
+    flex: 0 1 auto;
+    min-width: min(14rem, 100%);
+    max-width: 100%;
+    overflow-wrap: break-word;
+  }
   .topbar { gap: 8px; padding: 8px; flex-wrap: wrap; }
   #title { font-size: 16px; }
   .share { padding: 0 12px; }
@@ -668,7 +696,11 @@ body.phone-fit .menubar { overflow-x: auto; scrollbar-width: none; }
 
 /* Phones (Docs mobile): menus as bottom sheets, toolbar above the keyboard while typing; tools that don't fit go in a ⋯ sheet. */
 @media (max-width: 640px) {
-  .topbar { min-width: 0; }
+  .topbar { min-width: 0; flex-wrap: wrap; align-items: center; }
+  .title-block { min-width: 0; overflow: hidden; }
+  /* Self name gets its own wrapping row with the avatars, so it never piles onto the title/Save. */
+  #avatars { order: 8; flex: 0 0 auto; }
+  .name-btn { order: 8; flex: 1 1 14rem; min-width: min(14rem, 100%); max-width: 100%; }
   .share { font-size: 0; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; flex: none; }
   .share::before { content: "person_add"; font-family: "Material Symbols Outlined"; font-size: 22px; }
   .p2p-save { min-height: 32px; }

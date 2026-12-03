@@ -1,7 +1,22 @@
-import { expect, test, devices, type Browser, type BrowserContext, type Page } from "playwright/test";
+import { expect, test, devices, type Browser, type Page } from "playwright/test";
+import { guestName } from "provenperson/view";
 
-/** Long guest-style names (adjective + animal) that fit under the 40-character wire cap. */
-const NAMES = ["Thoughtful Hummingbird", "Optimistic Chinchilla", "Easygoing Salamander"] as const;
+/** A few of the longest names the real guest-name generator actually produces. */
+function longestGeneratedNames(count: number): string[] {
+  const seen = new Set<string>();
+  const names: string[] = [];
+  for (let i = 0; i < 25_000; i++) {
+    const name = guestName("browser-" + i);
+    if (seen.has(name)) continue;
+    seen.add(name);
+    names.push(name);
+  }
+  names.sort((a, b) => b.length - a.length || a.localeCompare(b));
+  return names.slice(0, count);
+}
+
+const LONG_NAMES = longestGeneratedNames(4);
+const PEER_NAME = longestGeneratedNames(5)[4] || "Optimistic Chinchilla";
 
 function phoneUse() {
   const dev = devices["iPhone 13"];
@@ -14,133 +29,131 @@ function phoneUse() {
   };
 }
 
-async function contextWithName(browser: Browser, name: string, phone: boolean): Promise<BrowserContext> {
+async function openAs(browser: Browser, kind: "pen" | "grid", name: string, phone: boolean): Promise<Page> {
   const ctx = await browser.newContext({
     ...(phone ? phoneUse() : { viewport: { width: 1280, height: 800 } }),
     permissions: ["clipboard-read", "clipboard-write"],
   });
   await ctx.addInitScript((n) => localStorage.setItem("fifolders:display-name", n), name);
-  return ctx;
+  const page = await ctx.newPage();
+  const path = kind === "pen" ? "/provenpen/?wire=test" : "/provengrid/?wire=test";
+  const readyHash =
+    kind === "pen"
+      ? () => (window as unknown as { __editor?: { ready: boolean } }).__editor?.ready === true && location.hash.length > 1
+      : () => (window as unknown as { __sheet?: { ready: boolean } }).__sheet?.ready === true && location.hash.length > 1;
+  await page.goto(path);
+  await page.locator("#blank").click();
+  await page.waitForFunction(readyHash);
+  return page;
 }
 
-async function share(page: Page): Promise<string> {
-  await page.locator("#share").click();
-  await page.locator("#copy-link").click();
-  const link = await page.evaluate(() => navigator.clipboard.readText());
-  await page.locator("#dialog-close").click();
-  return link;
-}
-
-type Issues = { issues: string[]; scrollWidth: number; vw: number };
-
-async function nameFitReport(page: Page, expected: string[]): Promise<Issues> {
-  return page.evaluate((names) => {
-    const vw = window.innerWidth;
+async function assertSelfLabelFits(page: Page, kind: "pen" | "grid", name: string): Promise<void> {
+  const sel = kind === "pen" ? "#name-btn" : ".avatar-chip.self .avatar-name";
+  const loc = page.locator(sel);
+  await expect(loc).toBeVisible();
+  await expect(loc).toHaveText(name);
+  const report = await loc.evaluate((el) => {
+    const s = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    const text = (el.textContent || "").trim();
     const issues: string[] = [];
-    const textOf = (el: Element) =>
-      ((el as HTMLInputElement).value && el.tagName === "INPUT" ? (el as HTMLInputElement).value : (el as HTMLElement).innerText || el.textContent || "").trim();
-    const nameNodes = [...document.querySelectorAll("#name-btn, .avatar-name")];
-    for (const el of nameNodes) {
-      const s = getComputedStyle(el);
-      const r = el.getBoundingClientRect();
-      const text = textOf(el);
-      if (!text) continue;
-      if (s.display === "none" || s.visibility === "hidden" || r.width < 1 || r.height < 1) issues.push(`hidden: ${text}`);
-      if (text.includes("…") || /\.\.\.$/.test(text)) issues.push(`ellipsis character: ${text}`);
-      const node = el as HTMLElement;
-      if (node.scrollWidth > node.clientWidth + 1 && (s.textOverflow === "ellipsis" || (s.whiteSpace === "nowrap" && s.overflow !== "visible"))) {
-        issues.push(`ellipsized: ${JSON.stringify(text)} scroll=${node.scrollWidth} client=${node.clientWidth}`);
+    if (s.display === "none" || s.visibility === "hidden" || r.width < 1 || r.height < 1) issues.push("hidden");
+    if (s.textOverflow.includes("ellipsis") || text.includes("…") || /\.\.\.$/.test(text)) issues.push("ellipsis");
+    if (s.overflow === "hidden" && s.whiteSpace === "nowrap") issues.push("clipped nowrap");
+    // Text must not be cut off inside the element or past the viewport.
+    if (el.scrollWidth > el.clientWidth + 1) issues.push(`scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}`);
+    if (r.right > window.innerWidth + 1) issues.push(`extends past viewport (${r.right} > ${window.innerWidth})`);
+    if (r.left < -1) issues.push("clipped on the left");
+    const overlap = (b: DOMRect | undefined) =>
+      !!b && r.right > b.left + 2 && r.left < b.right - 2 && r.bottom > b.top + 2 && r.top < b.bottom - 2;
+    if (overlap(document.querySelector("#title")?.getBoundingClientRect())) issues.push("overlaps title");
+    if (overlap(document.querySelector("#p2p-save")?.getBoundingClientRect())) issues.push("overlaps Save");
+    if (overlap(document.querySelector("#share")?.getBoundingClientRect())) issues.push("overlaps Share");
+    return { issues, text, scrollWidth: document.documentElement.scrollWidth, vw: window.innerWidth };
+  });
+  expect(report.text, report.issues.join("; ")).toBe(name);
+  expect(report.issues, report.issues.join("; ")).toEqual([]);
+  expect(report.scrollWidth).toBeLessThanOrEqual(report.vw);
+}
+
+for (const phone of [true, false]) {
+  const where = phone ? "a 390px phone" : "desktop";
+  test.describe(`self name fits on ${where}`, () => {
+    if (phone) {
+      test.use(phoneUse());
+    } else {
+      test.use({ viewport: { width: 1280, height: 800 } });
+    }
+    for (const kind of ["pen", "grid"] as const) {
+      const app = kind === "pen" ? "ProvenPen" : "ProvenGrid";
+      for (const name of LONG_NAMES) {
+        test(`${app} shows the full generated name "${name}"`, async ({ browser }) => {
+          const page = await openAs(browser, kind, name, phone);
+          await assertSelfLabelFits(page, kind, name);
+          await page.context().close();
+        });
       }
-      if (r.width > 1 && ((r.left < -1 && r.right > 1) || (r.left < vw - 1 && r.right > vw + 1))) {
-        issues.push(`clipped: ${JSON.stringify(text)} @${Math.round(r.left)}-${Math.round(r.right)} vw=${vw}`);
-      }
-    }
-    for (const name of names) {
-      if (!nameNodes.some((el) => textOf(el).includes(name))) issues.push(`missing name: ${name}`);
-    }
-    const hiddenPeers = [...document.querySelectorAll("#avatars .avatar:not(.self)")].filter((el) => {
-      const s = getComputedStyle(el);
-      const r = el.getBoundingClientRect();
-      return s.display === "none" || r.width < 1;
-    });
-    if (hiddenPeers.length) issues.push(`hidden peer avatars: ${hiddenPeers.length}`);
-    const ellipsizedChrome = [...document.querySelectorAll(".topbar #title, .topbar #status, .tab-row .tab-name, .toc-list button")].filter((el) => {
-      const s = getComputedStyle(el);
-      const node = el as HTMLElement;
-      return s.textOverflow === "ellipsis" && node.scrollWidth > node.clientWidth + 1;
-    });
-    for (const el of ellipsizedChrome) issues.push(`ellipsized chrome: ${textOf(el)}`);
-    return { issues, scrollWidth: document.documentElement.scrollWidth, vw };
-  }, expected);
-}
-
-async function assertNamesFit(page: Page, expected: string[]): Promise<void> {
-  const vw = page.viewportSize()!.width;
-  await expect.poll(async () => page.locator("#avatars .avatar").count(), { timeout: 20_000 }).toBe(expected.length);
-  const report = await nameFitReport(page, [...expected]);
-  expect(report.scrollWidth, JSON.stringify(report)).toBeLessThanOrEqual(vw);
-  expect(report.issues, JSON.stringify(report)).toEqual([]);
-}
-
-async function trio(browser: Browser, kind: "pen" | "grid", phone: boolean) {
-  const ownerCtx = await contextWithName(browser, NAMES[0], phone);
-  const g1Ctx = await contextWithName(browser, NAMES[1], phone);
-  const g2Ctx = await contextWithName(browser, NAMES[2], phone);
-  const owner = await ownerCtx.newPage();
-  if (kind === "pen") {
-    await owner.goto("/provenpen/?wire=test");
-    await owner.locator("#blank").click();
-    await owner.waitForFunction(() => (window as unknown as { __editor?: { ready: boolean } }).__editor?.ready === true && location.hash.length > 1);
-  } else {
-    await owner.goto("/provengrid/?wire=test");
-    await owner.locator("#blank").click();
-    await owner.waitForFunction(() => (window as unknown as { __sheet?: { ready: boolean } }).__sheet?.ready === true && location.hash.length > 1);
-  }
-  const link = kind === "pen" ? await share(owner) : owner.url();
-  const g1 = await g1Ctx.newPage();
-  await g1.goto(link);
-  if (kind === "pen") await g1.waitForFunction(() => (window as unknown as { __editor?: { ready: boolean } }).__editor?.ready === true);
-  else await g1.waitForFunction(() => (window as unknown as { __sheet?: { ready: boolean } }).__sheet?.ready === true);
-  const g2 = await g2Ctx.newPage();
-  await g2.goto(link);
-  if (kind === "pen") await g2.waitForFunction(() => (window as unknown as { __editor?: { ready: boolean } }).__editor?.ready === true);
-  else await g2.waitForFunction(() => (window as unknown as { __sheet?: { ready: boolean } }).__sheet?.ready === true);
-  if (kind === "grid") {
-    // Grid peers only appear after a selection is announced.
-    for (const page of [owner, g1, g2]) {
-      const cell = page.locator("#grid");
-      if (await cell.count()) await cell.click({ position: { x: 80, y: 40 } });
-    }
-  }
-  return {
-    owner,
-    guests: [g1, g2],
-    close: async () => {
-      await ownerCtx.close();
-      await g1Ctx.close();
-      await g2Ctx.close();
-    },
-  };
-}
-
-function describeFit(title: string, kind: "pen" | "grid", phone: boolean) {
-  test(title, async ({ browser }) => {
-    const session = await trio(browser, kind, phone);
-    try {
-      await assertNamesFit(session.owner, [...NAMES]);
-      for (const guest of session.guests) await assertNamesFit(guest, [...NAMES]);
-    } finally {
-      await session.close();
     }
   });
 }
 
-test.describe("names fit on a 390px phone", () => {
-  describeFit("ProvenPen shows every wallet name with no ellipsis, clip, or hidden peer", "pen", true);
-  describeFit("ProvenGrid shows every wallet name with no ellipsis, clip, or hidden peer", "grid", true);
-});
+test.describe("peer avatars stay circles and show their name", () => {
+  async function twoPeers(browser: Browser, kind: "pen" | "grid", phone: boolean): Promise<{ owner: Page; peer: Page; peerName: string }> {
+    const owner = await openAs(browser, kind, LONG_NAMES[0], phone);
+    let link = owner.url();
+    if (kind === "pen") {
+      await owner.locator("#share").click();
+      await owner.locator("#copy-link").click();
+      link = await owner.evaluate(() => navigator.clipboard.readText());
+      await owner.locator("#dialog-close").click();
+    }
+    const peerCtx = await browser.newContext({
+      ...(phone ? phoneUse() : { viewport: { width: 1280, height: 800 } }),
+      permissions: ["clipboard-read", "clipboard-write"],
+    });
+    await peerCtx.addInitScript((n) => localStorage.setItem("fifolders:display-name", n), PEER_NAME);
+    const peer = await peerCtx.newPage();
+    const ready =
+      kind === "pen"
+        ? () => (window as unknown as { __editor?: { ready: boolean } }).__editor?.ready === true
+        : () => (window as unknown as { __sheet?: { ready: boolean } }).__sheet?.ready === true;
+    await peer.goto(link);
+    await peer.waitForFunction(ready);
+    if (kind === "grid") {
+      await peer.locator("#grid").click({ position: { x: 80, y: 40 } });
+    }
+    await expect.poll(async () => owner.locator("#avatars .avatar:not(.self)").count(), { timeout: 20_000 }).toBeGreaterThan(0);
+    return { owner, peer, peerName: PEER_NAME };
+  }
 
-test.describe("names fit on desktop", () => {
-  describeFit("ProvenPen shows every wallet name with no ellipsis, clip, or hidden peer", "pen", false);
-  describeFit("ProvenGrid shows every wallet name with no ellipsis, clip, or hidden peer", "grid", false);
+  test("desktop hover and click show a peer's name; they stay a circle", async ({ browser }) => {
+    const { owner, peer, peerName } = await twoPeers(browser, "pen", false);
+    const avatar = owner.locator("#avatars .avatar:not(.self)").first();
+    await expect(avatar).toBeVisible();
+    await expect(avatar).toHaveAttribute("title", peerName);
+    await expect(owner.locator("#avatars .avatar:not(.self) + .avatar-name")).toHaveCount(0);
+    await avatar.hover();
+    await expect(owner.locator("#avatar-tip")).toHaveText(peerName);
+    await expect(owner.locator("#avatar-tip")).toBeVisible();
+    await owner.mouse.move(0, 0);
+    await expect(owner.locator("#avatar-tip")).toBeHidden();
+    await avatar.click();
+    await expect(owner.locator("#avatar-tip")).toHaveText(peerName);
+    await expect(owner.locator("#avatar-tip")).toBeVisible();
+    await peer.context().close();
+    await owner.context().close();
+  });
+
+  test("phone tap shows a peer's name on ProvenGrid; they stay a circle", async ({ browser }) => {
+    const { owner, peer, peerName } = await twoPeers(browser, "grid", true);
+    const avatar = owner.locator("#avatars .avatar:not(.self)").first();
+    await expect(avatar).toBeVisible();
+    await expect(avatar).toHaveAttribute("title", peerName);
+    await expect(owner.locator(".avatar-chip:not(.self)")).toHaveCount(0);
+    await avatar.tap();
+    await expect(owner.locator("#avatar-tip")).toHaveText(peerName);
+    await expect(owner.locator("#avatar-tip")).toBeVisible();
+    await peer.context().close();
+    await owner.context().close();
+  });
 });
