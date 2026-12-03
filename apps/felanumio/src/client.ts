@@ -1827,6 +1827,8 @@ function mount(id: string, share: string): void {
       if (gen === socketGen) window.setTimeout(connect, 800);
     };
   }
+  // Self chip is local chrome: show it before the wire/relay connects, like ProvenPen's #name-btn.
+  paintAvatars(sid);
   connect();
   paint();
 }
