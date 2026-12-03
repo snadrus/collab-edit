@@ -717,7 +717,7 @@ function mountEditor(id: string, shareToken = ""): void {
         .then((r) => r.json())
         .then((body: { id: string }) => window.open(docUrl(body.id), "_blank", "noopener"));
     },
-    "download-felarumi": () => saveFile(safeName(title.value, ".trepen"), new Blob([toFelarumi(title.value, editor.doc, editor.threads)], { type: "application/json" })),
+    "download-felarumi": () => saveFile(safeName(title.value, ".pspen"), new Blob([toFelarumi(title.value, editor.doc, editor.threads)], { type: "application/json" })),
     "download-docx": () => void toDocx(editor.doc).then((buf) => saveFile(safeName(title.value, ".docx"), new Blob([buf as BlobPart]))),
     "download-odt": () => void toOdt(editor.doc).then((buf) => saveFile(safeName(title.value, ".odt"), new Blob([buf as BlobPart]))),
     "download-html": () => saveFile(safeName(title.value, ".html"), new Blob([toHtml(editor.doc, title.value)], { type: "text/html" })),
@@ -1177,7 +1177,7 @@ function mountEditor(id: string, shareToken = ""): void {
 
   async function importFile(file: File): Promise<void> {
     const name = file.name.toLowerCase();
-    if (name.endsWith(".fipen") || name.endsWith(".trepen") || name.endsWith(".felarumi") || name.endsWith(".json")) importBundle(fromFelarumi(await file.text()));
+    if (name.endsWith(".pspen") || name.endsWith(".trepen") || name.endsWith(".fipen") || name.endsWith(".felarumi") || name.endsWith(".json")) importBundle(fromFelarumi(await file.text()));
     else if (name.endsWith(".docx")) editor.replaceDocument(await fromDocx(new Uint8Array(await file.arrayBuffer())));
     else if (name.endsWith(".md") || name.endsWith(".markdown")) editor.replaceDocument(fromMarkdown(await file.text()));
     else if (name.endsWith(".html") || name.endsWith(".htm")) editor.replaceDocument(fromHtml(await file.text()));
