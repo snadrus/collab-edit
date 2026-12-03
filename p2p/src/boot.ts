@@ -10,12 +10,16 @@ import {
   FIGRID_DIR,
   FIPEN_DIR,
   FELARUMI_DIR,
+  GRID_EXT,
+  NATIVE_EXT_RE,
+  PEN_EXT,
   TREGRID_DIR,
   TREPEN_DIR,
   listSnapshots,
   openDriveVolume,
   registryFor,
   saveSnapshot,
+  stripNativeExt,
   volumeHistory,
 } from "./folder-save.ts";
 import {
@@ -734,7 +738,10 @@ async function exportActive(saveDownload = false): Promise<string> {
   const cid = await files.put(bytes);
   await putBlob(cid, bytes);
   setCid(cid);
-  if (saveDownload) download(bytes, docSession ? "trepen.json" : "tregrid.json");
+  if (saveDownload) {
+    const title = (docSession?.title || bookSession?.title || (docSession ? "Untitled" : "Untitled spreadsheet")).replace(/[\\/:*?"<>|]+/g, " ").trim() || "Untitled";
+    download(bytes, title + (docSession ? PEN_EXT : GRID_EXT));
+  }
   return raw;
 }
 
@@ -1293,7 +1300,7 @@ function folderName(path: string, urlName: string, own: string): string {
   } catch {
     alias = undefined;
   }
-  const strip = (file: string) => (file.split("/").pop() || "").replace(/\.(felarumi|felanumio|fipen|figrid|trepen|tregrid)$/i, "");
+  const strip = (file: string) => stripNativeExt(file.split("/").pop() || "");
   if (alias?.path) {
     const current = strip(alias.path);
     return current && current !== (alias.title || "").trim() ? current : "";
@@ -1307,7 +1314,7 @@ function keepUrlName(title: string, params: URLSearchParams): void {
   const clean = title.trim();
   const name = params.get("name") || "";
   if (!clean || !name) return;
-  const ext = (name.match(/\.(felarumi|felanumio|fipen|figrid|trepen|tregrid)$/i) || [""])[0];
+  const ext = (name.match(NATIVE_EXT_RE) || [""])[0];
   if (name === clean + ext) return;
   params.set("name", clean + ext);
   const url = new URL(location.href);
@@ -1477,7 +1484,7 @@ function installSaveFlow(): void {
   });
   const tick = () => {
     const title = document.querySelector("#title") as HTMLInputElement | null;
-    const name = (params.get("name") || "").replace(/\.(felarumi|felanumio|fipen|figrid|trepen|tregrid)$/i, "");
+    const name = stripNativeExt(params.get("name") || "");
     // Only the owner's own ProvenStorage tab names the document, once, when it opens. A guest never renames it from a
     // URL, and a title the user already typed is never put back to the file name.
     if (title && !title.dataset.typed) {
@@ -1519,7 +1526,7 @@ function installSaveFlow(): void {
     if (!raw || baseRaw) return;
     baseRaw = raw;
     neverSaved = embedded && !params.get("pieceCid") && !params.get("cid");
-    const name = (params.get("name") || "").replace(/\.(felarumi|felanumio|fipen|figrid|trepen|tregrid)$/i, "");
+    const name = stripNativeExt(params.get("name") || "");
     baseTitle = embedded && name ? name : activeTitle();
     paint();
   };

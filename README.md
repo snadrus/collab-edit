@@ -6,7 +6,7 @@ ProvenPen is a real-time collaborative rich-text editor. Several people can edit
 
 ## Roadmap
 
-ProvenPen is the writing app. ProvenGrid, the spreadsheet, is served from the same process at [/sheets](http://localhost:8787/sheets). New documents are `.trepen` files and new spreadsheets are `.tregrid` files. Older `.fipen`, `.figrid`, `.felarumi` and `.felanumio` files still open.
+ProvenPen is the writing app. ProvenGrid, the spreadsheet, is served from the same process at [/sheets](http://localhost:8787/sheets). New documents are `.pspen` files and new spreadsheets are `.psgrid` files. Older `.trepen`, `.tregrid`, `.fipen`, `.figrid`, `.felarumi` and `.felanumio` files still open.
 
 ## Run
 

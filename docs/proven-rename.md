@@ -14,9 +14,10 @@ stale-build message.
 Kept so live files, links and other tabs keep working:
 
 - Folder names `/TrePen` and `/TreGrid` (and the older `/FiPen`, `/FiGrid`, `/Felarumi`,
-  `/Felanumio`). New saves still write `.trepen` / `.tregrid` there.
-- File extensions `.trepen` / `.tregrid` (and the older `.fipen`, `.figrid`, `.felarumi`,
-  `.felanumio`).
+  `/Felanumio`). New saves write `.pspen` / `.psgrid` there.
+- File extensions: new saves use `.pspen` / `.psgrid`. Older `.trepen`, `.tregrid`, `.fipen`,
+  `.figrid`, `.felarumi`, and `.felanumio` still open; existing files keep their name and path
+  when re-saved in place.
 - Clipboard attributes `data-tregrid-origin` / `data-tregrid-raw`.
 - CSS hooks `treperson-pixel` (and the other `treperson-*` avatar classes).
 - Editor assets `trepen.svg` / `tregrid.svg`.

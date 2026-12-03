@@ -17,6 +17,7 @@ import {
   registryFor,
   saveSnapshot,
   snapshotPath,
+  stripNativeExt,
   volumeHistory,
 } from "../src/folder-save.ts";
 
@@ -37,15 +38,15 @@ describe("filecoin folders", () => {
   });
 
   it("saves docs and sheets on volume My Drive and reads them back", async () => {
-    assert.equal(snapshotPath("felarumi", "My/Doc"), "/TrePen/My Doc.trepen");
-    assert.equal(snapshotPath("felanumio", ""), "/TreGrid/Untitled.tregrid");
+    assert.equal(snapshotPath("felarumi", "My/Doc"), "/TrePen/My Doc.pspen");
+    assert.equal(snapshotPath("felanumio", ""), "/TreGrid/Untitled.psgrid");
     const { storage, registry } = memoryVolumeParts(OWNER);
     const doc = new TextEncoder().encode('{"kind":"felarumi-p2p","contentCid":"bafyunsigned"}');
     const book = new TextEncoder().encode('{"kind":"felanumio-p2p"}');
     const saved = await saveSnapshot({ kind: "felarumi", title: "Notes", bytes: doc, owner: OWNER, storage, registry });
     const sheet = await saveSnapshot({ kind: "felanumio", title: "Budget", bytes: book, owner: OWNER, storage, registry });
-    assert.equal(saved.path, "/TrePen/Notes.trepen");
-    assert.equal(sheet.path, "/TreGrid/Budget.tregrid");
+    assert.equal(saved.path, "/TrePen/Notes.pspen");
+    assert.equal(sheet.path, "/TreGrid/Budget.psgrid");
     assert.equal(saved.version, 1n);
     assert.equal(sheet.version, 2n);
     assert.notEqual(saved.rootCid, sheet.rootCid);
@@ -79,15 +80,31 @@ describe("filecoin folders", () => {
     assert.equal(updated.at(-1)?.change, "updated");
   });
 
-  it("still lists and reads files saved before the rename (/FiPen/*.fipen, /FiGrid/*.figrid)", async () => {
+  it("still lists and reads files saved before the rename (/FiPen/*.fipen, /TrePen/*.trepen)", async () => {
     const { storage, registry } = memoryVolumeParts(OWNER);
     const volume = await openVolume({ storage, registry, owner: OWNER, name: VOLUME_NAME });
     await volume.put("/FiPen/Old.fipen", new TextEncoder().encode("old doc"));
     await volume.put("/FiGrid/Old.figrid", new TextEncoder().encode("old sheet"));
+    await volume.put("/TrePen/Legacy.trepen", new TextEncoder().encode("trepen doc"));
+    await volume.put("/TreGrid/Legacy.tregrid", new TextEncoder().encode("tregrid sheet"));
     assert.deepEqual((await listSnapshots(volume, FIPEN_DIR)).map((entry) => entry.path), ["/FiPen/Old.fipen"]);
     assert.deepEqual((await listSnapshots(volume, FIGRID_DIR)).map((entry) => entry.path), ["/FiGrid/Old.figrid"]);
-    assert.deepEqual(await listSnapshots(volume, TREPEN_DIR), []);
+    assert.deepEqual((await listSnapshots(volume, TREPEN_DIR)).map((entry) => entry.path), ["/TrePen/Legacy.trepen"]);
+    assert.deepEqual((await listSnapshots(volume, TREGRID_DIR)).map((entry) => entry.path), ["/TreGrid/Legacy.tregrid"]);
     assert.equal(new TextDecoder().decode(await volume.get("/FiPen/Old.fipen")), "old doc");
+    assert.equal(new TextDecoder().decode(await volume.get("/TrePen/Legacy.trepen")), "trepen doc");
+    assert.equal(new TextDecoder().decode(await volume.get("/TreGrid/Legacy.tregrid")), "tregrid sheet");
+  });
+
+  it("strips every native extension the editors still open", () => {
+    assert.equal(stripNativeExt("Notes.pspen"), "Notes");
+    assert.equal(stripNativeExt("Notes.trepen"), "Notes");
+    assert.equal(stripNativeExt("Notes.fipen"), "Notes");
+    assert.equal(stripNativeExt("Notes.felarumi"), "Notes");
+    assert.equal(stripNativeExt("Budget.psgrid"), "Budget");
+    assert.equal(stripNativeExt("Budget.tregrid"), "Budget");
+    assert.equal(stripNativeExt("Budget.figrid"), "Budget");
+    assert.equal(stripNativeExt("/TrePen/Notes.trepen"), "/TrePen/Notes");
   });
 
   it("lists an empty folder as no files", async () => {
@@ -109,11 +126,11 @@ describe("Filecoin Drive names", () => {
     const sheet = await saveSnapshot({ kind: "felanumio", title: "Budget", bytes: enc.encode("y".repeat(200)), owner: OWNER, storage, registry });
     const meta = (storage as unknown as { metadata: Map<string, Record<string, string>> }).metadata;
     const docMeta = meta.get(doc.rootCid) ?? {};
-    assert.equal(docMeta.label, "Notes.trepen");
+    assert.equal(docMeta.label, "Notes.pspen");
     assert.equal(docMeta.path, TREPEN_DIR.replace(/^\//, ""));
     assert.equal(docMeta.version, undefined);
     assert.ok(!("version" in docMeta));
-    assert.equal(meta.get(sheet.rootCid)?.label, "Budget.tregrid");
+    assert.equal(meta.get(sheet.rootCid)?.label, "Budget.psgrid");
     assert.equal(meta.get(sheet.rootCid)?.version, undefined);
   });
 });

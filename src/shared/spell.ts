@@ -15,7 +15,7 @@ export const DEFAULT_SUBS: Record<string, string> = {
   "...": "…",
 };
 
-const EXTRA = new Set(["felarumi", "felanumio", "trepen", "tregrid"]);
+const EXTRA = new Set(["felarumi", "felanumio", "trepen", "tregrid", "pspen", "psgrid"]);
 
 export interface SpellHit {
   start: number;

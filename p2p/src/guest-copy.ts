@@ -5,6 +5,8 @@
  * ("Participant copies") so they can bring it into their own drive and keep owning the document.
  */
 
+import { GRID_EXT, PEN_EXT } from "./folder-save.ts";
+
 export type CopyKind = "doc" | "book";
 
 export interface CopyOrigin {
@@ -94,7 +96,7 @@ export const COPIES_DIR = "/Copies";
 
 export function queueCopy(kind: CopyKind, id: string, content: string, title: string): string {
   const dir = COPIES_DIR;
-  const ext = kind === "doc" ? ".trepen" : ".tregrid";
+  const ext = kind === "doc" ? PEN_EXT : GRID_EXT;
   const name = copyTitle(title).replace(/[\\/:*?"<>|]+/g, " ").trim() + ext;
   const path = `${dir}/${name}`;
   let ops: Record<string, unknown>[] = [];

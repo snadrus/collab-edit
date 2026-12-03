@@ -23,7 +23,20 @@ export const VOLUME_NAME = DEFAULT_VOLUME;
 
 export const TREPEN_DIR = "/TrePen";
 export const TREGRID_DIR = "/TreGrid";
-/** Legacy folders. New saves use /TrePen and /TreGrid (.trepen / .tregrid). These stay listed. */
+/** New ProvenPen / ProvenGrid filenames. Older .trepen, .tregrid, .fipen, .figrid, .felarumi, .felanumio still open. */
+export const PEN_EXT = ".pspen";
+export const GRID_EXT = ".psgrid";
+export const NATIVE_EXT_RE = /\.(pspen|psgrid|trepen|tregrid|fipen|figrid|felarumi|felanumio)$/i;
+
+export function nativeExt(kind: "felarumi" | "felanumio"): string {
+  return kind === "felarumi" ? PEN_EXT : GRID_EXT;
+}
+
+export function stripNativeExt(name: string): string {
+  return name.replace(NATIVE_EXT_RE, "");
+}
+
+/** Legacy folders. New saves use /TrePen and /TreGrid (.pspen / .psgrid). These stay listed. */
 export const FELARUMI_DIR = "/Felarumi";
 /** Folders from before the Tre rename. Still listed. */
 export const FIPEN_DIR = "/FiPen";
@@ -46,7 +59,7 @@ export function registryFor(network: "mainnet" | "calibration"): { address: Addr
 export function snapshotPath(kind: "felarumi" | "felanumio", title: string): string {
   const clean = title.replace(/[\\/\u0000]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120) || "Untitled";
   const dir = kind === "felarumi" ? TREPEN_DIR : TREGRID_DIR;
-  const ext = kind === "felarumi" ? ".trepen" : ".tregrid";
+  const ext = nativeExt(kind);
   return `${dir}/${clean}${ext}`;
 }
 
