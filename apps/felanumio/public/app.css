@@ -4,11 +4,7 @@ html, body { margin: 0; height: 100%; background: var(--page); color: var(--ink)
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 [hidden] { display: none !important; }
-.topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 56px; padding: 0 16px; background: white; border-bottom: 1px solid var(--line); }
-.avatars { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-width: 0; flex: 0 1 auto; }
-.avatar { flex: none; margin-left: 0; }
-.avatar-chip { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
-.avatar-name { font-size: 13px; line-height: 1.25; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 56px; height: auto; padding: 0 16px; background: white; border-bottom: 1px solid var(--line); }
 .mark { width: 36px; height: 36px; border-radius: 8px; background: var(--green); color: white; display: grid; place-items: center; font-weight: 700; text-decoration: none; }
 .mark.logo { background: transparent; width: auto; height: auto; }
 .mark.logo img { width: 36px; height: 36px; display: block; }
@@ -45,11 +41,31 @@ button { cursor: pointer; }
 /* ProvenPerson pixel avatar fills the round frame inside its border (box-sizing safe), centered. */
 .avatar svg.treperson-pixel { width: 100%; height: 100%; display: block; }
 .avatar[data-kind="pixel"], .avatar:has(> svg.treperson-pixel) { padding: 0; overflow: hidden; }
+/* The current user's name sits beside their avatar and always has room to wrap in full. */
+.avatar-chip.self { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: min(14rem, 100%); max-width: 100%; }
+.avatar-chip.self .avatar { margin-left: 0; }
+.avatar-chip.self + .avatar { margin-left: 0; }
+.avatar-name { font-size: 14px; line-height: 1.25; white-space: normal; overflow: visible; overflow-wrap: break-word; }
+.avatar-tip {
+  position: fixed;
+  z-index: 80;
+  max-width: min(24rem, calc(100vw - 16px));
+  padding: 6px 10px;
+  background: #323232;
+  color: white;
+  font-size: 13px;
+  line-height: 1.3;
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  white-space: normal;
+  overflow-wrap: break-word;
+  pointer-events: none;
+}
 /* Phones: the grid gets the width (like Sheets mobile); comments stack below; the top bar never overflows. */
 @media (max-width: 640px) {
   .topbar { gap: 8px; padding: 0 8px; min-width: 0; }
   #title { min-width: 0; font-size: 16px; }
-  #status { font-size: 12px; white-space: normal; overflow: visible; }
+  #status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; max-width: 40vw; }
   #body { flex-direction: column; }
   #side { display: none; }
   #stage { min-height: 0; }
@@ -63,11 +79,13 @@ button { cursor: pointer; }
   #app > #body { flex: 1 1 auto; height: auto; min-height: 0; }
   .topbar { min-height: 52px; height: auto; flex-wrap: wrap; }
   .mark.logo img { width: 30px; height: 30px; }
-  #title { flex: 1 1 96px; min-width: 88px; padding: 4px; }
-  .p2p-saverow { margin-left: 0; gap: 4px; flex-wrap: wrap; white-space: normal; }
-  .p2p-saverow #status { font-size: 11px; white-space: normal; overflow: visible; }
+  #title { flex: 1 1 96px; min-width: 88px; padding: 4px; text-overflow: ellipsis; }
+  .p2p-saverow { margin-left: 0; gap: 4px; }
+  .p2p-saverow #status { max-width: 22vw; font-size: 11px; }
   .p2p-save { min-height: 32px; padding: 2px 10px; }
-  .avatars { display: flex; flex-wrap: wrap; flex: 0 1 auto; min-width: 0; }
+  /* Peer avatars stay as tappable circles; the self label gets a wrapping row of its own. */
+  .avatars { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1 1 100%; order: 8; min-width: 0; }
+  .avatar-chip.self { flex: 1 1 14rem; min-width: min(14rem, 100%); max-width: 100%; }
   .share { font-size: 0; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; flex: none; }
   .share::before { content: "person_add"; font-family: "Material Symbols Outlined"; font-size: 22px; }
   .menubar { padding: 0 4px; }

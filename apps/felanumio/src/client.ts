@@ -750,6 +750,50 @@ function mount(id: string, share: string): void {
     }
   }
 
+  function bindPeerNameTip(anchor: HTMLElement, name: string): void {
+    const tipOf = (): HTMLElement => {
+      let tip = document.querySelector<HTMLElement>("#avatar-tip");
+      if (!tip) {
+        tip = document.createElement("div");
+        tip.id = "avatar-tip";
+        tip.className = "avatar-tip";
+        tip.setAttribute("role", "tooltip");
+        document.body.append(tip);
+      }
+      return tip;
+    };
+    const hide = () => {
+      const tip = document.querySelector<HTMLElement>("#avatar-tip");
+      if (tip) tip.style.display = "none";
+    };
+    const show = () => {
+      const tip = tipOf();
+      tip.textContent = name;
+      tip.style.display = "block";
+      tip.style.left = "0px";
+      tip.style.top = "0px";
+      const r = anchor.getBoundingClientRect();
+      const tw = tip.offsetWidth;
+      const th = tip.offsetHeight;
+      const left = Math.min(Math.max(8, r.left + r.width / 2 - tw / 2), Math.max(8, window.innerWidth - tw - 8));
+      let top = r.bottom + 6;
+      if (top + th > window.innerHeight - 8) top = Math.max(8, r.top - th - 6);
+      tip.style.left = `${left}px`;
+      tip.style.top = `${top}px`;
+    };
+    let hideTimer = 0;
+    anchor.addEventListener("mouseenter", () => {
+      window.clearTimeout(hideTimer);
+      show();
+    });
+    anchor.addEventListener("mouseleave", hide);
+    anchor.addEventListener("click", () => {
+      window.clearTimeout(hideTimer);
+      show();
+      hideTimer = window.setTimeout(hide, 2500);
+    });
+  }
+
   function paintAvatars(selfSid: string): void {
     const root = document.querySelector("#avatars") as HTMLElement;
     root.innerHTML = "";
@@ -790,15 +834,17 @@ function mount(id: string, share: string): void {
         el.style.background = hexAlpha(person.color, 0.16);
         el.style.color = person.color;
         el.style.boxShadow = `0 0 0 2px ${person.color}`;
+        bindPeerNameTip(el, person.name);
+        root.appendChild(el);
+      } else {
+        const chip = document.createElement("div");
+        chip.className = "avatar-chip self";
+        const label = document.createElement("span");
+        label.className = "avatar-name";
+        label.textContent = person.name;
+        chip.append(el, label);
+        root.appendChild(chip);
       }
-      const chip = document.createElement("div");
-      chip.className = mine ? "avatar-chip self" : "avatar-chip";
-      chip.append(el);
-      const label = document.createElement("span");
-      label.className = "avatar-name";
-      label.textContent = person.name;
-      chip.append(label);
-      root.appendChild(chip);
     }
   }
 
