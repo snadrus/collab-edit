@@ -196,3 +196,19 @@ test.describe("peer avatars stay circles and show their name", () => {
     await owner.context().close();
   });
 });
+
+test("ProvenGrid shows the self chip even when the /relay socket fails", async ({ page }) => {
+  await page.addInitScript((n) => localStorage.setItem("fifolders:display-name", n), LONG_NAMES[0]);
+  await page.routeWebSocket(/\/relay(\?|$)/, (ws) => {
+    ws.close();
+  });
+  await page.goto("/provengrid/?wire=test");
+  await page.locator("#blank").click();
+  const self = page.locator("#avatars .avatar.self");
+  await expect(self).toBeVisible({ timeout: 15_000 });
+  const name = page.locator(".avatar-chip.self .avatar-name");
+  await expect(name).toBeVisible();
+  await expect(name).toHaveText(LONG_NAMES[0]);
+  // The banner may say the wire failed; the self label must still be present.
+  await expect(page.locator("#avatars")).not.toBeEmpty();
+});
