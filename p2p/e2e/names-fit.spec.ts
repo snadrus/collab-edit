@@ -17,6 +17,7 @@ function longestGeneratedNames(count: number): string[] {
 
 const LONG_NAMES = longestGeneratedNames(4);
 const PEER_NAME = longestGeneratedNames(5)[4] || "Optimistic Chinchilla";
+const DESKTOP_WIDTHS = [1024, 1280, 1440] as const;
 
 function phoneUse() {
   const dev = devices["iPhone 13"];
@@ -29,9 +30,14 @@ function phoneUse() {
   };
 }
 
-async function openAs(browser: Browser, kind: "pen" | "grid", name: string, phone: boolean): Promise<Page> {
+async function openAs(
+  browser: Browser,
+  kind: "pen" | "grid",
+  name: string,
+  view: { phone: true } | { phone?: false; width: number },
+): Promise<Page> {
   const ctx = await browser.newContext({
-    ...(phone ? phoneUse() : { viewport: { width: 1280, height: 800 } }),
+    ...(view.phone ? phoneUse() : { viewport: { width: view.width, height: 800 } }),
     permissions: ["clipboard-read", "clipboard-write"],
   });
   await ctx.addInitScript((n) => localStorage.setItem("fifolders:display-name", n), name);
@@ -60,7 +66,6 @@ async function assertSelfLabelFits(page: Page, kind: "pen" | "grid", name: strin
     if (s.display === "none" || s.visibility === "hidden" || r.width < 1 || r.height < 1) issues.push("hidden");
     if (s.textOverflow.includes("ellipsis") || text.includes("…") || /\.\.\.$/.test(text)) issues.push("ellipsis");
     if (s.overflow === "hidden" && s.whiteSpace === "nowrap") issues.push("clipped nowrap");
-    // Text must not be cut off inside the element or past the viewport.
     if (el.scrollWidth > el.clientWidth + 1) issues.push(`scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}`);
     if (r.right > window.innerWidth + 1) issues.push(`extends past viewport (${r.right} > ${window.innerWidth})`);
     if (r.left < -1) issues.push("clipped on the left");
@@ -76,19 +81,41 @@ async function assertSelfLabelFits(page: Page, kind: "pen" | "grid", name: strin
   expect(report.scrollWidth).toBeLessThanOrEqual(report.vw);
 }
 
-for (const phone of [true, false]) {
-  const where = phone ? "a 390px phone" : "desktop";
-  test.describe(`self name fits on ${where}`, () => {
-    if (phone) {
-      test.use(phoneUse());
-    } else {
-      test.use({ viewport: { width: 1280, height: 800 } });
-    }
+async function assertPhoneCompact(page: Page, kind: "pen" | "grid"): Promise<void> {
+  if (kind === "pen") {
+    await expect(page.locator("#name-btn")).toBeHidden();
+    await expect(page.locator("#avatars .avatar.self")).toBeVisible();
+  } else {
+    const name = page.locator(".avatar-chip.self .avatar-name");
+    if (await name.count()) await expect(name).toBeHidden();
+    await expect(page.locator("#avatars .avatar.self")).toBeVisible();
+  }
+  const report = await page.evaluate(() => {
+    const bar = [...document.querySelectorAll(".topbar")].find((el) => {
+      const s = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      return s.display !== "none" && r.height > 0;
+    });
+    return {
+      scrollWidth: document.documentElement.scrollWidth,
+      vw: window.innerWidth,
+      barHeight: bar ? bar.getBoundingClientRect().height : 0,
+    };
+  });
+  expect(report.scrollWidth).toBeLessThanOrEqual(report.vw);
+  // Compact single-row chrome: the self label must not force a second name row.
+  expect(report.barHeight).toBeLessThanOrEqual(100);
+}
+
+for (const width of DESKTOP_WIDTHS) {
+  test.describe(`self name fits on desktop at ${width}px`, () => {
+    test.use({ viewport: { width, height: 800 } });
     for (const kind of ["pen", "grid"] as const) {
       const app = kind === "pen" ? "ProvenPen" : "ProvenGrid";
-      for (const name of LONG_NAMES) {
+      const names = width === 1280 ? LONG_NAMES : LONG_NAMES.slice(0, 1);
+      for (const name of names) {
         test(`${app} shows the full generated name "${name}"`, async ({ browser }) => {
-          const page = await openAs(browser, kind, name, phone);
+          const page = await openAs(browser, kind, name, { width });
           await assertSelfLabelFits(page, kind, name);
           await page.context().close();
         });
@@ -97,9 +124,21 @@ for (const phone of [true, false]) {
   });
 }
 
+test.describe("self name stays compact on a 390px phone", () => {
+  test.use(phoneUse());
+  for (const kind of ["pen", "grid"] as const) {
+    const app = kind === "pen" ? "ProvenPen" : "ProvenGrid";
+    test(`${app} hides the long self label and does not scroll sideways`, async ({ browser }) => {
+      const page = await openAs(browser, kind, LONG_NAMES[0], { phone: true });
+      await assertPhoneCompact(page, kind);
+      await page.context().close();
+    });
+  }
+});
+
 test.describe("peer avatars stay circles and show their name", () => {
   async function twoPeers(browser: Browser, kind: "pen" | "grid", phone: boolean): Promise<{ owner: Page; peer: Page; peerName: string }> {
-    const owner = await openAs(browser, kind, LONG_NAMES[0], phone);
+    const owner = await openAs(browser, kind, LONG_NAMES[0], phone ? { phone: true } : { width: 1280 });
     let link = owner.url();
     if (kind === "pen") {
       await owner.locator("#share").click();

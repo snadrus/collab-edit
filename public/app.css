@@ -76,7 +76,6 @@ button { cursor: pointer; }
 #editor { height: 100%; display: flex; flex-direction: column; }
 .topbar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   min-height: 64px;
@@ -118,17 +117,11 @@ button { cursor: pointer; }
 }
 .name-btn {
   background: transparent;
-  height: auto;
-  min-height: 36px;
-  padding: 4px 14px;
-  white-space: normal;
+  height: 36px;
+  padding: 0 14px;
+  white-space: nowrap;
   overflow: visible;
-  line-height: 1.25;
-  text-align: left;
-  flex: 0 1 auto;
-  min-width: min(14rem, 100%);
-  max-width: 100%;
-  overflow-wrap: break-word;
+  flex: 0 0 auto;
 }
 .name-btn:hover { background: var(--hover); }
 .share { background: var(--blue); color: white; font-weight: 500; height: 40px; padding: 0 24px; flex: none; }
@@ -578,21 +571,8 @@ body.phone-fit #pages, body.phone-fit .page { touch-action: manipulation; }
 }
 
 @media (max-width: 720px) {
-  .name-btn {
-    display: inline-block;
-    height: auto;
-    min-height: 36px;
-    white-space: normal;
-    overflow: visible;
-    line-height: 1.25;
-    padding: 4px 10px;
-    text-align: left;
-    flex: 0 1 auto;
-    min-width: min(14rem, 100%);
-    max-width: 100%;
-    overflow-wrap: break-word;
-  }
-  .topbar { gap: 8px; padding: 8px; flex-wrap: wrap; }
+  .name-btn { display: none; }
+  .topbar { gap: 8px; padding: 8px; }
   #title { font-size: 16px; }
   .share { padding: 0 12px; }
 }
@@ -696,11 +676,7 @@ body.phone-fit .menubar { overflow-x: auto; scrollbar-width: none; }
 
 /* Phones (Docs mobile): menus as bottom sheets, toolbar above the keyboard while typing; tools that don't fit go in a ⋯ sheet. */
 @media (max-width: 640px) {
-  .topbar { min-width: 0; flex-wrap: wrap; align-items: center; }
-  .title-block { min-width: 0; overflow: hidden; }
-  /* Self name gets its own wrapping row with the avatars, so it never piles onto the title/Save. */
-  #avatars { order: 8; flex: 0 0 auto; }
-  .name-btn { order: 8; flex: 1 1 14rem; min-width: min(14rem, 100%); max-width: 100%; }
+  .topbar { min-width: 0; }
   .share { font-size: 0; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; flex: none; }
   .share::before { content: "person_add"; font-family: "Material Symbols Outlined"; font-size: 22px; }
   .p2p-save { min-height: 32px; }

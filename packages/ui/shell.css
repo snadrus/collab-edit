@@ -24,10 +24,10 @@
 .avatars { display: flex; align-items: center; }
 .avatars .avatar:first-child { margin-left: 0; }
 .avatar.self { background: #f1f3f4; color: #202124; box-shadow: none; }
-.avatar-chip.self { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: min(14rem, 100%); max-width: 100%; }
+.avatar-chip.self { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 .avatar-chip.self .avatar { margin-left: 0; }
 .avatar-chip.self + .avatar { margin-left: 0; }
-.avatar-name { font-size: 14px; line-height: 1.25; white-space: normal; overflow: visible; overflow-wrap: break-word; }
+.avatar-name { font-size: 14px; line-height: 1.25; white-space: nowrap; overflow: visible; }
 .avatar-tip {
   position: fixed;
   z-index: 80;

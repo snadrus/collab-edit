@@ -4,7 +4,7 @@ html, body { margin: 0; height: 100%; background: var(--page); color: var(--ink)
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 [hidden] { display: none !important; }
-.topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 56px; height: auto; padding: 0 16px; background: white; border-bottom: 1px solid var(--line); }
+.topbar { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 16px; background: white; border-bottom: 1px solid var(--line); }
 .mark { width: 36px; height: 36px; border-radius: 8px; background: var(--green); color: white; display: grid; place-items: center; font-weight: 700; text-decoration: none; }
 .mark.logo { background: transparent; width: auto; height: auto; }
 .mark.logo img { width: 36px; height: 36px; display: block; }
@@ -42,10 +42,10 @@ button { cursor: pointer; }
 .avatar svg.treperson-pixel { width: 100%; height: 100%; display: block; }
 .avatar[data-kind="pixel"], .avatar:has(> svg.treperson-pixel) { padding: 0; overflow: hidden; }
 /* The current user's name sits beside their avatar and always has room to wrap in full. */
-.avatar-chip.self { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: min(14rem, 100%); max-width: 100%; }
+.avatar-chip.self { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 .avatar-chip.self .avatar { margin-left: 0; }
 .avatar-chip.self + .avatar { margin-left: 0; }
-.avatar-name { font-size: 14px; line-height: 1.25; white-space: normal; overflow: visible; overflow-wrap: break-word; }
+.avatar-name { font-size: 14px; line-height: 1.25; white-space: nowrap; overflow: visible; }
 .avatar-tip {
   position: fixed;
   z-index: 80;
@@ -60,6 +60,11 @@ button { cursor: pointer; }
   white-space: normal;
   overflow-wrap: break-word;
   pointer-events: none;
+}
+@media (max-width: 720px) {
+  /* Compact current-user label: avatar only, no name row. */
+  .avatar-chip.self .avatar-name { display: none; }
+  .avatar-chip.self { flex: none; min-width: 0; }
 }
 /* Phones: the grid gets the width (like Sheets mobile); comments stack below; the top bar never overflows. */
 @media (max-width: 640px) {
@@ -77,15 +82,14 @@ button { cursor: pointer; }
   #app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
   #app > * { flex: 0 0 auto; }
   #app > #body { flex: 1 1 auto; height: auto; min-height: 0; }
-  .topbar { min-height: 52px; height: auto; flex-wrap: wrap; }
+  .topbar { height: 52px; }
   .mark.logo img { width: 30px; height: 30px; }
   #title { flex: 1 1 96px; min-width: 88px; padding: 4px; text-overflow: ellipsis; }
   .p2p-saverow { margin-left: 0; gap: 4px; }
   .p2p-saverow #status { max-width: 22vw; font-size: 11px; }
   .p2p-save { min-height: 32px; padding: 2px 10px; }
-  /* Peer avatars stay as tappable circles; the self label gets a wrapping row of its own. */
-  .avatars { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1 1 100%; order: 8; min-width: 0; }
-  .avatar-chip.self { flex: 1 1 14rem; min-width: min(14rem, 100%); max-width: 100%; }
+  /* Peer avatars stay as tappable circles; the self label stays a compact avatar. */
+  .avatars { display: flex; flex: none; }
   .share { font-size: 0; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; flex: none; }
   .share::before { content: "person_add"; font-family: "Material Symbols Outlined"; font-size: 22px; }
   .menubar { padding: 0 4px; }
