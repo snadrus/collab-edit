@@ -2514,7 +2514,13 @@ export class Editor {
       this.hooks.onCommand?.("link");
       return true;
     }
-    if (meta && key === "f" && !e.altKey) {
+    if (meta && e.shiftKey && !e.altKey && key === "f") {
+      e.preventDefault();
+      this.hooks.onCommand?.("compact");
+      if (this.screenReader) speak(document.body.classList.contains("compact") ? "Compact mode" : "Full menus");
+      return true;
+    }
+    if (meta && key === "f" && !e.altKey && !e.shiftKey) {
       e.preventDefault();
       this.hooks.onCommand?.("find");
       return true;

@@ -21,12 +21,12 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Extensions and Help | 1 | 1 | 2 |
 | Toolbar | 7 | 2 | 0 |
 | Context menu (right click) | 9 | 1 | 2 |
-| Keyboard shortcuts (Google help 179738) | 39 | 0 | 7 |
+| Keyboard shortcuts (Google help 179738) | 40 | 0 | 6 |
 | Comments, suggestions, mentions | 8 | 2 | 3 |
 | Version history and sharing | 6 | 2 | 3 |
 | Import and export | 3 | 1 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **159** | **26** | **45** |
+| **Total (230 rows)** | **160** | **26** | **44** |
 
 ## File menu
 
@@ -235,7 +235,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Ctrl+F find / Ctrl+H replace / Ctrl+G and Ctrl+Shift+G next/previous | Have | editor.ts | H | - | collab-edit |
 | Ctrl+Alt+Shift+H version history | Have | editor.ts onCommand history | M | - | collab-edit |
 | Ctrl+Alt+Shift+Z / X switch to editing / suggesting | Have | Ctrl+Alt+Shift+Z switches to editing and Ctrl+Alt+Shift+X switches to suggesting | M | - | collab-edit |
-| Ctrl+Shift+F compact mode | Missing | View item only | L | S | collab-edit |
+| Ctrl+Shift+F compact mode | Have | Ctrl+Shift+F toggles compact mode, the same as View > Compact | L | - | collab-edit |
 | Alt+/ search menus | Have | editor.ts | M | - | collab-edit |
 | Ctrl+Alt+M insert comment | Have | editor.ts | H | - | collab-edit |
 | Ctrl+Alt+Shift+A open discussion thread | Missing | No handler | L | S | collab-edit |

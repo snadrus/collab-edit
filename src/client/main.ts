@@ -551,6 +551,7 @@ function mountEditor(id: string, shareToken = ""): void {
       else if (name === "print") openPrintPreview();
       else if (name === "menu-search") openMenuSearch();
       else if (name === "footnote") openFootnoteInsert();
+      else if (name === "compact") document.body.classList.toggle("compact");
     },
     onAt: (query) => chrome.syncAt(query),
     atKey: (e) => chrome.atKey(e),
