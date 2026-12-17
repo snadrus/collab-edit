@@ -556,7 +556,7 @@ body.phone-fit #pages, body.phone-fit .page { touch-action: manipulation; }
   top: 156px;
   right: 16px;
   bottom: 16px;
-  width: 300px;
+  width: min(300px, calc(100vw - 24px));
   display: flex;
   flex-direction: column;
   background: white;
