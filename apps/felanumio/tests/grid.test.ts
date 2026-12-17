@@ -667,6 +667,17 @@ test("scientific, accounting, financial, time, date time, and duration formats",
   assert.equal(applyNumFmt(0.5, "hh:mm"), "12:00");
 });
 
+test("a hidden row moves down when a row is inserted above it", () => {
+  let book = emptyBook();
+  const id = book.sheets[0].id;
+  book = applyBook(book, { ops: [{ t: "hide", sheet: id, hideRows: [2], hideCols: [1] }] });
+  book = applyBook(book, { ops: [{ t: "insrow", sheet: id, index: 0, n: 1 }] });
+  assert.deepEqual(book.sheets[0].hideR, [3]);
+  assert.deepEqual(book.sheets[0].hideC, [1]);
+  book = applyBook(book, { ops: [{ t: "delcol", sheet: id, index: 0, n: 1 }] });
+  assert.deepEqual(book.sheets[0].hideC, [0]);
+});
+
 test("a named range sums, a one-cell name returns the cell, and a row insert moves it", () => {
   let book = emptyBook();
   const id = book.sheets[0].id;

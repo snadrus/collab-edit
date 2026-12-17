@@ -20,14 +20,14 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Data menu | 9 | 0 | 4 |
 | Tools, Extensions, Help | 5 | 0 | 5 |
 | Toolbar | 10 | 3 | 0 |
-| Context menu (right click on cells, row/column headers, tabs) | 6 | 1 | 1 |
-| Keyboard shortcuts (Google help 181110) | 43 | 1 | 3 |
+| Context menu (right click on cells, row/column headers, tabs) | 6 | 2 | 0 |
+| Keyboard shortcuts (Google help 181110) | 44 | 1 | 2 |
 | Functions (Google Sheets function list) | 24 | 2 | 4 |
 | Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 15 | 2 | 2 |
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **160** | **33** | **45** |
+| **Total (238 rows)** | **161** | **34** | **43** |
 
 ## File menu
 
@@ -187,7 +187,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Delete row / column / cells | Have | The cell menu deletes the selected row or column, and shifts the remaining cells left, up, right, or down | H | - | collab-edit |
 | Comment / Insert note / Insert link | Have | The cell menu adds a comment, a note, or a link on the active cell | M | - | collab-edit |
 | Sort range / randomize / conditional formatting / data validation | Have | The cell menu sorts the range, randomizes it, and opens conditional formatting and data validation | M | - | collab-edit |
-| Row/column header: hide, resize, freeze, group | Missing | No context menu | M | M | collab-edit |
+| Row/column header: hide, resize, freeze, group | Partial | Right-click a row or column header to resize it, freeze up to it, or hide it. View unhides rows or columns. Grouping is not offered | M | M | collab-edit |
 | Sheet tab: delete, duplicate, copy to, rename, change color, hide, protect, move left/right | Partial | Rename, delete, duplicate, and hide are on the sheet menu. Copy to, color, protect, and move are missing | M | M | collab-edit |
 
 ## Keyboard shortcuts (Google help 181110)
@@ -227,7 +227,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Ctrl+K insert link | Have | Ctrl+K opens the link dialog | M | - | collab-edit |
 | Ctrl+Alt+M insert comment / Shift+F2 insert note | Have | Ctrl+Alt+M opens a comment on the active cell. Shift+F2 opens the note dialog | M | - | collab-edit |
 | Ctrl+Alt+= insert rows/columns / Ctrl+Alt+- delete | Have | Ctrl+Alt+= inserts rows or columns. Ctrl+Alt+- deletes them | M | - | collab-edit |
-| Ctrl+Alt+9 / 0 hide row / column, Ctrl+Shift+9 / 0 unhide | Missing | No hidden rows/columns | L | M | collab-edit |
+| Ctrl+Alt+9 / 0 hide row / column, Ctrl+Shift+9 / 0 unhide | Have | Ctrl+Alt+9 hides rows and Ctrl+Alt+0 hides columns. Ctrl+Shift+9 and Ctrl+Shift+0 bring them back. The cells stay in the book | L | - | collab-edit |
 | Alt+Shift+Right / Left group rows/columns | Missing | Not handled | L | L | collab-edit |
 | Shift+F11 insert sheet | Have | Shift+F11 adds a sheet | M | - | collab-edit |
 | Ctrl+Shift+PageDown / PageUp next / previous sheet | Have | Moves between sheet tabs | M | - | collab-edit |

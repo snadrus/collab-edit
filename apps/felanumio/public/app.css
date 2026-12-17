@@ -52,12 +52,12 @@ button { cursor: pointer; }
 #sheet-menu button { display: block; width: 100%; text-align: left; height: 36px; border: 0; background: transparent; border-radius: 4px; padding: 0 12px; }
 #sheet-menu button:hover:not(:disabled) { background: var(--hover); }
 #sheet-menu button:disabled { color: #9aa0a6; }
-#cell-menu {
+#cell-menu, #header-menu {
   position: fixed; z-index: 46; min-width: 196px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto;
   background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); padding: 4px;
 }
-#cell-menu button { display: block; width: 100%; text-align: left; height: 36px; border: 0; background: transparent; border-radius: 4px; padding: 0 12px; }
-#cell-menu button:hover { background: var(--hover); }
+#cell-menu button, #header-menu button { display: block; width: 100%; text-align: left; height: 36px; border: 0; background: transparent; border-radius: 4px; padding: 0 12px; }
+#cell-menu button:hover, #header-menu button:hover { background: var(--hover); }
 #note-pop { position: fixed; z-index: 48; max-width: 240px; background: #fff8d6; border: 1px solid #f0d060; border-radius: 6px; padding: 8px 10px; box-shadow: var(--shadow); }
 #note-pop.error { background: #fff; border-color: #d93025; color: #202124; }
 #cell-dialog {
@@ -206,11 +206,11 @@ button { cursor: pointer; }
     border-radius: 16px 16px 0 0; padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 71;
   }
   .menu-pop button { height: 48px; font-size: 15px; padding: 0 20px; }
-  #cell-menu {
+  #cell-menu, #header-menu {
     left: 0; right: 0; top: auto; bottom: 0; min-width: 0; max-height: 72vh; overflow-y: auto;
     border-radius: 16px 16px 0 0; padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 71;
   }
-  #cell-menu button { height: 48px; font-size: 15px; padding: 0 20px; }
+  #cell-menu button, #header-menu button { height: 48px; font-size: 15px; padding: 0 20px; }
   #sigma-pop {
     left: 0; right: 0; top: auto; bottom: 0; min-width: 0;
     border-radius: 16px 16px 0 0; padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px));

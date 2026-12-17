@@ -203,6 +203,11 @@ function mount(id: string, share: string): void {
         out.unshift({ t: "protect", sheet: op.sheet, protects: (target?.protects || []).map((item) => ({ ...item })) });
         continue;
       }
+      if (op.t === "hide") {
+        const target = book().sheets.find((item) => item.id === op.sheet);
+        out.unshift({ t: "hide", sheet: op.sheet, hideRows: [...(target?.hideR || [])], hideCols: [...(target?.hideC || [])] });
+        continue;
+      }
       if (op.t === "addsheet") {
         out.unshift({ t: "delsheet", sheet: op.sheet });
         continue;
@@ -321,6 +326,7 @@ function mount(id: string, share: string): void {
   }
 
   function colW(s: Sheet, c: number): number {
+    if (s.hideC?.includes(c)) return 0;
     return Math.round((s.colW[String(c)] || DEFAULT_W) * zoom);
   }
   function setZoom(next: number): void {
@@ -360,6 +366,7 @@ function mount(id: string, share: string): void {
     return Math.min(12, Math.max(1, lines));
   }
   function rowH(s: Sheet, r: number): number {
+    if (s.hideR?.includes(r)) return 0;
     if (filterOn && !rowPassesFilter(s, r)) return 0;
     const fixed = s.rowH[String(r)];
     const base = fixed || DEFAULT_H * Math.min(wrapLines.get(r) || 1, 12);
@@ -2507,6 +2514,16 @@ function mount(id: string, share: string): void {
       const box = bounds();
       if (selAxis === "col") structure("delcol", box.c1, box.c2 - box.c1 + 1);
       else structure("delrow", box.r1, box.r2 - box.r1 + 1);
+    } else if (!editing && (ev.ctrlKey || ev.metaKey) && ev.altKey && !ev.shiftKey && (ev.code === "Digit9" || ev.code === "Digit0")) {
+      ev.preventDefault();
+      const row = ev.code === "Digit9";
+      headerPick = { axis: row ? "row" : "col", index: row ? Math.min(anchor.r, head.r) : Math.min(anchor.c, head.c) };
+      selAxis = row ? "row" : "col";
+      hideHeader();
+    } else if (!editing && (ev.ctrlKey || ev.metaKey) && ev.shiftKey && !ev.altKey && (ev.code === "Digit9" || ev.code === "Digit0")) {
+      ev.preventDefault();
+      if (ev.code === "Digit9") writeHidden([], sheet().hideC || []);
+      else writeHidden(sheet().hideR || [], []);
     } else if (!editing && (ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key === "Backspace") {
       ev.preventDefault();
       jumpTo(head.r, head.c, true);
@@ -3450,6 +3467,8 @@ function mount(id: string, share: string): void {
       ["Page up / down", "PageUp / PageDown"],
       ["Insert rows or columns", "Ctrl+Alt+="],
       ["Delete rows or columns", "Ctrl+Alt+-"],
+      ["Hide rows or columns", "Ctrl+Alt+9 / 0"],
+      ["Unhide rows or columns", "Ctrl+Shift+9 / 0"],
       ["Align left / center / right", "Ctrl+Shift+L / E / R"],
       ["Number", "Ctrl+Shift+1"],
       ["Time", "Ctrl+Shift+2"],
@@ -4037,6 +4056,7 @@ function mount(id: string, share: string): void {
     document.body.classList.remove("menu-open");
   }
   function openCellMenu(x: number, y: number): void {
+    closeHeaderMenu();
     const menu = document.querySelector("#cell-menu") as HTMLElement | null;
     if (!menu) return;
     menu.hidden = false;
@@ -4051,6 +4071,106 @@ function mount(id: string, share: string): void {
     menu.style.left = Math.max(8, Math.min(x, window.innerWidth - width - 8)) + "px";
     menu.style.top = Math.max(8, Math.min(y, window.innerHeight - height - 8)) + "px";
   }
+  let headerPick: { axis: "row" | "col"; index: number } | null = null;
+  function headerAt(x: number, y: number): { axis: "row" | "col"; index: number } | null {
+    const s = sheet();
+    ensurePrefix(s);
+    if (y < HEAD_H && x >= HEAD_W) {
+      const c = hitCol(x);
+      const left = colX(s, c);
+      if (Math.abs(x - (left + colW(s, c))) < 4) return null;
+      return { axis: "col", index: c };
+    }
+    if (x < HEAD_W && y >= HEAD_H) {
+      const r = hitRow(y);
+      const top = rowY(s, r);
+      if (Math.abs(y - (top + rowH(s, r))) < 4) return null;
+      return { axis: "row", index: r };
+    }
+    return null;
+  }
+  function closeHeaderMenu(): void {
+    const menu = document.querySelector("#header-menu") as HTMLElement | null;
+    if (menu) menu.hidden = true;
+    document.body.classList.remove("menu-open");
+  }
+  function openHeaderMenu(x: number, y: number): void {
+    closeCellMenu();
+    const menu = document.querySelector("#header-menu") as HTMLElement | null;
+    if (!menu) return;
+    menu.hidden = false;
+    if (window.matchMedia("(max-width: 640px)").matches) {
+      menu.style.left = "";
+      menu.style.top = "";
+      document.body.classList.add("menu-open");
+      return;
+    }
+    const width = menu.offsetWidth || 160;
+    const height = menu.offsetHeight || 40;
+    menu.style.left = Math.max(8, Math.min(x, window.innerWidth - width - 8)) + "px";
+    menu.style.top = Math.max(8, Math.min(y, window.innerHeight - height - 8)) + "px";
+  }
+  function selectHeader(pick: { axis: "row" | "col"; index: number }): void {
+    const s = sheet();
+    headerPick = pick;
+    if (pick.axis === "row") {
+      anchor = { r: pick.index, c: 0 };
+      head = { r: pick.index, c: s.cols - 1 };
+      selAxis = "row";
+    } else {
+      anchor = { r: 0, c: pick.index };
+      head = { r: s.rows - 1, c: pick.index };
+      selAxis = "col";
+    }
+    allStage = 0;
+    paint();
+  }
+  function writeHidden(rows: number[], cols: number[]): void {
+    if (!canEdit()) return;
+    submit([{ t: "hide", sheet: sheet().id, hideRows: [...rows].sort((a, b) => a - b), hideCols: [...cols].sort((a, b) => a - b) }]);
+  }
+  function hideHeader(): void {
+    const pick = headerPick;
+    closeHeaderMenu();
+    if (!pick) return;
+    const s = sheet();
+    const rows = new Set(s.hideR || []);
+    const cols = new Set(s.hideC || []);
+    if (pick.axis === "row") {
+      const span = selAxis === "row" ? rowSpan() : { index: pick.index, n: 1 };
+      const use = pick.index >= span.index && pick.index < span.index + span.n ? span : { index: pick.index, n: 1 };
+      if (use.n >= s.rows) return;
+      for (let i = 0; i < use.n; i++) rows.add(use.index + i);
+    } else {
+      const span = selAxis === "col" ? colSpan() : { index: pick.index, n: 1 };
+      const use = pick.index >= span.index && pick.index < span.index + span.n ? span : { index: pick.index, n: 1 };
+      if (use.n >= s.cols) return;
+      for (let i = 0; i < use.n; i++) cols.add(use.index + i);
+    }
+    writeHidden([...rows], [...cols]);
+    const hidden = (index: number) => pick.axis === "row" ? (sheet().hideR || []).includes(index) : (sheet().hideC || []).includes(index);
+    const limit = pick.axis === "row" ? sheet().rows : sheet().cols;
+    let next = pick.index;
+    for (let i = pick.index; i < limit; i++) if (!hidden(i)) { next = i; break; }
+    if (hidden(next)) for (let i = pick.index; i >= 0; i--) if (!hidden(i)) { next = i; break; }
+    if (pick.axis === "row") jumpTo(next, 0, false);
+    else jumpTo(0, next, false);
+    formula.focus();
+  }
+  document.querySelector("#header-resize")!.addEventListener("click", () => {
+    const pick = headerPick;
+    closeHeaderMenu();
+    if (pick) openSizeDialog(pick.axis);
+  });
+  document.querySelector("#header-freeze")!.addEventListener("click", () => {
+    const pick = headerPick;
+    closeHeaderMenu();
+    if (!pick || !canEdit()) return;
+    const s = sheet();
+    submit([{ t: "freeze", sheet: s.id, rows: pick.axis === "row" ? pick.index : s.freezeR, cols: pick.axis === "col" ? pick.index : s.freezeC }]);
+    formula.focus();
+  });
+  document.querySelector("#header-hide")!.addEventListener("click", () => hideHeader());
 
   const rowSpan = () => selAxis === "col"
     ? { index: head.r, n: 1 }
@@ -4580,6 +4700,8 @@ function mount(id: string, share: string): void {
       else void document.documentElement.requestFullscreen().catch(() => undefined);
     },
     unhide: () => openUnhide(),
+    "unhide-rows": () => writeHidden([], sheet().hideC || []),
+    "unhide-cols": () => writeHidden(sheet().hideR || [], []),
     "menu-search": () => openMenuSearch(),
     functions: () => openFunctionList(),
     "insert-fn": () => openSigma(),
@@ -4754,6 +4876,13 @@ function mount(id: string, share: string): void {
   });
   canvas.addEventListener("contextmenu", (ev) => {
     ev.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const header = headerAt(ev.clientX - rect.left, ev.clientY - rect.top);
+    if (header) {
+      selectHeader(header);
+      openHeaderMenu(ev.clientX, ev.clientY);
+      return;
+    }
     openCellMenu(ev.clientX, ev.clientY);
   });
   for (const type of ["dragenter", "dragover", "drop"] as const) {

@@ -117,6 +117,10 @@ export interface Sheet {
   protects?: Protection[];
   /** Hidden sheets stay in the book and drop out of the tab bar. */
   hidden?: boolean;
+  /** Row indexes that draw at zero height. */
+  hideR?: number[];
+  /** Column indexes that draw at zero width. */
+  hideC?: number[];
 }
 
 export interface ChartSeries {
@@ -156,7 +160,7 @@ export interface Book {
 }
 
 export interface GridOp {
-  t: "set" | "insrow" | "delrow" | "inscol" | "delcol" | "resize" | "freeze" | "merge" | "valid" | "cfrule" | "names" | "views" | "protect" | "addsheet" | "rensheet" | "delsheet" | "dupsheet" | "hidesheet" | "chart" | "unchart" | "load";
+  t: "set" | "insrow" | "delrow" | "inscol" | "delcol" | "resize" | "freeze" | "merge" | "valid" | "cfrule" | "names" | "views" | "protect" | "hide" | "addsheet" | "rensheet" | "delsheet" | "dupsheet" | "hidesheet" | "chart" | "unchart" | "load";
   sheet: string;
   mode?: "replace" | "insert" | "append" | "patch";
   book?: Book;
@@ -193,6 +197,8 @@ export interface GridOp {
   names?: NamedRange[];
   views?: FilterView[];
   protects?: Protection[];
+  hideRows?: number[];
+  hideCols?: number[];
 }
 
 export interface GridDelta {
@@ -233,6 +239,8 @@ function normalizeBook(book: Book): Book {
       names: (sheet.names || []).map((item) => ({ ...item })),
       views: copyViews(sheet.views || []),
       protects: (sheet.protects || []).map((item) => ({ ...item })),
+      hideR: [...(sheet.hideR || [])].sort((a, b) => a - b),
+      hideC: [...(sheet.hideC || [])].sort((a, b) => a - b),
     })),
   };
 }
@@ -243,6 +251,16 @@ function clone(book: Book): Book {
 
 function sheetOf(book: Book, id: string): Sheet | undefined {
   return book.sheets.find((sheet) => sheet.id === id);
+}
+
+function shiftList(list: number[], at: number, n: number, del: boolean): number[] {
+  const out: number[] = [];
+  for (const index of list) {
+    if (!del) out.push(index >= at ? index + n : index);
+    else if (index < at) out.push(index);
+    else if (index >= at + n) out.push(index - n);
+  }
+  return out;
 }
 
 function shiftMap(map: Record<string, number>, at: number, n: number, del: boolean): Record<string, number> {
@@ -287,6 +305,8 @@ function shiftCells(sheet: Sheet, axis: "row" | "col", at: number, n: number, de
     sheet.cols = Math.max(1, sheet.cols + (del ? -n : n));
     if (sheet.freezeC > at) sheet.freezeC = Math.max(0, sheet.freezeC + (del ? -Math.min(n, sheet.freezeC - at) : n));
   }
+  sheet.hideR = axis === "row" ? shiftList(sheet.hideR || [], at, n, del) : [...(sheet.hideR || [])];
+  sheet.hideC = axis === "col" ? shiftList(sheet.hideC || [], at, n, del) : [...(sheet.hideC || [])];
 }
 
 function shallowBook(book: Book): Book {
@@ -303,6 +323,8 @@ function shallowBook(book: Book): Book {
       names: (sheet.names || []).map((item) => ({ ...item })),
       views: copyViews(sheet.views || []),
       protects: (sheet.protects || []).map((item) => ({ ...item })),
+      hideR: [...(sheet.hideR || [])],
+      hideC: [...(sheet.hideC || [])],
     })),
   };
 }
@@ -417,6 +439,11 @@ function applyOp(book: Book, op: GridOp): void {
     sheet.protects = (op.protects || []).map((item) => ({ ...item }));
     return;
   }
+  if (op.t === "hide") {
+    sheet.hideR = [...(op.hideRows || [])];
+    sheet.hideC = [...(op.hideCols || [])];
+    return;
+  }
   if (op.t === "resize" && op.index != null && "size" in op) {
     const map = op.axis === "col" ? sheet.colW : sheet.rowH;
     const key = String(op.index);
@@ -507,6 +534,8 @@ function adoptSheet(src: Sheet): Sheet {
     names: (src.names || []).map((item) => ({ ...item })),
     views: copyViews(src.views || []),
     protects: (src.protects || []).map((item) => ({ ...item })),
+    hideR: [...(src.hideR || [])],
+    hideC: [...(src.hideC || [])],
   };
 }
 
@@ -665,6 +694,19 @@ function transformOp(applied: GridOp, ours: GridOp, weWin: boolean): GridOp[] {
     if (ours.t === "protect") return [{ ...ours, protects: shiftRects(ours.protects || [], axis, at, n, del) }];
     return [{ ...ours, rules: shiftRects(ours.rules || [], axis, at, n, del) }];
   }
+  if (ours.t === "hide" && structAxis(applied.t)) {
+    const axis = structAxis(applied.t);
+    if (!axis) return [ours];
+    const at = applied.index || 0;
+    const n = applied.n || 1;
+    const del = applied.t.startsWith("del");
+    return [{
+      ...ours,
+      hideRows: axis === "row" ? shiftList(ours.hideRows || [], at, n, del) : ours.hideRows,
+      hideCols: axis === "col" ? shiftList(ours.hideCols || [], at, n, del) : ours.hideCols,
+    }];
+  }
+  if (ours.t === "hide" && applied.t === "hide") return weWin ? [ours] : [];
   if (ours.t === "views" && structAxis(applied.t)) {
     const axis = structAxis(applied.t);
     if (!axis) return [ours];
@@ -714,6 +756,8 @@ function shiftSheetCells(sheet: Sheet, axis: "row" | "col", at: number, n: numbe
     names: shiftRects(sheet.names || [], axis, at, n, del),
     views: shiftFilterViews(sheet.views || [], axis, at, n, del),
     protects: shiftRects(sheet.protects || [], axis, at, n, del),
+    hideR: axis === "row" ? shiftList(sheet.hideR || [], at, n, del) : [...(sheet.hideR || [])],
+    hideC: axis === "col" ? shiftList(sheet.hideC || [], at, n, del) : [...(sheet.hideC || [])],
   };
 }
 
