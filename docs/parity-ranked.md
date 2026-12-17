@@ -47,3 +47,16 @@ Highest-impact collab-edit-owned gaps that one coding agent can do sequentially 
    Acceptance test: add a second sheet. Delete that sheet from its tab menu or a sheet action. Only the remaining sheet is listed, and the last sheet cannot be deleted. Select a cell, press Ctrl+I, and the cell text is italic; Ctrl+I again clears italic. Ctrl+B still toggles bold.
 
 Estimated fix-pass time: about 3.5 hours.
+
+## Fix pass status
+
+Closed in the parity fix pass. The table above is the audit at `2b1552e`. These six items now behave as the acceptance tests describe. Playwright coverage is under `p2p/e2e/`.
+
+1. **Closed.** ProvenPen shows Editing / Suggesting / Viewing in the toolbar on desktop and in More tools on a phone. View has the same three modes. Ctrl+Alt+Shift+X still cycles them. `pen-mode.spec.ts`.
+2. **Closed.** `.odt` import keeps paragraphs and bold, italic, underline, and strike. `.docx` and `.trepen` import are unchanged. `pen-odt.spec.ts`.
+3. **Closed.** ProvenGrid Ctrl+F finds a cell and Ctrl+H replaces it. Escape closes the box and returns focus to the grid. On a phone, Find is in the Edit menu. `grid-find.spec.ts`.
+4. **Closed.** A ProvenGrid comment is tied to its cell and has Reply and Resolve. Mentions are still not supported. `grid-comments.spec.ts`.
+5. **Closed.** Version history can restore the previewed snapshot, and the preview banner goes away. `grid-restore.spec.ts`.
+6. **Closed.** A sheet tab menu can delete that sheet, and the last sheet cannot be deleted. Ctrl+I toggles italic, and Ctrl+B still toggles bold. Duplicate sheet, underline, and strikethrough are still open. `grid-sheet-italic.spec.ts`.
+
+Still open from the ranked list: sharing roles (rank 1), duplicate sheet and underline (the rest of ranks 7 and 8), View / Data / Tools / Help (rank 9), ProvenStorage items (ranks 10–12), PDF download (rank 13), heading chords (rank 14), grammar and add-ons (ranks 16 and 17). Phone layouts still use the 640px sheet and overflow. Find is reachable there from the Edit menu.
