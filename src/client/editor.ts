@@ -73,6 +73,11 @@ const SENTINEL = ",";
 const stripSentinel = (text: string): string => text.replaceAll(SENTINEL, "");
 
 /** Lowest on-screen y of a scroller not covered by a phone keyboard or the toolbar pinned above it. */
+function hexColor(value: string): string | null {
+  const match = /^#([0-9a-fA-F]{6})$/.exec((value || "").trim());
+  return match ? "#" + match[1].toLowerCase() : null;
+}
+
 function visibleBottom(s: DOMRect): number {
   let bottom = s.bottom;
   const vv = window.visualViewport;
@@ -1975,6 +1980,64 @@ export class Editor {
 
   inTable(): boolean {
     return !!tableRowAt(this.doc, this.head);
+  }
+
+  /** Border, padding, alignment, and fill for every row of the table at the caret. */
+  tableLooks(): { bw: number; bc: string; pad: number; bg: string; va: string }[] {
+    const rows = tableAt(this.doc, this.head);
+    if (!rows) return [];
+    return rows.map((row) => this.lookOf(row.end));
+  }
+
+  /** First laid-out table cell, for tests. */
+  tableFrame(): { x: number; y: number; w: number; h: number; bw: number; bc: string; pad: number; bg: string; va: string; textX: number; baseline: number } | null {
+    const line = this.layout.lines.find((item) => item.table);
+    const table = line?.table;
+    const cell = table?.cells[0];
+    if (!line || !table || !cell) return null;
+    return {
+      x: cell.x,
+      y: line.y,
+      w: cell.w,
+      h: line.h,
+      bw: table.bw,
+      bc: table.bc,
+      pad: table.pad,
+      bg: table.bg || "",
+      va: table.va || "top",
+      textX: line.glyphs[0]?.x ?? cell.x,
+      baseline: line.baseline,
+    };
+  }
+
+  setTableProps(input: { bw: number; bc: string; pad: number; bg: string; va: string }): void {
+    if (!this.canEdit()) return;
+    const rows = tableAt(this.doc, this.head);
+    if (!rows) return;
+    const bw = Math.max(0, Math.min(8, Math.round(Number.isFinite(input.bw) ? input.bw : 1)));
+    const pad = Math.max(0, Math.min(40, Math.round(Number.isFinite(input.pad) ? input.pad : 8)));
+    const bc = hexColor(input.bc) || "#bdbdbd";
+    const bg = hexColor(input.bg);
+    const va = input.va === "middle" || input.va === "bottom" ? input.va : "top";
+    this.localDelta(this.patchIndices(rows.map((row) => row.end), {
+      bw,
+      bc,
+      pad,
+      bg: bg || null,
+      va: va === "top" ? null : va,
+    }), this.head);
+    if (this.screenReader) speak("Table properties");
+  }
+
+  private lookOf(index: number): { bw: number; bc: string; pad: number; bg: string; va: string } {
+    const style = this.doc.styles[index];
+    return {
+      bw: style?.bw ?? 1,
+      bc: style?.bc || "#bdbdbd",
+      pad: style?.pad ?? 8,
+      bg: style?.bg || "",
+      va: style?.va || "top",
+    };
   }
 
   tableRowCount(): number {

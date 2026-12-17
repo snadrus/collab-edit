@@ -170,7 +170,7 @@ export interface LineBox {
   marker?: string;
   markerX: number;
   rule?: boolean;
-  table?: { cols: number; cells: CellBox[] };
+  table?: { cols: number; cells: CellBox[]; bw: number; bc: string; pad: number; bg?: string; va?: "top" | "middle" | "bottom" };
   section?: "cont" | "next" | "page";
 }
 
@@ -350,6 +350,13 @@ function measureRun(ctx: CanvasRenderingContext2D, doc: Doc, from: number, to: n
     pos = j;
   }
   return out;
+}
+
+function tableBaseline(y: number, h: number, size: number, va?: "top" | "middle" | "bottom"): number {
+  const drop = Math.round(Math.min(h - 4, size * 1.05));
+  if (va === "middle") return y + Math.round((h - 4 + drop) / 2);
+  if (va === "bottom") return y + Math.max(drop, h - 6);
+  return y + drop;
 }
 
 function blockHeight(doc: Doc, from: number, to: number, base: number): number {
@@ -565,7 +572,7 @@ export function layoutDoc(doc: Doc, ctx: CanvasRenderingContext2D): Layout {
         x: table ? ML : at.x,
         y,
         h,
-        baseline: y + Math.round(Math.min(h - 4, sample.size * 1.05)),
+        baseline: tableBaseline(y, h, sample.size, table?.va),
         start: glyphs[0]?.i ?? (hard ? endIndex - 1 : endIndex),
         end: endIndex,
         hard,
@@ -602,19 +609,25 @@ export function layoutDoc(doc: Doc, ctx: CanvasRenderingContext2D): Layout {
       }
       const cells: CellBox[] = [];
       const glyphs: Glyph[] = [];
-      const rowH = blockHeight(doc, i, breakAt, Math.max(28, lineH));
+      const pad = Math.max(0, Math.min(40, para.pad ?? 8));
+      const extra = Math.max(0, (pad - 8) * 2);
+      const rowH = blockHeight(doc, i, breakAt, Math.max(28, lineH)) + extra;
+      const bw = Math.max(0, Math.min(8, para.bw ?? 1));
+      const bc = para.bc || "#bdbdbd";
+      const bg = para.bg || undefined;
+      const va = para.va === "middle" || para.va === "bottom" ? para.va : "top";
       segments.slice(0, cols).forEach((part, ci) => {
         const x = ML + ci * cellW;
         cells.push({ x, w: cellW, start: part.from, end: part.to });
         const measured = measureRun(ctx, doc, part.from, part.to);
-        let gx = x + 8;
+        let gx = x + pad;
         for (const g of measured) {
           if (g.ch === CELL) continue;
           glyphs.push({ i: g.i, x: gx, w: g.w });
           gx += g.w;
         }
       });
-      place(glyphs, true, breakAt + 1, rowH, false, { cols, cells });
+      place(glyphs, true, breakAt + 1, rowH, false, { cols, cells, bw, bc, pad, bg, va });
       i = breakAt + 1;
       continue;
     }
@@ -1229,9 +1242,16 @@ export function drawPage(
       continue;
     }
     if (line.table) {
-      ctx.strokeStyle = "#bdbdbd";
-      ctx.lineWidth = 1;
-      for (const cell of line.table.cells) ctx.strokeRect(cell.x + 0.5, line.y + 0.5, cell.w, line.h);
+      if (line.table.bg) {
+        ctx.fillStyle = line.table.bg;
+        for (const cell of line.table.cells) ctx.fillRect(cell.x, line.y, cell.w, line.h);
+      }
+      const bw = line.table.bw ?? 1;
+      if (bw > 0) {
+        ctx.strokeStyle = line.table.bc || "#bdbdbd";
+        ctx.lineWidth = bw;
+        for (const cell of line.table.cells) ctx.strokeRect(cell.x + 0.5, line.y + 0.5, cell.w, line.h);
+      }
     }
     for (const range of ranges) {
       const a = Math.min(range.start, range.end);
@@ -1283,7 +1303,8 @@ export function drawPage(
     if (clipCells?.length) {
       ctx.save();
       ctx.beginPath();
-      for (const cell of clipCells) ctx.rect(cell.x + 3, line.y + 2, Math.max(0, cell.w - 6), Math.max(0, line.h - 4));
+      const inset = Math.min(3, line.table?.pad ?? 8);
+      for (const cell of clipCells) ctx.rect(cell.x + inset, line.y + Math.min(2, inset), Math.max(0, cell.w - inset * 2), Math.max(0, line.h - Math.min(4, inset * 2)));
       ctx.clip();
     }
     let runStart = 0;
