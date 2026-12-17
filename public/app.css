@@ -230,6 +230,7 @@ body.compact .menubar, body.compact .toolbar { display: none; }
 #color-bar, #highlight-bar { position: absolute; left: 8px; right: 8px; bottom: 5px; height: 3px; background: #202124; border-radius: 1px; }
 #highlight-bar { background: #fff59d; }
 
+#table-tools { flex-wrap: wrap; }
 #findbar, #table-tools {
   display: flex;
   align-items: center;

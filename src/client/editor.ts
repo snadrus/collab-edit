@@ -32,7 +32,7 @@ import { type Thread } from "../shared/threads.ts";
 import { acceptDelta, deletionDelta, deltaSets, rejectDelta, suggestionSpans, type SuggestionMeta, withSuggestion } from "../shared/suggest.ts";
 import { assignBookmarks, bookmarkAt, bookmarkId, headingsOf, insertTocDelta, updateTocDelta } from "../shared/toc.ts";
 import { bibliographyLines, citeLabel } from "../shared/tools.ts";
-import { addColumnDelta, addRowDelta, insertTableDelta, removeColumnDelta, removeRowDelta, tableAt, tableRowAt } from "../shared/table.ts";
+import { addColumnDelta, addRowDelta, insertTableDelta, mergeCellsDelta, parseMerges, removeColumnDelta, removeRowDelta, tableAt, tableRowAt, unmergeCellsDelta } from "../shared/table.ts";
 import { spellHits, spellSuggestions, dictReady } from "./dict.ts";
 import { headingAnnouncement, markAnnouncement, renderScreenReader, screenReaderPref, speak, storeScreenReader } from "./screen-reader.ts";
 import { caretBox, contentWidth, drawPage, hitTest, imageBox, layoutDoc, markerHit, onNeedPaint, pageSize, viewFit, PAGE_H, PAGE_W, setImageDraft, setLayoutRange, signatureChipRect, stackOffset, type Layout } from "./layout.ts";
@@ -2095,6 +2095,58 @@ export class Editor {
   removeColumn(): void {
     const delta = removeColumnDelta(this.doc, this.head);
     if (delta) this.localDelta(delta, this.head);
+  }
+
+  mergeCells(): boolean {
+    if (!this.canEdit()) return false;
+    const delta = mergeCellsDelta(this.doc, this.anchor, this.head);
+    if (!delta) return false;
+    this.localDelta(delta, Math.min(this.anchor, this.head));
+    return true;
+  }
+
+  mergeDown(): boolean {
+    if (!this.canEdit()) return false;
+    const delta = mergeCellsDelta(this.doc, this.anchor, this.head, "down");
+    if (!delta) return false;
+    this.localDelta(delta, Math.min(this.anchor, this.head));
+    return true;
+  }
+
+  unmergeCells(): boolean {
+    if (!this.canEdit()) return false;
+    const delta = unmergeCellsDelta(this.doc, this.head);
+    if (!delta) return false;
+    this.localDelta(delta, this.head);
+    return true;
+  }
+
+  tableMerges(): { row: number; col: number; cs: number; rs: number }[] {
+    const rows = tableAt(this.doc, this.head);
+    if (!rows) return [];
+    const out: { row: number; col: number; cs: number; rs: number }[] = [];
+    rows.forEach((row, r) => {
+      for (const merge of parseMerges(this.doc.styles[row.end]?.mg)) out.push({ row: r, col: merge.col, cs: merge.cs, rs: merge.rs });
+    });
+    return out;
+  }
+
+  tableCells(): { row: number; x: number; y: number; w: number; h: number; cover: boolean; rs: number }[] {
+    const out: { row: number; x: number; y: number; w: number; h: number; cover: boolean; rs: number }[] = [];
+    let row = 0;
+    let seen = false;
+    for (const line of this.layout.lines) {
+      if (!line.table) {
+        if (seen) break;
+        continue;
+      }
+      seen = true;
+      for (const cell of line.table.cells) {
+        out.push({ row, x: cell.x, y: line.y, w: cell.w, h: line.h, cover: !!cell.cover, rs: cell.rs || 1 });
+      }
+      row++;
+    }
+    return out;
   }
 
   insertRule(): void {
