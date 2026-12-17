@@ -725,7 +725,7 @@ export function chartPoints(book: Book, chart: ChartMark): { name: string; n: nu
     if (!raw) return "";
     if (raw.startsWith("'")) return raw.slice(1);
     if (raw.startsWith("=") || (cell?.style?.format && cell.style.format !== "general")) {
-      return displayValue(evaluate(read, sheet, raw), cell?.style?.format || "general", cell?.style?.numFmt);
+      return displayValue(evaluate(read, sheet, raw, [], { r, c }), cell?.style?.format || "general", cell?.style?.numFmt);
     }
     return raw;
   };
@@ -733,7 +733,7 @@ export function chartPoints(book: Book, chart: ChartMark): { name: string; n: nu
     const sheet = sheetName(name);
     const raw = read.raw(sheet, r, c);
     if (!raw || raw.startsWith("'")) return null;
-    const value = evaluate(read, sheet, raw);
+    const value = evaluate(read, sheet, raw, [], { r, c });
     return value.t === "n" ? value.n : null;
   };
   const series = chart.series?.length ? chart.series : [];
@@ -949,7 +949,7 @@ export function sheetTsv(sheet: Sheet): string {
 }
 
 /** Printable HTML of the used range. Frozen rows sit in thead so they repeat. */
-export function sheetPrintHtml(title: string, sheet: Sheet, display: (cell: Cell) => string, gridlines: boolean): string {
+export function sheetPrintHtml(title: string, sheet: Sheet, display: (cell: Cell, r?: number, c?: number) => string, gridlines: boolean): string {
   let maxR = -1;
   let maxC = -1;
   for (const [key, cell] of Object.entries(sheet.cells)) {
@@ -961,7 +961,7 @@ export function sheetPrintHtml(title: string, sheet: Sheet, display: (cell: Cell
   const textAt = (r: number, c: number): string => {
     const cell = sheet.cells[cellKey(r, c)];
     const raw = cell?.v || "";
-    if (raw.startsWith("=")) return display(cell || {});
+    if (raw.startsWith("=")) return display(cell || {}, r, c);
     return raw.startsWith("'") ? raw.slice(1) : raw;
   };
   const rowHtml = (r: number): string => {

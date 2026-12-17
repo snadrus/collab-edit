@@ -331,7 +331,7 @@ function mount(id: string, share: string): void {
     if (raw.startsWith("'")) return raw.slice(1);
     const format = cell?.style?.format || "general";
     if (!raw.startsWith("=") && format === "general") return raw;
-    return displayValue(evaluate(reader(), s.name, raw), format, cell?.style?.numFmt);
+    return displayValue(evaluate(reader(), s.name, raw, [], { r, c }), format, cell?.style?.numFmt);
   }
   /** Sheets default alignment: numbers and dates right, TRUE/FALSE centered, text left; an explicit align wins. */
   function cellAlign(s: Sheet, r: number, c: number): "left" | "center" | "right" {
@@ -341,7 +341,7 @@ function mount(id: string, share: string): void {
     const raw = cell?.v || "";
     if (!raw || raw.startsWith("'")) return "left";
     if (raw.startsWith("=")) {
-      const value = evaluate(reader(), s.name, raw);
+      const value = evaluate(reader(), s.name, raw, [], { r, c });
       return value.t === "n" ? "right" : value.t === "b" ? "center" : "left";
     }
     if (/^(true|false)$/i.test(raw.trim())) return "center";
@@ -351,7 +351,7 @@ function mount(id: string, share: string): void {
     const raw = s.cells[cellKey(r, c)]?.v || "";
     if (!raw) return null;
     if (raw.startsWith("=")) {
-      const value = evaluate(reader(), s.name, raw);
+      const value = evaluate(reader(), s.name, raw, [], { r, c });
       return value.t === "n" ? value.n : null;
     }
     return canonicalNumber(raw);
@@ -385,7 +385,7 @@ function mount(id: string, share: string): void {
     if (rule.op === "formula") {
       let raw = rule.text || "";
       if (!raw.startsWith("=")) raw = "=" + raw;
-      const value = evaluate(reader(), s.name, shiftFormula(raw, r - rule.r1, c - rule.c1));
+      const value = evaluate(reader(), s.name, shiftFormula(raw, r - rule.r1, c - rule.c1), [], { r, c });
       if (value.t === "b") return value.b;
       if (value.t === "n") return value.n !== 0;
       if (value.t === "s") return value.s !== "";
@@ -1372,6 +1372,10 @@ function mount(id: string, share: string): void {
     ["REGEXMATCH", "REGEXMATCH(text, pattern)"],
     ["DATEVALUE", "DATEVALUE(text)"],
     ["NA", "NA()"],
+    ["ROW", "ROW()"],
+    ["COLUMN", "COLUMN()"],
+    ["XMATCH", "XMATCH(key, range)"],
+    ["LOOKUP", "LOOKUP(key, range, result)"],
   ];
   let suggestAt = 0;
   let suggestHits: [string, string][] = [];
@@ -2308,8 +2312,8 @@ function mount(id: string, share: string): void {
       void loadFile(file, options);
     });
   }
-  function cellShown(cell: Cell): string {
-    return displayValue(evaluate(reader(), sheet().name, cell.v || ""), cell.style?.format || "general", cell.style?.numFmt);
+  function cellShown(cell: Cell, r = 0, c = 0): string {
+    return displayValue(evaluate(reader(), sheet().name, cell.v || "", [], { r, c }), cell.style?.format || "general", cell.style?.numFmt);
   }
   function fillPrintFrame(): void {
     const frame = document.querySelector("#print-frame") as HTMLIFrameElement;

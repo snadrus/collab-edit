@@ -22,12 +22,12 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Toolbar | 3 | 6 | 4 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
 | Keyboard shortcuts (Google help 181110) | 17 | 3 | 27 |
-| Functions (Google Sheets function list) | 17 | 5 | 8 |
+| Functions (Google Sheets function list) | 18 | 5 | 7 |
 | Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 10 | 4 | 6 |
 | Comments, notes, version history, sharing | 4 | 2 | 6 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **80** | **49** | **109** |
+| **Total (238 rows)** | **81** | **49** | **108** |
 
 ## File menu
 
@@ -259,8 +259,8 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | IFS, SWITCH, IFNA, XOR | Have | formula.ts | H | - | collab-edit |
 | Info: ISBLANK, ISNUMBER, ISTEXT, ISERROR, ISNA, ISLOGICAL, NA | Have | formula.ts | M | - | collab-edit |
 | Lookup: VLOOKUP, INDEX, MATCH | Have | formula.ts | H | - | collab-edit |
-| XLOOKUP, HLOOKUP, LOOKUP, XMATCH, CHOOSE | Partial | XLOOKUP, HLOOKUP and CHOOSE are in formula.ts. LOOKUP and XMATCH are not | H | M | collab-edit |
-| ROW, COLUMN, ROWS, COLUMNS, OFFSET, INDIRECT, ADDRESS | Missing | Not in formula.ts | M | M | collab-edit |
+| XLOOKUP, HLOOKUP, LOOKUP, XMATCH, CHOOSE | Have | formula.ts. LOOKUP uses an approximate match on a sorted row or column | H | - | collab-edit |
+| ROW, COLUMN, ROWS, COLUMNS, OFFSET, INDIRECT, ADDRESS | Partial | ROW, COLUMN, ROWS and COLUMNS are in formula.ts, including bare ROW() and COLUMN() for the formula's own cell. OFFSET, INDIRECT and ADDRESS are not | M | M | collab-edit |
 | Text basics: CONCAT, CONCATENATE, LEFT, RIGHT, MID, LEN, LOWER, UPPER, TRIM, TEXT | Have | formula.ts | H | - | collab-edit |
 | PROPER, SUBSTITUTE, REPLACE, FIND, SEARCH, REPT, EXACT, VALUE, CHAR, CODE | Have | formula.ts | H | - | collab-edit |
 | TEXTJOIN, JOIN, SPLIT | Partial | TEXTJOIN is in formula.ts. JOIN and SPLIT are not (SPLIT needs spill) | H | M | collab-edit |

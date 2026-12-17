@@ -249,6 +249,33 @@ test("text, regex, and date-value functions", () => {
   assert.equal(show("=DAYS(DATE(2026,1,10),DATE(2026,1,1))"), "9");
 });
 
+test("reference and lookup position functions", () => {
+  let book = emptyBook();
+  ["1", "2", "3", "4"].forEach((v, r) => {
+    book = put(book, "Sheet1", r, 0, v);
+  });
+  ["a", "b", "c", "d"].forEach((v, r) => {
+    book = put(book, "Sheet1", r, 1, v);
+  });
+  const grid = read(book);
+  const show = (raw: string, at?: { r: number; c: number }) => displayValue(evaluate(grid, "Sheet1", raw, [], at));
+  assert.equal(show("=ROW()", { r: 4, c: 1 }), "5");
+  assert.equal(show("=COLUMN()", { r: 4, c: 1 }), "2");
+  assert.equal(show("=ROW(C10)"), "10");
+  assert.equal(show("=COLUMN(C10)"), "3");
+  assert.equal(show("=ROWS(A1:A4)"), "4");
+  assert.equal(show("=COLUMNS(A1:C2)"), "3");
+  assert.equal(show("=ROWS(B2)"), "1");
+  assert.equal(show("=LOOKUP(3,A1:A4)"), "3");
+  assert.equal(show("=LOOKUP(2.5,A1:A4)"), "2");
+  assert.equal(show("=LOOKUP(3,A1:A4,B1:B4)"), "c");
+  assert.equal(show("=LOOKUP(9,A1:A4)"), "4");
+  assert.equal(show('=XMATCH("b",B1:B4)'), "2");
+  assert.equal(show('=XMATCH("z",B1:B4)'), "#N/A");
+  assert.equal(show("=XMATCH(2.5,A1:A4,1)"), "2");
+  assert.equal(show("=XMATCH(2.5,A1:A4,-1)"), "3");
+});
+
 test("new function names round-trip through xlsx", () => {
   let book = emptyBook();
   const formulas = [

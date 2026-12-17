@@ -736,7 +736,7 @@ function valueOfText(raw: string): Value {
   return { t: "e", e: "#VALUE!" };
 }
 
-export function evaluate(grid: GridRead, sheet: string, raw: string, stack: string[] = []): Value {
+export function evaluate(grid: GridRead, sheet: string, raw: string, stack: string[] = [], at?: { r: number; c: number }): Value {
   if (!raw.startsWith("=")) {
     if (raw === "") return { t: "z" };
     if (raw.startsWith("'")) return { t: "s", s: raw.slice(1) };
@@ -783,7 +783,7 @@ export function evaluate(grid: GridRead, sheet: string, raw: string, stack: stri
     const id = name + "!" + ref.r + "," + ref.c;
     if (seen.includes(id)) return { t: "e", e: "#CYCLE!" };
     if (!grid.sheets().includes(name)) return { t: "e", e: "#REF!" };
-    const value = evaluate(grid, name, grid.raw(name, ref.r, ref.c), [...seen, id]);
+    const value = evaluate(grid, name, grid.raw(name, ref.r, ref.c), [...seen, id], { r: ref.r, c: ref.c });
     if (value.t === "n" && !value.d && grid.format?.(name, ref.r, ref.c) === "date") return { ...value, d: "date" };
     return value;
   };
@@ -1560,6 +1560,77 @@ export function evaluate(grid: GridRead, sheet: string, raw: string, stack: stri
       const b = num(start);
       if (a == null || b == null) return { t: "e", e: "#VALUE!" };
       return { t: "n", n: Math.floor(a) - Math.floor(b) };
+    }
+    if (name === "ROW" || name === "COLUMN") {
+      const box = args[0] ? boxOf(args[0]) : at ? { sheet: null, r1: at.r, c1: at.c, r2: at.r, c2: at.c } : null;
+      if (!box) return { t: "e", e: "#VALUE!" };
+      return { t: "n", n: (name === "ROW" ? box.r1 : box.c1) + 1 };
+    }
+    if (name === "ROWS" || name === "COLUMNS") {
+      const box = boxOf(args[0]);
+      if (!box) return { t: "e", e: "#VALUE!" };
+      return { t: "n", n: name === "ROWS" ? box.r2 - box.r1 + 1 : box.c2 - box.c1 + 1 };
+    }
+    if (name === "LOOKUP") {
+      const look = boxOf(args[1]);
+      if (!look || !args[0] || (look.r1 !== look.r2 && look.c1 !== look.c2)) return { t: "e", e: "#N/A" };
+      const key = evalExpr(args[0], seen);
+      if (key.t === "e") return key;
+      const ret = args[2] ? boxOf(args[2]) : look;
+      if (!ret) return { t: "e", e: "#VALUE!" };
+      const count = boxCount(look);
+      const keyNum = num(key);
+      let found = -1;
+      for (let i = 0; i < count; i++) {
+        const cell = atBox(look, i, seen);
+        if (cell.t === "e") return cell;
+        if (keyNum != null) {
+          const n = num(cell);
+          if (n == null) continue;
+          if (n <= keyNum) found = i;
+          else break;
+        } else if (sameKey(cell, key)) {
+          found = i;
+          break;
+        }
+      }
+      if (found < 0 || found >= boxCount(ret)) return { t: "e", e: "#N/A" };
+      return atBox(ret, found, seen);
+    }
+    if (name === "XMATCH") {
+      const look = boxOf(args[1]);
+      if (!look || !args[0]) return { t: "e", e: "#VALUE!" };
+      const key = evalExpr(args[0], seen);
+      if (key.t === "e") return key;
+      let mode = 0;
+      if (args[2]) {
+        const raw = evalExpr(args[2], seen);
+        if (raw.t === "e") return raw;
+        const parsed = num(raw);
+        if (parsed == null) return { t: "e", e: "#VALUE!" };
+        mode = Math.trunc(parsed);
+      }
+      const count = boxCount(look);
+      if (mode === 0) {
+        for (let i = 0; i < count; i++) {
+          const cell = atBox(look, i, seen);
+          if (cell.t === "e") return cell;
+          if (sameKey(cell, key)) return { t: "n", n: i + 1 };
+        }
+        return { t: "e", e: "#N/A" };
+      }
+      const keyNum = num(key);
+      if (keyNum == null || (mode !== 1 && mode !== -1)) return { t: "e", e: "#N/A" };
+      let found = -1;
+      for (let i = 0; i < count; i++) {
+        const cell = atBox(look, i, seen);
+        if (cell.t === "e") return cell;
+        const n = num(cell);
+        if (n == null) continue;
+        if (mode === 1 && n <= keyNum) found = i;
+        if (mode === -1 && n >= keyNum) return { t: "n", n: i + 1 };
+      }
+      return found < 0 ? { t: "e", e: "#N/A" } : { t: "n", n: found + 1 };
     }
     return { t: "e", e: "#NAME?" };
   };
