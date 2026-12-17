@@ -9,7 +9,7 @@ export interface Ref {
 export type Value =
   /** `d` marks a date/time serial (TODAY, NOW, DATE and date ± days) so it displays as a date, like Sheets. */
   | { t: "n"; n: number; d?: "date" | "datetime" }
-  | { t: "s"; s: string; link?: string; spark?: number[]; sparkKind?: "line" | "bar" }
+  | { t: "s"; s: string; link?: string; spark?: number[]; sparkKind?: "line" | "bar"; image?: string; imageMode?: number; imageH?: number; imageW?: number }
   | { t: "b"; b: boolean }
   | { t: "e"; e: string }
   | { t: "z" };
@@ -2349,6 +2349,36 @@ export function evaluate(grid: GridRead, sheet: string, raw: string, stack: stri
         else if (word !== "line") return { t: "e", e: "#VALUE!" };
       }
       return { t: "s", s: nums.join(", "), spark: nums, sparkKind };
+    }
+    if (name === "IMAGE") {
+      if (!args[0]) return { t: "e", e: "#VALUE!" };
+      const target = evalExpr(args[0], seen);
+      if (target.t === "e") return target;
+      const url = text(target).trim();
+      if (!/^https?:\/\//i.test(url) && !/^data:image\//i.test(url)) return { t: "e", e: "#VALUE!" };
+      let imageMode = 1;
+      if (args[1]) {
+        const flag = evalExpr(args[1], seen);
+        if (flag.t === "e") return flag;
+        const n = num(flag);
+        if (n == null || n < 1 || n > 4 || n !== Math.trunc(n)) return { t: "e", e: "#VALUE!" };
+        imageMode = n;
+      }
+      let imageH = 0;
+      let imageW = 0;
+      if (imageMode === 4) {
+        if (!args[2] || !args[3]) return { t: "e", e: "#VALUE!" };
+        const height = evalExpr(args[2], seen);
+        const width = evalExpr(args[3], seen);
+        if (height.t === "e") return height;
+        if (width.t === "e") return width;
+        const hn = num(height);
+        const wn = num(width);
+        if (hn == null || wn == null || hn <= 0 || wn <= 0) return { t: "e", e: "#NUM!" };
+        imageH = hn;
+        imageW = wn;
+      }
+      return { t: "s", s: url, image: url, imageMode, ...(imageMode === 4 ? { imageH, imageW } : {}) };
     }
     if (name === "HYPERLINK") {
       if (!args[0]) return { t: "e", e: "#VALUE!" };

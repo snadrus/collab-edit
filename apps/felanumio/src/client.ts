@@ -505,6 +505,7 @@ function mount(id: string, share: string): void {
     if (!raw.startsWith("=") && format === "general") return raw;
     const value = evaluate(reader(), s.name, raw, [], { r, c });
     if (value.t === "s" && value.spark?.length) return "";
+    if (value.t === "s" && value.image && picture(value.image).state !== "fail") return "";
     return displayValue(value, format, cell?.style?.numFmt);
   }
   function cellLink(s: Sheet, r: number, c: number): string {
@@ -638,6 +639,69 @@ function mount(id: string, share: string): void {
     ensurePrefix(s);
   }
 
+  const pictures = new Map<string, { img: HTMLImageElement; state: "loading" | "ok" | "fail" }>();
+  function picture(url: string): { img: HTMLImageElement; state: "loading" | "ok" | "fail" } {
+    const hit = pictures.get(url);
+    if (hit) return hit;
+    const img = new Image();
+    const next = { img, state: "loading" as "loading" | "ok" | "fail" };
+    pictures.set(url, next);
+    img.onload = () => {
+      next.state = "ok";
+      sizeVersion++;
+      paint();
+    };
+    img.onerror = () => {
+      next.state = "fail";
+      sizeVersion++;
+      paint();
+    };
+    img.crossOrigin = "anonymous";
+    img.src = url;
+    if (img.complete && img.naturalWidth > 0) next.state = "ok";
+    else if (img.complete && img.naturalWidth === 0) next.state = "fail";
+    return next;
+  }
+  function imageOf(s: Sheet, r: number, c: number): { img: HTMLImageElement; mode: number; w: number; h: number } | null {
+    if (showFormulas) return null;
+    const raw = s.cells[cellKey(r, c)]?.v || "";
+    if (!raw.toUpperCase().startsWith("=IMAGE(")) return null;
+    const value = evaluate(reader(), s.name, raw, [], { r, c });
+    if (value.t !== "s" || !value.image) return null;
+    const loaded = picture(value.image);
+    if (loaded.state !== "ok") return null;
+    return { img: loaded.img, mode: value.imageMode || 1, w: value.imageW || 0, h: value.imageH || 0 };
+  }
+  function drawPicture(o: CanvasRenderingContext2D, img: HTMLImageElement, mode: number, iw: number, ih: number, x: number, y: number, w: number, h: number): void {
+    const pad = 2;
+    const dw = Math.max(1, w - pad * 2);
+    const dh = Math.max(1, h - pad * 2);
+    const sw = img.naturalWidth || 1;
+    const sh = img.naturalHeight || 1;
+    let bw = dw;
+    let bh = dh;
+    let ox = 0;
+    let oy = 0;
+    if (mode === 3) {
+      bw = sw;
+      bh = sh;
+    } else if (mode === 4) {
+      bw = iw || sw;
+      bh = ih || sh;
+    } else if (mode !== 2) {
+      const scale = Math.min(dw / sw, dh / sh);
+      bw = sw * scale;
+      bh = sh * scale;
+      ox = (dw - bw) / 2;
+      oy = (dh - bh) / 2;
+    }
+    o.save();
+    o.beginPath();
+    o.rect(x + 1, y + 1, Math.max(0, w - 2), Math.max(0, h - 2));
+    o.clip();
+    o.drawImage(img, x + pad + ox, y + pad + oy, bw, bh);
+    o.restore();
+  }
   function sparkOf(s: Sheet, r: number, c: number): { nums: number[]; kind: "line" | "bar" } | null {
     if (showFormulas) return null;
     const raw = s.cells[cellKey(r, c)]?.v || "";
@@ -869,6 +933,8 @@ function mount(id: string, share: string): void {
         strokeCellFrame(o, px, py, cw, rh, cell?.style, false);
         const spark = sparkOf(s, r, c);
         if (spark) drawSpark(o, spark.nums, spark.kind, px, py, cw, rh, cell?.style?.color || "#188038");
+        const picture = imageOf(s, r, c);
+        if (picture) drawPicture(o, picture.img, picture.mode, picture.w, picture.h, px, py, cw, rh);
         const text = shown(s, r, c);
         if (text) {
           texts.push(text);
@@ -949,6 +1015,8 @@ function mount(id: string, share: string): void {
       const editingHere = editing && r === head.r && c === head.c;
       const spark = editingHere ? null : sparkOf(s, r, c);
       if (spark) drawSpark(ctx, spark.nums, spark.kind, x, y, w, h, cell?.style?.color || "#188038");
+      const picture = editingHere ? null : imageOf(s, r, c);
+      if (picture) drawPicture(ctx, picture.img, picture.mode, picture.w, picture.h, x, y, w, h);
       const text = editingHere ? formula.value : shown(s, r, c);
       if (text) {
         lastPainted.push(text);
@@ -1761,6 +1829,7 @@ function mount(id: string, share: string): void {
     ["PI", "PI()"],
     ["HYPERLINK", "HYPERLINK(url, label)"],
     ["SPARKLINE", "SPARKLINE(range, line or bar)"],
+    ["IMAGE", "IMAGE(url, mode, height, width)"],
     ["RAND", "RAND()"],
     ["RANDBETWEEN", "RANDBETWEEN(low, high)"],
     ["CHAR", "CHAR(code)"],
@@ -5552,6 +5621,12 @@ function mount(id: string, share: string): void {
     },
     display: (r: number, c: number) => shown(sheet(), r, c),
     spark: (r: number, c: number) => sparkOf(sheet(), r, c),
+    image: (r: number, c: number) => {
+      const raw = sheet().cells[cellKey(r, c)]?.v || "";
+      if (!raw.toUpperCase().startsWith("=IMAGE(")) return "";
+      const value = evaluate(reader(), sheet().name, raw, [], { r, c });
+      return value.t === "s" && value.image ? value.image : "";
+    },
     align: (r: number, c: number) => cellAlign(sheet(), r, c),
     raw: (r: number, c: number) => sheet().cells[cellKey(r, c)]?.v || "",
     sheetNames: () => book().sheets.map((item) => item.name),

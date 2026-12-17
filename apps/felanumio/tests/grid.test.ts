@@ -693,6 +693,21 @@ test("a named range sums, a one-cell name returns the cell, and a row insert mov
   assert.equal(show(book, "=Price"), "2");
 });
 
+test("IMAGE accepts a picture URL and Sheets fit modes", () => {
+  const book = emptyBook();
+  const ok = evaluate(read(book), "Sheet1", '=IMAGE("https://example.com/a.png")');
+  assert.deepEqual(ok, { t: "s", s: "https://example.com/a.png", image: "https://example.com/a.png", imageMode: 1 });
+  const sized = evaluate(read(book), "Sheet1", '=IMAGE("data:image/png;base64,aaaa",4,20,30)');
+  assert.equal(sized.t, "s");
+  if (sized.t === "s") {
+    assert.equal(sized.imageMode, 4);
+    assert.equal(sized.imageH, 20);
+    assert.equal(sized.imageW, 30);
+  }
+  assert.equal(displayValue(evaluate(read(book), "Sheet1", '=IMAGE("notaurl")')), "#VALUE!");
+  assert.equal(displayValue(evaluate(read(book), "Sheet1", '=IMAGE("https://example.com/a.png",5)')), "#VALUE!");
+});
+
 test("SPARKLINE keeps range order and can draw bars", () => {
   let book = emptyBook();
   book = put(book, "Sheet1", 0, 0, "1");
