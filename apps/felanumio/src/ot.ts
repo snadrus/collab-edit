@@ -8,6 +8,8 @@ export interface CellStyle {
   format?: "general" | "number" | "percent" | "currency" | "date" | "scientific" | "accounting" | "financial" | "time" | "datetime" | "duration";
   numFmt?: string;
   align?: "left" | "center" | "right";
+  /** Absent is middle. */
+  valign?: "top" | "middle" | "bottom";
   /** Roboto, Georgia, or Courier New. Absent is Roboto. */
   font?: string;
   /** Point size. Absent is 13. */

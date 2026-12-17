@@ -304,6 +304,8 @@ function mount(id: string, share: string): void {
     const size = document.querySelector("#size") as HTMLSelectElement | null;
     if (font && document.activeElement !== font) font.value = style?.font || "Roboto";
     if (size && document.activeElement !== size) size.value = String(style?.size || 13);
+    const valign = document.querySelector("#valign") as HTMLSelectElement | null;
+    if (valign && document.activeElement !== valign) valign.value = style?.valign || "middle";
   }
   // Built once per layout. Scanning every cell for every row made a 10k-row import lock the page.
   let wrapLines = new Map<number, number>();
@@ -511,6 +513,11 @@ function mount(id: string, share: string): void {
     }
     const al = o.textAlign;
     const tx = al === "center" ? x + w / 2 : al === "right" ? x + w - 6 : x + 6;
+    const valign = cell?.style?.valign || "middle";
+    const size = Math.max(8, Math.round((cell?.style?.size || 13) * zoom));
+    const prevBase = o.textBaseline;
+    let strikeY = y + h / 2;
+    let underY = y + h / 2 + Math.max(4, Math.round(size * 0.35));
     if (wrap === "wrap") {
       const maxW = Math.max(8, w - 12);
       const parts = text.split(/(\s+)/);
@@ -524,18 +531,44 @@ function mount(id: string, share: string): void {
         } else line = trial;
       }
       if (line) lines.push(line.replace(/\s+$/, ""));
-      (lines.length ? lines : [text]).forEach((ln, i) => o.fillText(ln, tx, y + 12 + i * 16));
-    } else o.fillText(text, tx, y + h / 2, Math.max(8, w - 10));
+      const drawn = lines.length ? lines : [text];
+      const lineH = Math.max(14, Math.round(size * 1.25));
+      const block = drawn.length * lineH;
+      let y0 = y + (h - block) / 2;
+      if (valign === "top") y0 = y + 3;
+      else if (valign === "bottom") y0 = y + h - 3 - block;
+      o.textBaseline = "top";
+      drawn.forEach((ln, i) => o.fillText(ln, tx, y0 + i * lineH));
+      const mark = valign === "bottom" ? y0 + (drawn.length - 1) * lineH : y0;
+      strikeY = mark + size * 0.45;
+      underY = mark + size * 0.9;
+    } else if (valign === "top") {
+      o.textBaseline = "top";
+      const ty = y + 3;
+      o.fillText(text, tx, ty, Math.max(8, w - 10));
+      strikeY = ty + size * 0.45;
+      underY = ty + size * 0.9;
+    } else if (valign === "bottom") {
+      o.textBaseline = "bottom";
+      const ty = y + h - 3;
+      o.fillText(text, tx, ty, Math.max(8, w - 10));
+      strikeY = ty - size * 0.45;
+      underY = ty - 2;
+    } else {
+      o.textBaseline = "middle";
+      o.fillText(text, tx, y + h / 2, Math.max(8, w - 10));
+    }
     if (cell?.style?.u || cell?.style?.strike) {
       const width = Math.min(o.measureText(text).width, Math.max(8, w - 10));
       const x0 = al === "center" ? tx - width / 2 : al === "right" ? tx - width : tx;
-      const yLine = cell.style.strike ? y + h / 2 : y + h / 2 + 6;
+      const yLine = cell.style.strike ? strikeY : underY;
       o.beginPath();
       o.strokeStyle = o.fillStyle as string;
       o.moveTo(x0, yLine);
       o.lineTo(x0 + width, yLine);
       o.stroke();
     }
+    o.textBaseline = prevBase;
     if (clip) o.restore();
   }
   function markNote(o: CanvasRenderingContext2D, cell: Cell | undefined, x: number, y: number, w: number): void {
@@ -2399,6 +2432,7 @@ function mount(id: string, share: string): void {
   document.querySelector("#size")!.addEventListener("change", (ev) => setStyle({ size: Number((ev.target as HTMLSelectElement).value) }));
   document.querySelector("#zoom")!.addEventListener("change", (ev) => setZoom(Number((ev.target as HTMLSelectElement).value)));
   document.querySelector("#align")!.addEventListener("change", (ev) => setStyle({ align: (ev.target as HTMLSelectElement).value as CellStyle["align"] }));
+  document.querySelector("#valign")!.addEventListener("change", (ev) => setStyle({ valign: (ev.target as HTMLSelectElement).value as CellStyle["valign"] }));
   document.querySelector("#color")!.addEventListener("change", (ev) => setStyle({ color: (ev.target as HTMLInputElement).value }));
   document.querySelector("#fill")!.addEventListener("change", (ev) => setStyle({ fill: (ev.target as HTMLInputElement).value === "#ffffff" ? undefined : (ev.target as HTMLInputElement).value }));
   document.querySelector("#border")!.addEventListener("click", () => setStyle({ border: !styleOf().border }));
@@ -3654,6 +3688,9 @@ function mount(id: string, share: string): void {
     italic: () => setStyle({ i: !styleOf().i }),
     underline: () => setStyle({ u: !styleOf().u }),
     strike: () => setStyle({ strike: !styleOf().strike }),
+    "valign-top": () => setStyle({ valign: "top" }),
+    "valign-middle": () => setStyle({ valign: "middle" }),
+    "valign-bottom": () => setStyle({ valign: "bottom" }),
     "font-roboto": () => setStyle({ font: "Roboto" }),
     "font-georgia": () => setStyle({ font: "Georgia" }),
     "font-courier": () => setStyle({ font: "Courier New" }),

@@ -16,7 +16,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Edit menu | 4 | 2 | 2 |
 | View menu | 1 | 2 | 3 |
 | Insert menu | 1 | 7 | 9 |
-| Format menu | 6 | 4 | 10 |
+| Format menu | 7 | 4 | 9 |
 | Data menu | 6 | 0 | 7 |
 | Tools, Extensions, Help | 5 | 0 | 5 |
 | Toolbar | 5 | 6 | 2 |
@@ -27,7 +27,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **105** | **40** | **93** |
+| **Total (238 rows)** | **106** | **40** | **92** |
 
 ## File menu
 
@@ -115,7 +115,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Font family / font size | Have | Format menu and the toolbar set Roboto, Georgia, or Courier New, and size 10, 13, 18, or 24 | M | - | collab-edit |
 | Text color / fill color | Have | Toolbar color pickers | H | - | collab-edit |
 | Alignment > Horizontal left / center / right | Have | Toolbar align | H | - | collab-edit |
-| Alignment > Vertical top / middle / bottom | Missing | Not offered | L | S | collab-edit |
+| Alignment > Vertical top / middle / bottom | Have | Format menu and the toolbar place the text at the top, middle, or bottom of the cell | L | - | collab-edit |
 | Wrapping > Overflow / Wrap / Clip | Missing | Text overflows only | M | M | collab-edit |
 | Rotation | Missing | Not offered | L | M | collab-edit |
 | Borders (all, inner, outer, each side, style, color) | Partial | One border toggle (CellStyle.border); no sides, styles or colors | M | M | collab-edit |
@@ -171,7 +171,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Bold / Italic | Have | Toolbar | H | - | collab-edit |
 | Strikethrough / text color | Partial | Text color yes; no strikethrough | M | S | collab-edit |
 | Fill color / borders / merge | Partial | Fill and a border toggle; no merge button | M | M | collab-edit |
-| Horizontal align / vertical align / wrapping / rotation | Partial | Horizontal align only | M | M | collab-edit |
+| Horizontal align / vertical align / wrapping / rotation | Partial | Horizontal and vertical align, and overflow / wrap / clip. No rotation | M | M | collab-edit |
 | Insert link / comment / chart | Partial | Comments panel toggle and Insert menu; no link button | M | S | collab-edit |
 | Filter / filter views | Missing | Not offered | H | L | collab-edit |
 | Functions (sigma) | Missing | Not offered | L | S | collab-edit |

@@ -82,6 +82,9 @@
           <button type="button" data-act="italic">Italic</button>
           <button type="button" data-act="underline">Underline</button>
           <button type="button" data-act="strike">Strikethrough</button>
+          <button type="button" data-act="valign-top">Align top</button>
+          <button type="button" data-act="valign-middle">Align middle</button>
+          <button type="button" data-act="valign-bottom">Align bottom</button>
           <button type="button" data-act="font-roboto">Font Roboto</button>
           <button type="button" data-act="font-georgia">Font Georgia</button>
           <button type="button" data-act="font-courier">Font Courier New</button>
@@ -187,6 +190,11 @@
         <option value="left">Left</option>
         <option value="center">Center</option>
         <option value="right">Right</option>
+      </select>
+      <select id="valign" aria-label="Vertical align">
+        <option value="top">Top</option>
+        <option value="middle" selected>Middle</option>
+        <option value="bottom">Bottom</option>
       </select>
       <button type="button" class="tool" id="dec-down" title="Decrease decimal places" aria-label="Decrease decimal places">.0</button>
       <button type="button" class="tool" id="dec-up" title="Increase decimal places" aria-label="Increase decimal places">.00</button>
