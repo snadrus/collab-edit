@@ -363,6 +363,7 @@ function mountEditor(id: string, shareToken = ""): void {
     checkCaret: (reason = "test") => editor.checkCaret(reason),
     setEmacsKeys: (on: boolean) => { editor.emacsKeys = on; },
     insertText: (text: string) => editor.insertText(text),
+    pasteHtml: (html: string, plain = "") => editor.paste(html, plain),
     remoteCount: () => editor.remotes.size,
     color: () => editor.color,
     insertVote: (emoji: string) => editor.insertVote(emoji),

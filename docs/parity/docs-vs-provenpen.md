@@ -24,9 +24,9 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Keyboard shortcuts (Google help 179738) | 39 | 0 | 7 |
 | Comments, suggestions, mentions | 8 | 2 | 3 |
 | Version history and sharing | 6 | 2 | 3 |
-| Import and export | 2 | 2 | 1 |
+| Import and export | 3 | 1 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **155** | **28** | **47** |
+| **Total (230 rows)** | **156** | **27** | **47** |
 
 ## File menu
 
@@ -312,7 +312,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Import .odt | Missing | In progress (top six) | M | - | collab-edit |
 | Import .rtf / .txt / .html / .md / .pdf (OCR) | Partial | .md, .html, plain text yes; no .rtf or .pdf | L | M | collab-edit |
 | Export formats | Have | pspen, docx, odt, pdf, html, md, txt (epub and rtf missing, listed above) | H | - | collab-edit |
-| Paste from Word / web with formatting | Partial | HTML paste keeps basic formatting | M | M | collab-edit |
+| Paste from Word / web with formatting | Have | HTML paste keeps bold, italic, underline, strike, color, font, size, highlight, links, headings, lists, and tables. Word `<font>` tags, heading classes, highlight, and mso-list markers are included | M | - | collab-edit |
 
 ## Offline, mobile web, accessibility
 

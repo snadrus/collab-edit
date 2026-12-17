@@ -26,6 +26,18 @@ function textFromEl(el: HTMLElement): Attrs {
     const href = el.getAttribute("href");
     if (href) attrs.link = href;
   }
+  if (tag === "FONT") {
+    const color = el.getAttribute("color");
+    if (color) attrs.color = color;
+    const face = el.getAttribute("face");
+    if (face) {
+      const font = mapFont(face);
+      if (font) attrs.font = font;
+    }
+    const size = Number(el.getAttribute("size"));
+    const sizes = [0, 8, 10, 12, 14, 18, 24, 36];
+    if (size >= 1 && size <= 7) attrs.size = sizes[size];
+  }
   if (tag === "MARK") attrs.hl = el.style.backgroundColor || "#fff59d";
   const style = el.style;
   if (style.fontWeight === "bold" || Number(style.fontWeight) >= 600) attrs.b = true;
@@ -45,6 +57,10 @@ function textFromEl(el: HTMLElement): Attrs {
       else if (style.fontSize.endsWith("pt")) attrs.size = Math.max(8, Math.round(n));
     }
   }
+  const bg = style.backgroundColor || "";
+  if (bg && !/^transparent$|^white$|^#fff(?:fff)?$/i.test(bg) && !/^rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)$/i.test(bg)) attrs.hl = bg;
+  const highlight = (el.getAttribute("style") || "").match(/mso-highlight\s*:\s*([^;]+)/i);
+  if (highlight) attrs.hl = highlight[1].trim();
   return attrs;
 }
 
@@ -62,6 +78,18 @@ function paraFromEl(el: HTMLElement): Attrs {
   if (tag === "LI") {
     const parent = el.parentElement?.tagName;
     attrs.list = parent === "OL" ? "numbered" : "bullet";
+  }
+  const blob = `${el.getAttribute("class") || ""} ${el.getAttribute("style") || ""}`;
+  const heading = /MsoHeading\s*([1-6])|mso-style-name\s*:\s*heading\s*([1-6])/i.exec(blob);
+  if (heading) attrs.h = "h" + (heading[1] || heading[2]);
+  else if (/MsoTitle|mso-style-name\s*:\s*title/i.test(blob)) attrs.h = "title";
+  else if (/MsoSubtitle|mso-style-name\s*:\s*subtitle/i.test(blob)) attrs.h = "subtitle";
+  if (/mso-list|MsoList/i.test(blob)) {
+    const level = /level\s*(\d)/i.exec(blob);
+    const ignore = [...el.querySelectorAll("span")].find((span) => /mso-list\s*:\s*Ignore/i.test(span.getAttribute("style") || ""));
+    const marker = (ignore?.textContent || "").trim();
+    attrs.list = /^\d/.test(marker) || /MsoListNumber/i.test(blob) ? "numbered" : "bullet";
+    attrs.lv = level ? Math.max(0, Number(level[1]) - 1) : 0;
   }
   return attrs;
 }
@@ -101,6 +129,7 @@ function walk(node: Node, text: Attrs, para: Attrs, ops: Op[]): void {
   const el = node as HTMLElement;
   const tag = el.tagName;
   if (tag === "SCRIPT" || tag === "STYLE") return;
+  if (/mso-list\s*:\s*Ignore/i.test(el.getAttribute("style") || "")) return;
   if (tag === "BR") {
     ensureBreak(ops, para);
     return;
