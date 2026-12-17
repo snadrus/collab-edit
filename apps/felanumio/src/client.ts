@@ -2461,6 +2461,9 @@ function mount(id: string, share: string): void {
     submit([{ t: "set", sheet: sheet().id, r: head.r, c: head.c, v: valid.value }]);
   });
 
+  document.querySelector("#undo")!.addEventListener("click", () => undoRedo(false));
+  document.querySelector("#redo")!.addEventListener("click", () => undoRedo(true));
+  document.querySelector("#print")!.addEventListener("click", () => openPrint());
   document.querySelector("#bold")!.addEventListener("click", () => setStyle({ b: !styleOf().b }));
   document.querySelector("#italic")!.addEventListener("click", () => setStyle({ i: !styleOf().i }));
   document.querySelector("#underline")!.addEventListener("click", () => setStyle({ u: !styleOf().u }));

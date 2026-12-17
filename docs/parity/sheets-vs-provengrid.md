@@ -19,7 +19,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Format menu | 10 | 3 | 7 |
 | Data menu | 7 | 0 | 6 |
 | Tools, Extensions, Help | 5 | 0 | 5 |
-| Toolbar | 6 | 6 | 1 |
+| Toolbar | 7 | 5 | 1 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
 | Keyboard shortcuts (Google help 181110) | 19 | 4 | 24 |
 | Functions (Google Sheets function list) | 24 | 2 | 4 |
@@ -27,7 +27,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **115** | **40** | **83** |
+| **Total (238 rows)** | **116** | **39** | **83** |
 
 ## File menu
 
@@ -164,7 +164,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Google Sheets feature | Status | Notes | Impact | Effort | Owner |
 |---|---|---|---|---|---|
 | Search the menus | Have | Alt+/ and Help > Search the menus | L | - | collab-edit |
-| Undo / Redo / Print / Paint format | Partial | Undo/redo via keys and Edit menu; no toolbar buttons for print or paint format | M | S | collab-edit |
+| Undo / Redo / Print / Paint format | Have | Toolbar Undo, Redo, Print, and Paint format. Ctrl+Z, Ctrl+Y, and Ctrl+P do the same | M | - | collab-edit |
 | Zoom | Have | Toolbar zoom select from 50% to 200% | M | - | collab-edit |
 | Currency / percent / decimal -/+ / more formats (123) | Partial | One number-format select; no decimal buttons | M | S | collab-edit |
 | Font / size | Have | Toolbar font and size selects. The cell text uses that face and size | M | - | collab-edit |
