@@ -20,13 +20,13 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Tools menu | 5 | 4 | 5 |
 | Extensions and Help | 1 | 1 | 2 |
 | Toolbar | 6 | 3 | 0 |
-| Context menu (right click) | 8 | 1 | 3 |
+| Context menu (right click) | 9 | 1 | 2 |
 | Keyboard shortcuts (Google help 179738) | 39 | 0 | 7 |
 | Comments, suggestions, mentions | 7 | 2 | 4 |
 | Version history and sharing | 5 | 3 | 3 |
 | Import and export | 2 | 2 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **149** | **30** | **51** |
+| **Total (230 rows)** | **150** | **30** | **50** |
 
 ## File menu
 
@@ -207,7 +207,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Google Docs feature | Status | Notes | Impact | Effort | Owner |
 |---|---|---|---|---|---|
 | Cut / Copy / Paste / Paste without formatting | Have | main.ts:2476 | H | - | collab-edit |
-| Delete | Missing | Not in the context menu | L | S | collab-edit |
+| Delete | Have | Context menu > Delete removes the selection, or one character when the caret is collapsed | L | - | collab-edit |
 | Comment | Have | Context menu > Comment | H | - | collab-edit |
 | Suggest edits | Have | Right-click or Shift+F10 offers Suggest edits, which switches to suggesting mode | M | - | collab-edit |
 | Insert link | Have | Context menu > Link | M | - | collab-edit |

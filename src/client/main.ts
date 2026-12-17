@@ -2624,6 +2624,7 @@ function mountEditor(id: string, shareToken = ""): void {
     addCtx(menu, "Copy", () => actionsCopy());
     addCtx(menu, "Paste", () => void actionsPaste());
     addCtx(menu, "Paste without formatting", () => void pastePlain());
+    addCtx(menu, "Delete", () => editor.deleteForward());
     const style = editor.styleAt(index);
     if (style.embed === "img") {
       addCtx(menu, "Alt text", () => openAlt(index));

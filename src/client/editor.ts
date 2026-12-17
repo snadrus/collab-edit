@@ -1564,6 +1564,11 @@ export class Editor {
     this.deleteRange(this.head - 1, this.head);
   }
 
+  /** Forward delete: the selection, or one character, same as the Delete key. */
+  deleteForward(): void {
+    this.delKey();
+  }
+
   private delKey(): void {
     if (this.anchor !== this.head) {
       this.deleteRange(Math.min(this.anchor, this.head), Math.max(this.anchor, this.head));
