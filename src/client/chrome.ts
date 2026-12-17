@@ -547,6 +547,7 @@ export function mountChrome(
       ["Copy / paste formatting", "Ctrl+Alt+C / Ctrl+Alt+V"],
       ["Indent / outdent", "Ctrl+] / Ctrl+["],
       ["Headings", "Ctrl+Alt+1…6"],
+      ["Next / previous heading", "Ctrl+Alt+N/P, H"],
       ["Editing mode", "Ctrl+Alt+Shift+Z"],
       ["Suggesting mode", "Ctrl+Alt+Shift+X"],
       ["Footnote", "Ctrl+Alt+F"],
