@@ -14,7 +14,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 |---|---:|---:|---:|
 | File menu | 10 | 6 | 5 |
 | Edit menu | 4 | 2 | 2 |
-| View menu | 2 | 2 | 2 |
+| View menu | 3 | 2 | 1 |
 | Insert menu | 1 | 7 | 9 |
 | Format menu | 9 | 4 | 7 |
 | Data menu | 7 | 0 | 6 |
@@ -27,7 +27,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **111** | **40** | **87** |
+| **Total (238 rows)** | **112** | **40** | **86** |
 
 ## File menu
 
@@ -77,7 +77,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Group / ungroup rows and columns | Missing | Not offered | L | L | collab-edit |
 | Hidden sheets | Have | The sheet menu hides a sheet, and View > Unhide sheet brings it back with its cells | L | - | collab-edit |
 | Zoom | Have | View menu sets 50%, 100%, or 150%. Cells, headers, and text scale, and a click still hits the same cell | M | - | collab-edit |
-| Full screen | Missing | Not offered | L | S | collab-edit |
+| Full screen | Have | View > Full screen enters and leaves full screen | L | - | collab-edit |
 
 ## Insert menu
 

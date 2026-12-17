@@ -3876,6 +3876,10 @@ function mount(id: string, share: string): void {
     zoom50: () => setZoom(0.5),
     zoom100: () => setZoom(1),
     zoom150: () => setZoom(1.5),
+    fullscreen: () => {
+      if (document.fullscreenElement) void document.exitFullscreen();
+      else void document.documentElement.requestFullscreen().catch(() => undefined);
+    },
     unhide: () => openUnhide(),
     "menu-search": () => openMenuSearch(),
     functions: () => openFunctionList(),
@@ -3988,6 +3992,10 @@ function mount(id: string, share: string): void {
     },
   };
 
+  document.addEventListener("fullscreenchange", () => {
+    const on = String(!!document.fullscreenElement);
+    for (const button of document.querySelectorAll<HTMLButtonElement>("[data-act=fullscreen]")) button.setAttribute("aria-pressed", on);
+  });
   document.addEventListener("paste", (ev) => {
     if (!canEdit()) return;
     const data = ev.clipboardData;
