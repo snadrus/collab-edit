@@ -3,7 +3,7 @@ import { mountOfflineChip } from "../../../src/shared/offline.ts";
 import { hostBase, routePath, shareLink, withKeptQuery } from "../../../p2p/src/host-base.ts";
 import { caretColor, selectionColor } from "../../../packages/core/src/presence.ts";
 import { hexAlpha } from "../../../packages/core/src/palette.ts";
-import { a1ToIndex, canonicalNumber, displayValue, evaluate, indexToCol, parseTyped, shiftFormula, shiftFormulaStructure, type GridRead } from "./formula.ts";
+import { a1ToIndex, canonicalNumber, displayValue, evaluate, indexToCol, nowSerial, parseTyped, shiftFormula, shiftFormulaStructure, todaySerial, type GridRead } from "./formula.ts";
 import { bookOds, bookXlsx, chartPoints, convertField, defaultImportOptions, detectSeparator, importBytes, parseDelimited, parseHtmlTable, sheetCsv, sheetPdf, sheetPrintHtml, sheetTsv, uniqueComments, type ImportOptions } from "./import.ts";
 import { type Book, type Cell, type CellStyle, type CfRule, type ChartMark, type GridOp, type Merge, type Sheet, type Validation, cellKey } from "./ot.ts";
 import { GridClient } from "./sync.ts";
@@ -1311,6 +1311,61 @@ function mount(id: string, share: string): void {
     else submit([{ t: "set", sheet: sheet().id, r: head.r, c: head.c, v: formula.value }]);
   }
 
+  /** Ctrl+Enter writes the formula-bar text into every selected cell, shifting formula refs from the active cell. */
+  function fillSelection(): void {
+    if (!canEdit()) return;
+    editing = false;
+    const box = bounds();
+    const text = formula.value;
+    const s = sheet();
+    const ops: GridOp[] = [];
+    for (let r = box.r1; r <= box.r2; r++) {
+      for (let c = box.c1; c <= box.c2; c++) {
+        const prev = s.cells[cellKey(r, c)]?.style || {};
+        const typed = !prev.format || prev.format === "general" ? parseTyped(text) : null;
+        if (typed) ops.push({ t: "set", sheet: s.id, r, c, v: typed.v, style: { ...prev, format: typed.format, ...(typed.numFmt ? { numFmt: typed.numFmt } : {}) } });
+        else ops.push({ t: "set", sheet: s.id, r, c, v: text.startsWith("=") ? shiftFormula(text, r - head.r, c - head.c) : text });
+      }
+    }
+    if (ops.length) submit(ops);
+  }
+
+  /** Ctrl+D / Ctrl+R copy the edge of the selection, or the neighbor when only one cell is selected. */
+  function fillEdge(dir: "down" | "right"): void {
+    if (!canEdit()) return;
+    if (editing) commitFormula();
+    const box = bounds();
+    const s = sheet();
+    const ops: GridOp[] = [];
+    const put = (srcR: number, srcC: number, r: number, c: number) => {
+      const src = s.cells[cellKey(srcR, srcC)];
+      const raw = src?.v || "";
+      const op: GridOp = { t: "set", sheet: s.id, r, c, v: raw.startsWith("=") ? shiftFormula(raw, r - srcR, c - srcC) : raw };
+      op.style = src?.style ? { ...src.style } : null;
+      ops.push(op);
+    };
+    if (dir === "down") {
+      for (let c = box.c1; c <= box.c2; c++) {
+        if (box.r2 > box.r1) for (let r = box.r1 + 1; r <= box.r2; r++) put(box.r1, c, r, c);
+        else if (box.r1 > 0) put(box.r1 - 1, c, box.r1, c);
+      }
+    } else {
+      for (let r = box.r1; r <= box.r2; r++) {
+        if (box.c2 > box.c1) for (let c = box.c1 + 1; c <= box.c2; c++) put(r, box.c1, r, c);
+        else if (box.c1 > 0) put(r, box.c1 - 1, r, box.c1);
+      }
+    }
+    if (ops.length) submit(ops);
+  }
+
+  function insertStamp(time: boolean): void {
+    if (!canEdit()) return;
+    editing = false;
+    const serial = time ? nowSerial() : todaySerial();
+    const style: CellStyle = { ...styleOf(), format: "date", numFmt: time ? "yyyy-mm-dd hh:mm" : "yyyy-mm-dd" };
+    submit([{ t: "set", sheet: sheet().id, r: head.r, c: head.c, v: String(serial), style }]);
+  }
+
   function move(dr: number, dc: number, extend: boolean): void {
     commitFormula();
     jumpTo(head.r + dr, head.c + dc, extend);
@@ -1646,7 +1701,10 @@ function mount(id: string, share: string): void {
     ev.stopImmediatePropagation();
   });
   formula.addEventListener("keydown", (ev) => {
-    if (ev.key === "Enter") {
+    if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey) && !ev.altKey) {
+      ev.preventDefault();
+      fillSelection();
+    } else if (ev.key === "Enter") {
       ev.preventDefault();
       commitFormula();
       move(ev.shiftKey ? -1 : 1, 0, false);
@@ -1760,9 +1818,28 @@ function mount(id: string, share: string): void {
     } else if (!editing && (ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === "x") {
       ev.preventDefault();
       cutCells();
+    } else if (!editing && (ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === "c") {
+      ev.preventDefault();
+      actions.copy();
     } else if (!editing && (ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === "v" && clip) {
       ev.preventDefault();
-      pasteClip(clip.grid);
+      pasteSpecial("formula");
+      foldCut();
+    } else if (!editing && (ev.ctrlKey || ev.metaKey) && ev.shiftKey && !ev.altKey && ev.key.toLowerCase() === "v") {
+      ev.preventDefault();
+      pasteSpecial("values");
+    } else if (!editing && (ev.ctrlKey || ev.metaKey) && ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === "v") {
+      ev.preventDefault();
+      pasteSpecial("format");
+    } else if (!editing && (ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === "d") {
+      ev.preventDefault();
+      fillEdge("down");
+    } else if (!editing && (ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === "r") {
+      ev.preventDefault();
+      fillEdge("right");
+    } else if (!editing && (ev.ctrlKey || ev.metaKey) && !ev.altKey && (ev.code === "Semicolon" || ev.key === ";" || ev.key === ":")) {
+      ev.preventDefault();
+      insertStamp(ev.shiftKey);
     } else if (!editing && (ev.ctrlKey || ev.metaKey) && ev.altKey && (ev.code === "Equal" || ev.key === "=" || ev.key === "+")) {
       ev.preventDefault();
       const box = bounds();
@@ -2326,6 +2403,11 @@ function mount(id: string, share: string): void {
       ["Cut", "Ctrl+X"],
       ["Copy", "Ctrl+C"],
       ["Paste", "Ctrl+V"],
+      ["Paste values only", "Ctrl+Shift+V"],
+      ["Paste format only", "Ctrl+Alt+V"],
+      ["Fill down / right", "Ctrl+D / Ctrl+R"],
+      ["Fill selection", "Ctrl+Enter"],
+      ["Date / time", "Ctrl+; / Ctrl+Shift+;"],
       ["Select all", "Ctrl+A"],
       ["Select row", "Shift+Space"],
       ["Select column", "Ctrl+Space"],
@@ -2476,7 +2558,17 @@ function mount(id: string, share: string): void {
     });
   }
 
-  let clip: { grid: string[][] } | null = null;
+  type ClipCell = { raw: string; value: string; style: CellStyle | null };
+  let clip: { grid: string[][]; rows: ClipCell[][]; sr: number; sc: number } | null = null;
+  function plainValue(raw: string): string {
+    if (!raw.startsWith("=")) return raw;
+    const value = evaluate(reader(), sheet().name, raw);
+    if (value.t === "n") return Number.isInteger(value.n) ? String(value.n) : String(Math.round(value.n * 1e10) / 1e10);
+    if (value.t === "s") return value.s;
+    if (value.t === "b") return value.b ? "TRUE" : "FALSE";
+    if (value.t === "e") return value.e;
+    return "";
+  }
   let cutDepth = -1;
   function formulaFixups(s: Sheet, axis: "row" | "col", at: number, n: number, del: boolean): GridOp[] {
     const ops: GridOp[] = [];
@@ -2525,7 +2617,52 @@ function mount(id: string, share: string): void {
     formula.focus();
   }
   function rememberClip(): void {
-    clip = { grid: selectionGrid() };
+    const box = bounds();
+    const s = sheet();
+    const rows: ClipCell[][] = [];
+    for (let r = box.r1; r <= box.r2; r++) {
+      const line: ClipCell[] = [];
+      for (let c = box.c1; c <= box.c2; c++) {
+        const cell = s.cells[cellKey(r, c)];
+        const stored = cell?.v || "";
+        const raw = stored.startsWith("'") ? stored.slice(1) : stored;
+        line.push({ raw, value: plainValue(raw), style: cell?.style ? { ...cell.style } : null });
+      }
+      rows.push(line);
+    }
+    clip = { grid: rows.map((line) => line.map((cell) => cell.raw)), rows, sr: box.r1, sc: box.c1 };
+  }
+  function pasteSpecial(mode: "values" | "format" | "formula" | "transpose"): void {
+    if (!clip || !canEdit()) return;
+    editing = false;
+    const dest = bounds();
+    const s = sheet();
+    const ops: GridOp[] = [];
+    for (let sr = 0; sr < clip.rows.length; sr++) {
+      for (let sc = 0; sc < clip.rows[sr].length; sc++) {
+        const cell = clip.rows[sr][sc];
+        const outR = mode === "transpose" ? sc : sr;
+        const outC = mode === "transpose" ? sr : sc;
+        const r = dest.r1 + outR;
+        const c = dest.c1 + outC;
+        const shifted = cell.raw.startsWith("=") ? shiftFormula(cell.raw, r - (clip.sr + sr), c - (clip.sc + sc)) : cell.raw;
+        const op: GridOp = { t: "set", sheet: s.id, r, c };
+        if (mode === "values") {
+          op.v = cell.value;
+          op.style = null;
+        } else if (mode === "format") {
+          op.style = cell.style ? { ...cell.style } : null;
+        } else if (mode === "formula") {
+          op.v = shifted;
+        } else {
+          op.v = shifted;
+          op.style = cell.style ? { ...cell.style } : null;
+        }
+        ops.push(op);
+      }
+    }
+    if (ops.length) submit(ops);
+    formula.focus();
   }
   function cutCells(): void {
     if (!canEdit()) return;
@@ -2704,9 +2841,14 @@ function mount(id: string, share: string): void {
       });
       void navigator.clipboard.write([item]).catch(() => navigator.clipboard.writeText(tsv));
     },
+    "paste-values": () => pasteSpecial("values"),
+    "paste-format": () => pasteSpecial("format"),
+    "paste-formula": () => pasteSpecial("formula"),
+    "paste-transpose": () => pasteSpecial("transpose"),
     paste: () => {
       if (clip) {
-        pasteClip(clip.grid);
+        pasteSpecial("formula");
+        foldCut();
         return;
       }
       editing = false;
@@ -2825,8 +2967,9 @@ function mount(id: string, share: string): void {
   };
   let menuCursor = -1;
   const closeMenus = () => {
-    for (const el of document.querySelectorAll<HTMLElement>(".menu-pop")) el.hidden = true;
+    for (const el of document.querySelectorAll<HTMLElement>(".menu-pop[data-pop]")) el.hidden = true;
     for (const el of document.querySelectorAll<HTMLElement>(".menu-active")) el.classList.remove("menu-active");
+    for (const sub of document.querySelectorAll(".menu-sub.open")) sub.classList.remove("open");
     menuCursor = -1;
     closeToolbarMore();
     closeCellMenu();
@@ -2911,7 +3054,7 @@ function mount(id: string, share: string): void {
       formula.focus();
       return;
     }
-    const pop = document.querySelector<HTMLElement>("#menubar .menu-pop:not([hidden])");
+    const pop = document.querySelector<HTMLElement>("#menubar .menu-pop[data-pop]:not([hidden])");
     if (!pop) return;
     const items = [...pop.querySelectorAll<HTMLButtonElement>(":scope > button")];
     if (!items.length) return;
@@ -3011,6 +3154,16 @@ function mount(id: string, share: string): void {
       closeMenus();
       pop.hidden = false;
       document.body.classList.add("menu-open");
+      return;
+    }
+    const subLabel = target.closest(".sub-label") as HTMLElement | null;
+    if (subLabel && phoneUi()) {
+      ev.preventDefault();
+      const wrap = subLabel.closest(".menu-sub");
+      if (!wrap) return;
+      const open = !wrap.classList.contains("open");
+      for (const other of wrap.parentElement?.querySelectorAll(".menu-sub.open") || []) other.classList.remove("open");
+      wrap.classList.toggle("open", open);
       return;
     }
     const menu = target.closest(".menu-btn") as HTMLElement | null;

@@ -115,7 +115,7 @@ Done. Help has keyboard shortcuts (Ctrl+/ lists the bound keys, including Ctrl+B
 3. **Pen line numbers and word-count-while-typing** (Tools items).
    - Acceptance (e2e): turn on Tools > Word count > Display while typing, and a floating counter updates from 0 to 2 after typing `a b`.
 
-## Batch 9: Grid paste special, fill keys and dates (about 2.5h)
+## Batch 9: Grid paste special, fill keys and dates (about 2.5h) — done
 
 1. **Paste special and fill keys.** Ctrl+Shift+V pastes values only and Ctrl+Alt+V pastes format only. Add Edit > Paste special (values, format, formula, transposed).
    - Acceptance (e2e): copy B1 `=A1*2` (bold), then Ctrl+Shift+V into C1. C1 holds the number with no formula and no bold. Transposed paste of A1:C1 into E1 fills E1:E3.

@@ -74,6 +74,11 @@ button { cursor: pointer; }
 #menu-search input { width: 100%; box-sizing: border-box; height: 36px; }
 #menu-search-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 240px; overflow: auto; }
 #menu-search-list button { display: block; width: 100%; text-align: left; min-height: 36px; border: 0; background: transparent; }
+.menu-sub { position: relative; }
+.menu-sub > .sub-label { justify-content: space-between; }
+.menu-sub > .sub-label::after { content: "›"; margin-left: 16px; color: var(--muted); }
+.menu-pop.sub { display: none; top: 0; left: 100%; min-width: 180px; }
+.menu-sub:hover > .menu-pop.sub, .menu-sub:focus-within > .menu-pop.sub { display: block; }
 #filter-hosts { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
 .filter-btn { pointer-events: auto; position: absolute; width: 18px; height: 18px; padding: 0; border: 1px solid #dadce0; background: #fff; border-radius: 2px; line-height: 16px; }
 #filter-pop { position: fixed; z-index: 45; min-width: 160px; max-width: calc(100vw - 16px); max-height: 50vh; overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); padding: 8px; }
@@ -179,7 +184,11 @@ button { cursor: pointer; }
     position: fixed; left: 0; right: 0; top: auto; bottom: 0; min-width: 0; max-height: 72vh; overflow-y: auto;
     border-radius: 16px 16px 0 0; padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 71;
   }
-  .menu-pop button { height: 48px; font-size: 15px; padding: 0 20px; }
+  .menu-pop button, .menu-sub > .sub-label { height: 48px; font-size: 15px; padding: 0 20px; }
+  .menu-pop.sub, .menu-sub:hover > .menu-pop.sub, .menu-sub:focus-within > .menu-pop.sub {
+    display: none; position: static; box-shadow: none; padding: 0 0 4px 16px; min-width: 0;
+  }
+  .menu-sub.open > .menu-pop.sub { display: block; }
   #cell-menu {
     left: 0; right: 0; top: auto; bottom: 0; min-width: 0; max-height: 72vh; overflow-y: auto;
     border-radius: 16px 16px 0 0; padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 71;
