@@ -118,6 +118,21 @@ export function mountChrome(
     addBtn.style.top = point.y + "px";
   }
 
+  function reactionRow(thread: Thread): HTMLElement {
+    const row = el("div", "note-reacts");
+    for (const emoji of ["👍", "❤️", "🎉", "👀"]) {
+      const hits = (thread.reactions || []).filter((hit) => hit.emoji === emoji);
+      const mine = hits.some((hit) => hit.sid === editor.sync.sid);
+      const btn = el("button", "note-react", emoji + (hits.length ? " " + hits.length : ""));
+      btn.type = "button";
+      btn.setAttribute("aria-pressed", mine ? "true" : "false");
+      btn.setAttribute("aria-label", emoji + (hits.length ? " " + hits.length : ""));
+      btn.addEventListener("click", () => opts.send({ t: "react", id: thread.id, emoji }));
+      row.append(btn);
+    }
+    return row;
+  }
+
   function renderNotes(): void {
     notes.innerHTML = "";
     const filter = el("label", "note-filter");
@@ -173,6 +188,7 @@ export function mountChrome(
       head.append(who, el("time", "", new Date(thread.ts).toLocaleString()));
       card.append(head);
       if (thread.assignee) card.append(el("p", "note-assigned", "Assigned to " + thread.assignee));
+      card.append(reactionRow(thread));
       if (editingId === thread.id && thread.sid === editor.sync.sid) {
         card.append(editBox(thread));
       } else {

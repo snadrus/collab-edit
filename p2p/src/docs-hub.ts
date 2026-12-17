@@ -125,6 +125,7 @@ export class DocSession {
     else if (t === "reply") this.onReply(conn, msg);
     else if (t === "resolve") this.onResolve(conn, msg);
     else if (t === "assign") this.onAssign(conn, msg);
+    else if (t === "react") this.onReact(conn, msg);
     else if (t === "history") this.onHistory(conn);
     else if (t === "preview") this.onPreview(conn, msg);
     else if (t === "compare") this.onCompare(conn, msg);
@@ -205,6 +206,20 @@ export class DocSession {
     const name = msg.assignee.trim().slice(0, 40);
     if (name) thread.assignee = name;
     else delete thread.assignee;
+    this.publishThread(thread);
+  }
+
+  onReact(conn: DocConn, msg: Record<string, unknown>): void {
+    const id = validId(msg.id);
+    const thread = id ? this.threads.get(id) : undefined;
+    const emoji = typeof msg.emoji === "string" ? msg.emoji : "";
+    if (!thread || !["👍", "❤️", "🎉", "👀"].includes(emoji)) return;
+    const list = thread.reactions ? [...thread.reactions] : [];
+    const at = list.findIndex((hit) => hit.sid === conn.sid && hit.emoji === emoji);
+    if (at >= 0) list.splice(at, 1);
+    else list.push({ emoji, sid: conn.sid, name: conn.name });
+    if (list.length) thread.reactions = list.slice(0, 24);
+    else delete thread.reactions;
     this.publishThread(thread);
   }
 

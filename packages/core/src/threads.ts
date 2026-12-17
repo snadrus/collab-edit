@@ -6,6 +6,12 @@ export interface Reply {
   ts: number;
 }
 
+export interface Reaction {
+  emoji: string;
+  sid: string;
+  name: string;
+}
+
 export interface Thread {
   id: string;
   sid: string;
@@ -18,7 +24,11 @@ export interface Thread {
   replies: Reply[];
   /** Person this comment is assigned to. Absent when nobody is assigned. */
   assignee?: string;
+  /** Emoji reactions on this comment. One row per person per emoji. */
+  reactions?: Reaction[];
 }
+
+const REACTION_EMOJI = ["👍", "❤️", "🎉", "👀"];
 
 const ID_RE = /^[A-Za-z0-9_-]{6,40}$/;
 
@@ -56,6 +66,19 @@ export function sanitizeThread(input: unknown): Thread | null {
       });
     }
   }
+  const reactions: Reaction[] = [];
+  if (Array.isArray(raw.reactions)) {
+    for (const item of raw.reactions) {
+      if (!item || typeof item !== "object") continue;
+      const r = item as Record<string, unknown>;
+      const emoji = typeof r.emoji === "string" && REACTION_EMOJI.includes(r.emoji) ? r.emoji : "";
+      const rsid = clip(r.sid, 80);
+      if (!emoji || !rsid) continue;
+      if (reactions.some((hit) => hit.emoji === emoji && hit.sid === rsid)) continue;
+      reactions.push({ emoji, sid: rsid, name: clip(r.name, 40) || "Guest" });
+      if (reactions.length >= 24) break;
+    }
+  }
   return {
     id,
     sid,
@@ -67,5 +90,6 @@ export function sanitizeThread(input: unknown): Thread | null {
     resolved: raw.resolved === true,
     replies,
     ...(clip(raw.assignee, 40) ? { assignee: clip(raw.assignee, 40) } : {}),
+    ...(reactions.length ? { reactions } : {}),
   };
 }

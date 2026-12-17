@@ -14,6 +14,22 @@ const base = {
   replies: [],
 };
 
+test("sanitize keeps one reaction per person per emoji", () => {
+  const kept = sanitizeThread({
+    ...base,
+    reactions: [
+      { emoji: "👍", sid: "session01", name: "Ada" },
+      { emoji: "👍", sid: "session01", name: "Ada" },
+      { emoji: "nope", sid: "session01", name: "Ada" },
+      { emoji: "🎉", sid: "other01", name: "Grace" },
+    ],
+  });
+  assert.deepEqual(kept?.reactions, [
+    { emoji: "👍", sid: "session01", name: "Ada" },
+    { emoji: "🎉", sid: "other01", name: "Grace" },
+  ]);
+});
+
 test("sanitize keeps a short assignee and drops an empty one", () => {
   const kept = sanitizeThread({ ...base, assignee: "  Grace Hopper " });
   assert.equal(kept?.assignee, "Grace Hopper");
