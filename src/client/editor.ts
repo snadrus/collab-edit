@@ -3031,6 +3031,16 @@ export class Editor {
     this.render();
   }
 
+  /** One click adds 10pt of space before or after the paragraph. Another click removes it. */
+  toggleParagraphSpace(which: "sb" | "sa"): void {
+    const on = this.paragraphSpacing()[which] > 0;
+    this.setParagraph({ [which]: on ? null : 10 });
+    if (this.screenReader) {
+      const edge = which === "sb" ? "before" : "after";
+      speak(on ? `Space ${edge} removed` : `Space ${edge}`);
+    }
+  }
+
   setSpacing(lh: number, sb: number, sa: number): void {
     this.setParagraph({
       lh: Math.max(0.5, Math.min(3, lh)),

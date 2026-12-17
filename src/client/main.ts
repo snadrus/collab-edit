@@ -873,6 +873,14 @@ function mountEditor(id: string, shareToken = ""): void {
     h5: () => editor.setHeading("h5"),
     h6: () => editor.setHeading("h6"),
     spacing: () => openSpacing(),
+    "space-before": () => {
+      editor.toggleParagraphSpace("sb");
+      syncView();
+    },
+    "space-after": () => {
+      editor.toggleParagraphSpace("sa");
+      syncView();
+    },
     header: () => openMargin("header"),
     footer: () => openMargin("footer"),
     "page-number": () => insertPageNumber(),
@@ -1467,6 +1475,11 @@ function mountEditor(id: string, shareToken = ""): void {
     set("outline", showOutline);
     set("invisibles", editor.invisibles);
     set("line-numbers", editor.lineNumbers);
+    const space = editor.paragraphSpacing();
+    const before = document.querySelector("[data-act=space-before]");
+    const after = document.querySelector("[data-act=space-after]");
+    if (before) before.textContent = space.sb > 0 ? "Remove space before paragraph" : "Add space before paragraph";
+    if (after) after.textContent = space.sa > 0 ? "Remove space after paragraph" : "Add space after paragraph";
     set("compact", document.body.classList.contains("compact"));
     set("pageless", currentPage().pageless);
     (document.querySelector("#ruler") as HTMLElement).classList.toggle("off", !showRuler);
