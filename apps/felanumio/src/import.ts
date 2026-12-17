@@ -585,11 +585,18 @@ function parseWorksheet(xml: string, rels: string, files: Record<string, Uint8Ar
       const open = cf.match(/<cfRule\b[^>]*>/)?.[0] || "";
       const type = attr(open, "type");
       for (const range of rangesOf(sqref)) {
+        const formulaText = decodeXml(/<formula>([\s\S]*?)<\/formula>/.exec(cf)?.[1] || "");
+        const fill = styles.dxfs[Number(attr(open, "dxfId") || 0)] || "#c6efce";
         if (type === "cellIs") {
           const op = attr(open, "operator");
           const mapped = op === "greaterThan" ? "gt" : op === "lessThan" ? "lt" : op === "greaterThanOrEqual" ? "gte" : op === "lessThanOrEqual" ? "lte" : "eq";
-          const formula = Number(decodeXml(/<formula>([\s\S]*?)<\/formula>/.exec(cf)?.[1] || "0"));
-          rules.push({ kind: "cell", ...range, op: mapped, value: formula, fill: styles.dxfs[Number(attr(open, "dxfId") || 0)] || "#c6efce" });
+          rules.push({ kind: "cell", ...range, op: mapped, value: Number(formulaText || "0"), fill });
+        } else if (type === "containsText") {
+          rules.push({ kind: "cell", ...range, op: "contains", text: formulaText.replace(/^"|"$/g, ""), fill });
+        } else if (type === "containsBlanks") {
+          rules.push({ kind: "cell", ...range, op: "empty", fill });
+        } else if (type === "expression") {
+          rules.push({ kind: "cell", ...range, op: "formula", text: formulaText.startsWith("=") ? formulaText : "=" + formulaText, fill });
         } else if (type === "colorScale") {
           const colors = [...cf.matchAll(/<color\b[^>]*\/?>/g)].map((m) => cssColor(attr(m[0], "rgb") || attr(m[0], "theme"))).filter(Boolean);
           rules.push({ kind: "scale", ...range, minColor: colors[0] || "#f8696b", maxColor: colors[colors.length - 1] || "#63be7b" });
@@ -1110,6 +1117,9 @@ function sheetParts(sheet: Sheet, styleAt: (cell: Cell) => number, fills: string
       fills.push(color);
       dxf = fills.length - 1;
     }
+    if (rule.op === "contains") return `<conditionalFormatting sqref="${sqref}"><cfRule type="containsText" operator="containsText" dxfId="${dxf}"><formula>${escXml(rule.text || "")}</formula></cfRule></conditionalFormatting>`;
+    if (rule.op === "empty") return `<conditionalFormatting sqref="${sqref}"><cfRule type="containsBlanks" dxfId="${dxf}"></cfRule></conditionalFormatting>`;
+    if (rule.op === "formula") return `<conditionalFormatting sqref="${sqref}"><cfRule type="expression" dxfId="${dxf}"><formula>${escXml((rule.text || "").replace(/^=/, ""))}</formula></cfRule></conditionalFormatting>`;
     return `<conditionalFormatting sqref="${sqref}"><cfRule type="cellIs" operator="${opName[rule.op || "eq"]}" dxfId="${dxf}"><formula>${rule.value ?? 0}</formula></cfRule></conditionalFormatting>`;
   }).join("");
   const xml = `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetData>${rows.join("")}</sheetData>${mergeXml}${linkXml}${cf}</worksheet>`;

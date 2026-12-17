@@ -362,20 +362,26 @@ function mount(id: string, share: string): void {
         if (n == null || min === Infinity) continue;
         const t = max === min ? 0 : (n - min) / (max - min);
         scale = mixHex(rule.minColor || "#f8696b", rule.maxColor || "#63be7b", t);
-      } else if (rule.kind === "cell" && rule.fill) {
-        const n = cellNumber(s, r, c);
-        if (n == null) continue;
-        const target = rule.value ?? 0;
-        const ok =
-          rule.op === "gt" ? n > target :
-          rule.op === "lt" ? n < target :
-          rule.op === "gte" ? n >= target :
-          rule.op === "lte" ? n <= target :
-          n === target;
-        if (ok) return rule.fill;
-      }
+      } else if (rule.kind === "cell" && rule.fill && ruleHits(s, rule, r, c)) return rule.fill;
     }
     return scale;
+  }
+  function ruleHits(s: Sheet, rule: CfRule, r: number, c: number): boolean {
+    if (rule.op === "contains") return shown(s, r, c).toLowerCase().includes((rule.text || "").toLowerCase());
+    if (rule.op === "empty") return shown(s, r, c) === "";
+    if (rule.op === "formula") {
+      let raw = rule.text || "";
+      if (!raw.startsWith("=")) raw = "=" + raw;
+      const value = evaluate(reader(), s.name, shiftFormula(raw, r - rule.r1, c - rule.c1));
+      if (value.t === "b") return value.b;
+      if (value.t === "n") return value.n !== 0;
+      if (value.t === "s") return value.s !== "";
+      return false;
+    }
+    const n = cellNumber(s, r, c);
+    if (n == null) return false;
+    const target = rule.value ?? 0;
+    return rule.op === "gt" ? n > target : rule.op === "lt" ? n < target : rule.op === "gte" ? n >= target : rule.op === "lte" ? n <= target : n === target;
   }
   function mergeOf(s: Sheet, r: number, c: number): Merge | null {
     for (const merge of s.merges || []) {
@@ -2044,13 +2050,15 @@ function mount(id: string, share: string): void {
     const range = parseA1Range((document.querySelector("#cf-range") as HTMLInputElement).value.trim());
     if (!range) return;
     const kind = (document.querySelector("#cf-kind") as HTMLSelectElement).value;
+    const op = (document.querySelector("#cf-op") as HTMLSelectElement).value as CfRule["op"];
+    const entered = (document.querySelector("#cf-value") as HTMLInputElement).value;
     const rule: CfRule = kind === "scale"
       ? { kind: "scale", ...range, minColor: "#f8696b", maxColor: "#63be7b" }
       : {
           kind: "cell",
           ...range,
-          op: (document.querySelector("#cf-op") as HTMLSelectElement).value as CfRule["op"],
-          value: Number((document.querySelector("#cf-value") as HTMLInputElement).value || 0),
+          op,
+          ...(op === "contains" || op === "formula" ? { text: entered } : op === "empty" ? {} : { value: Number(entered || 0) }),
           fill: (document.querySelector("#cf-fill") as HTMLInputElement).value,
         };
     submit([{ t: "cfrule", sheet: sheet().id, rules: [...(sheet().rules || []), rule] }]);
@@ -2613,7 +2621,8 @@ function mount(id: string, share: string): void {
       const li = document.createElement("li");
       const label = document.createElement("span");
       const ref = indexToCol(rule.c1) + (rule.r1 + 1) + ":" + indexToCol(rule.c2) + (rule.r2 + 1);
-      label.textContent = rule.kind === "scale" ? ref + " color scale" : ref + " " + (rule.op || "eq") + " " + (rule.value ?? 0);
+      const detail = rule.op === "contains" ? "contains " + (rule.text || "") : rule.op === "empty" ? "is empty" : rule.op === "formula" ? (rule.text || "") : (rule.op || "eq") + " " + (rule.value ?? 0);
+      label.textContent = rule.kind === "scale" ? ref + " color scale" : ref + " " + detail;
       const remove = document.createElement("button");
       remove.type = "button";
       remove.textContent = "Delete";
