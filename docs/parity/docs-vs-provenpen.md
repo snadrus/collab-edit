@@ -12,7 +12,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 
 | Section | Have | Partial | Missing |
 |---|---:|---:|---:|
-| File menu | 14 | 6 | 8 |
+| File menu | 16 | 6 | 6 |
 | Edit menu | 7 | 0 | 0 |
 | View menu | 8 | 0 | 2 |
 | Insert menu | 23 | 2 | 5 |
@@ -26,7 +26,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Version history and sharing | 6 | 2 | 3 |
 | Import and export | 3 | 1 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **157** | **26** | **47** |
+| **Total (230 rows)** | **159** | **26** | **45** |
 
 ## File menu
 
@@ -45,8 +45,8 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Download .txt | Have | File > Download .txt | L | - | collab-edit |
 | Download .html (zipped web page) | Partial | Single .html file; images are inlined, not zipped | L | - | collab-edit |
 | Download .md | Have | File > Download .md | L | - | collab-edit |
-| Download .epub | Missing | Not offered | L | M | collab-edit |
-| Download .rtf | Missing | Not offered | L | S | collab-edit |
+| Download .epub | Have | File > Download EPUB (.epub). One XHTML chapter; the mimetype entry is stored uncompressed | L | - | collab-edit |
+| Download .rtf | Have | File > Download Rich text (.rtf). Bold is `{\b ...}` | L | - | collab-edit |
 | Download native format (.pspen) | Have | Extra beyond Google: .pspen keeps all ops (#57) | M | - | collab-edit |
 | Rename | Have | File > Rename and title field | H | - | collab-edit |
 | Move (to folder) | Partial | Done in ProvenStorage (item menu > Move to), not inside the editor | M | M | filecoin-folders/Gelato |
@@ -311,7 +311,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Import .docx | Have | importFile (main.ts:1178) | H | - | collab-edit |
 | Import .odt | Missing | In progress (top six) | M | - | collab-edit |
 | Import .rtf / .txt / .html / .md / .pdf (OCR) | Partial | .md, .html, plain text yes; no .rtf or .pdf | L | M | collab-edit |
-| Export formats | Have | pspen, docx, odt, pdf, html, md, txt (epub and rtf missing, listed above) | H | - | collab-edit |
+| Export formats | Have | pspen, docx, odt, pdf, html, md, txt, rtf, epub | H | - | collab-edit |
 | Paste from Word / web with formatting | Have | HTML paste keeps bold, italic, underline, strike, color, font, size, highlight, links, headings, lists, and tables. Word `<font>` tags, heading classes, highlight, and mso-list markers are included | M | - | collab-edit |
 
 ## Offline, mobile web, accessibility

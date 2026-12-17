@@ -136,7 +136,7 @@ Done. File > Print (Ctrl+P) shows the used range in a print frame, with a gridli
    - Acceptance (e2e): File > Print opens a print frame whose table has the used range's rows and columns (window.print stubbed).
 2. **Grid TSV download.**
    - Acceptance (unit): exporting a 2x2 sheet gives `a\tb\nc\td`.
-3. **Pen .rtf and .epub download.**
+3. **Pen .rtf and .epub download.** — done. File > Download offers Rich text (.rtf) and EPUB (.epub). `tests/export-rtf-epub.test.ts`.
    - Acceptance (unit): the .rtf export of `Hi **bold**` contains `{\b bold}`. The .epub is a zip with mimetype `application/epub+zip` and one XHTML chapter holding the text.
 
 ## Later (L-effort or design first)
