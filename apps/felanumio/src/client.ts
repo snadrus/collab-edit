@@ -3,7 +3,7 @@ import { mountOfflineChip } from "../../../src/shared/offline.ts";
 import { hostBase, routePath, shareLink, withKeptQuery } from "../../../p2p/src/host-base.ts";
 import { caretColor, selectionColor } from "../../../packages/core/src/presence.ts";
 import { hexAlpha } from "../../../packages/core/src/palette.ts";
-import { a1ToIndex, canonicalNumber, displayValue, evaluate, indexToCol, parseTyped, shiftFormula, shiftFormulaStructure, type GridRead } from "./formula.ts";
+import { a1ToIndex, canonicalNumber, displayValue, evaluate, indexToCol, nowSerial, parseTyped, shiftFormula, shiftFormulaStructure, todaySerial, type GridRead } from "./formula.ts";
 import { bookOds, bookXlsx, chartPoints, convertField, defaultImportOptions, detectSeparator, importBytes, parseDelimited, parseHtmlTable, sheetCsv, sheetPdf, sheetPrintHtml, sheetTsv, uniqueComments, type ImportOptions } from "./import.ts";
 import { type Book, type Cell, type CellStyle, type CfRule, type ChartMark, type GridOp, type Merge, type Sheet, type Validation, cellKey } from "./ot.ts";
 import { GridClient } from "./sync.ts";
@@ -1646,7 +1646,11 @@ function mount(id: string, share: string): void {
     ev.stopImmediatePropagation();
   });
   formula.addEventListener("keydown", (ev) => {
-    if (ev.key === "Enter") {
+    if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") {
+      ev.preventDefault();
+      const raw = editing ? formula.value : (sheet().cells[cellKey(head.r, head.c)]?.v || "");
+      fillSelection(raw);
+    } else if (ev.key === "Enter") {
       ev.preventDefault();
       commitFormula();
       move(ev.shiftKey ? -1 : 1, 0, false);
@@ -1760,6 +1764,21 @@ function mount(id: string, share: string): void {
     } else if (!editing && (ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === "x") {
       ev.preventDefault();
       cutCells();
+    } else if (!editing && (ev.ctrlKey || ev.metaKey) && ev.shiftKey && !ev.altKey && ev.key.toLowerCase() === "v") {
+      ev.preventDefault();
+      pasteSpecial("values");
+    } else if (!editing && (ev.ctrlKey || ev.metaKey) && ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === "v") {
+      ev.preventDefault();
+      pasteSpecial("format");
+    } else if (!editing && (ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === "d") {
+      ev.preventDefault();
+      fillAcross("down");
+    } else if (!editing && (ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === "r") {
+      ev.preventDefault();
+      fillAcross("right");
+    } else if (!editing && (ev.ctrlKey || ev.metaKey) && ev.code === "Semicolon") {
+      ev.preventDefault();
+      insertDate(ev.shiftKey);
     } else if (!editing && (ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === "v" && clip) {
       ev.preventDefault();
       pasteClip(clip.grid);
@@ -2326,6 +2345,13 @@ function mount(id: string, share: string): void {
       ["Cut", "Ctrl+X"],
       ["Copy", "Ctrl+C"],
       ["Paste", "Ctrl+V"],
+      ["Paste values only", "Ctrl+Shift+V"],
+      ["Paste format only", "Ctrl+Alt+V"],
+      ["Fill down", "Ctrl+D"],
+      ["Fill right", "Ctrl+R"],
+      ["Fill selection", "Ctrl+Enter"],
+      ["Insert date", "Ctrl+;"],
+      ["Insert time", "Ctrl+Shift+;"],
       ["Select all", "Ctrl+A"],
       ["Select row", "Shift+Space"],
       ["Select column", "Ctrl+Space"],
@@ -2476,7 +2502,7 @@ function mount(id: string, share: string): void {
     });
   }
 
-  let clip: { grid: string[][] } | null = null;
+  let clip: { grid: string[][]; shown: string[][]; styles: (CellStyle | null)[][]; r: number; c: number } | null = null;
   let cutDepth = -1;
   function formulaFixups(s: Sheet, axis: "row" | "col", at: number, n: number, del: boolean): GridOp[] {
     const ops: GridOp[] = [];
@@ -2525,7 +2551,105 @@ function mount(id: string, share: string): void {
     formula.focus();
   }
   function rememberClip(): void {
-    clip = { grid: selectionGrid() };
+    const box = bounds();
+    const s = sheet();
+    const grid: string[][] = [];
+    const shownGrid: string[][] = [];
+    const styles: (CellStyle | null)[][] = [];
+    for (let r = box.r1; r <= box.r2; r++) {
+      const line: string[] = [];
+      const show: string[] = [];
+      const styleLine: (CellStyle | null)[] = [];
+      for (let c = box.c1; c <= box.c2; c++) {
+        const cell = s.cells[cellKey(r, c)];
+        const raw = cell?.v || "";
+        line.push(raw.startsWith("'") ? raw.slice(1) : raw);
+        show.push(shown(s, r, c));
+        styleLine.push(cell?.style ? { ...cell.style } : null);
+      }
+      grid.push(line);
+      shownGrid.push(show);
+      styles.push(styleLine);
+    }
+    clip = { grid, shown: shownGrid, styles, r: box.r1, c: box.c1 };
+  }
+  function pasteSpecial(mode: "values" | "format" | "formula" | "transpose"): void {
+    if (!clip || !canEdit()) return;
+    editing = false;
+    const dest = bounds();
+    const height = mode === "transpose" ? (clip.grid[0]?.length || 0) : clip.grid.length;
+    const width = mode === "transpose" ? clip.grid.length : (clip.grid[0]?.length || 0);
+    const ops: GridOp[] = [];
+    for (let r = 0; r < height; r++) {
+      for (let c = 0; c < width; c++) {
+        const sr = mode === "transpose" ? c : r;
+        const sc = mode === "transpose" ? r : c;
+        const op: GridOp = { t: "set", sheet: sheet().id, r: dest.r1 + r, c: dest.c1 + c };
+        if (mode === "values") op.v = clip.shown[sr][sc];
+        else if (mode === "format") op.style = clip.styles[sr][sc] ? { ...clip.styles[sr][sc]! } : null;
+        else {
+          const raw = clip.grid[sr][sc];
+          const dr = dest.r1 + r - (clip.r + sr);
+          const dc = dest.c1 + c - (clip.c + sc);
+          op.v = raw.startsWith("=") ? shiftFormula(raw, dr, dc) : raw;
+        }
+        ops.push(op);
+      }
+    }
+    if (ops.length) submit(ops);
+    formula.focus();
+  }
+  function fillAcross(dir: "down" | "right"): void {
+    if (!canEdit()) return;
+    const box = bounds();
+    const s = sheet();
+    const ops: GridOp[] = [];
+    if (dir === "down") {
+      for (let c = box.c1; c <= box.c2; c++) {
+        const src = s.cells[cellKey(box.r1, c)];
+        const raw = src?.v || "";
+        for (let r = box.r1 + 1; r <= box.r2; r++) {
+          const op: GridOp = { t: "set", sheet: s.id, r, c, v: raw.startsWith("=") ? shiftFormula(raw, r - box.r1, 0) : raw };
+          if (src?.style) op.style = { ...src.style };
+          ops.push(op);
+        }
+      }
+    } else {
+      for (let r = box.r1; r <= box.r2; r++) {
+        const src = s.cells[cellKey(r, box.c1)];
+        const raw = src?.v || "";
+        for (let c = box.c1 + 1; c <= box.c2; c++) {
+          const op: GridOp = { t: "set", sheet: s.id, r, c, v: raw.startsWith("=") ? shiftFormula(raw, 0, c - box.c1) : raw };
+          if (src?.style) op.style = { ...src.style };
+          ops.push(op);
+        }
+      }
+    }
+    if (ops.length) submit(ops);
+    formula.focus();
+  }
+  function fillSelection(raw: string): void {
+    if (!canEdit()) return;
+    editing = false;
+    const box = bounds();
+    const ops: GridOp[] = [];
+    for (let r = box.r1; r <= box.r2; r++) for (let c = box.c1; c <= box.c2; c++) ops.push({ t: "set", sheet: sheet().id, r, c, v: raw });
+    if (ops.length) submit(ops);
+    formula.value = raw;
+    formula.focus();
+  }
+  function insertDate(time: boolean): void {
+    if (!canEdit()) return;
+    if (editing) commitFormula();
+    submit([{
+      t: "set",
+      sheet: sheet().id,
+      r: head.r,
+      c: head.c,
+      v: String(time ? nowSerial() : todaySerial()),
+      style: { ...styleOf(), format: "date", numFmt: time ? "yyyy-mm-dd hh:mm" : "yyyy-mm-dd" },
+    }]);
+    formula.focus();
   }
   function cutCells(): void {
     if (!canEdit()) return;
@@ -2704,6 +2828,10 @@ function mount(id: string, share: string): void {
       });
       void navigator.clipboard.write([item]).catch(() => navigator.clipboard.writeText(tsv));
     },
+    "paste-values": () => pasteSpecial("values"),
+    "paste-format": () => pasteSpecial("format"),
+    "paste-formula": () => pasteSpecial("formula"),
+    "paste-transpose": () => pasteSpecial("transpose"),
     paste: () => {
       if (clip) {
         pasteClip(clip.grid);

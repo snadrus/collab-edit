@@ -13,7 +13,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Section | Have | Partial | Missing |
 |---|---:|---:|---:|
 | File menu | 9 | 6 | 6 |
-| Edit menu | 3 | 2 | 3 |
+| Edit menu | 4 | 2 | 2 |
 | View menu | 0 | 2 | 4 |
 | Insert menu | 0 | 8 | 9 |
 | Format menu | 4 | 4 | 12 |
@@ -21,13 +21,13 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Tools, Extensions, Help | 3 | 0 | 7 |
 | Toolbar | 3 | 6 | 4 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
-| Keyboard shortcuts (Google help 181110) | 15 | 2 | 30 |
+| Keyboard shortcuts (Google help 181110) | 17 | 3 | 27 |
 | Functions (Google Sheets function list) | 8 | 1 | 21 |
 | Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 9 | 3 | 7 |
 | Comments, notes, version history, sharing | 4 | 2 | 6 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 2 | 1 | 5 |
-| **Total (238 rows)** | **65** | **41** | **132** |
+| **Total (238 rows)** | **68** | **42** | **128** |
 
 ## File menu
 
@@ -63,7 +63,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Cut | Partial | Copy works; no cut handler clears the source cells | H | S | collab-edit |
 | Copy | Have | TSV + HTML with data-tregrid-origin/raw | H | - | collab-edit |
 | Paste | Have | TSV and HTML table paste; formula refs shift | H | - | collab-edit |
-| Paste special > Values only / Format only / Formula only / Transposed | Missing | Not offered | M | M | collab-edit |
+| Paste special > Values only / Format only / Formula only / Transposed | Have | Edit menu, Ctrl+Shift+V for values, Ctrl+Alt+V for format | M | - | collab-edit |
 | Move (row/column up/down/left/right) | Missing | Not offered | L | M | collab-edit |
 | Delete > Values / Row / Column / Cells and shift | Partial | Delete/Backspace clears range; Insert menu has Delete row / Delete column; no shift-cells | M | S | collab-edit |
 | Find and replace | Missing | In progress (top six) | H | - | collab-edit |
@@ -212,8 +212,8 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | F2 edit active cell | Missing | Double-click only | H | S | collab-edit |
 | Escape cancel edit | Have | client.ts | H | - | collab-edit |
 | Type to replace cell | Have | client.ts | H | - | collab-edit |
-| Ctrl+Enter fill range with entry | Missing | Not handled | M | S | collab-edit |
-| Ctrl+D fill down / Ctrl+R fill right | Missing | Not handled (fill handle drag exists) | M | S | collab-edit |
+| Ctrl+Enter fill range with entry | Have | Fills every cell in the selection | M | - | collab-edit |
+| Ctrl+D fill down / Ctrl+R fill right | Have | Copies the edge cell and shifts formulas. The fill handle still drags | M | - | collab-edit |
 | Alt+Enter / Ctrl+Enter newline in cell | Missing | No multi-line cells | M | M | collab-edit |
 | Ctrl+B bold | Have | client.ts | H | - | collab-edit |
 | Ctrl+I italic | Missing | In progress (top six) | H | - | collab-edit |
@@ -223,7 +223,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Alt+Shift+1-7 borders | Missing | Not handled | L | S | collab-edit |
 | Ctrl+Shift+1-6 number formats | Missing | Not handled | M | S | collab-edit |
 | Ctrl+\ clear formatting | Missing | Not handled | M | S | collab-edit |
-| Ctrl+; insert date / Ctrl+Shift+; insert time / Ctrl+Alt+Shift+; date time | Missing | Not handled | M | S | collab-edit |
+| Ctrl+; insert date / Ctrl+Shift+; insert time / Ctrl+Alt+Shift+; date time | Partial | Ctrl+; inserts the date and Ctrl+Shift+; inserts the time. No combined date-time chord | M | S | collab-edit |
 | Ctrl+K insert link | Missing | Not handled | M | S | collab-edit |
 | Ctrl+Alt+M insert comment / Shift+F2 insert note | Missing | Not handled | M | S | collab-edit |
 | Ctrl+Alt+= insert rows/columns / Ctrl+Alt+- delete | Missing | Not handled | M | S | collab-edit |

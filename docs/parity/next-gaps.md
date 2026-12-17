@@ -117,6 +117,8 @@ Done. Help has keyboard shortcuts (Ctrl+/ lists the bound keys, including Ctrl+B
 
 ## Batch 9: Grid paste special, fill keys and dates (about 2.5h)
 
+Done. Edit > Paste special writes values only, format only, formulas only, or transposed. Ctrl+Shift+V pastes values and Ctrl+Alt+V pastes format. Ctrl+D fills down, Ctrl+R fills right, and Ctrl+Enter fills the selection, shifting formulas. Ctrl+; inserts today's date and Ctrl+Shift+; inserts the time. `p2p/e2e/grid-paste-fill.spec.ts`.
+
 1. **Paste special and fill keys.** Ctrl+Shift+V pastes values only and Ctrl+Alt+V pastes format only. Add Edit > Paste special (values, format, formula, transposed).
    - Acceptance (e2e): copy B1 `=A1*2` (bold), then Ctrl+Shift+V into C1. C1 holds the number with no formula and no bold. Transposed paste of A1:C1 into E1 fills E1:E3.
 2. **Ctrl+D / Ctrl+R / Ctrl+Enter.** Ctrl+D fills down, Ctrl+R fills right, and Ctrl+Enter fills the selection, reusing shiftFormula.
