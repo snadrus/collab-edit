@@ -1,0 +1,329 @@
+# Google Docs vs ProvenPen: feature-by-feature parity
+
+Exhaustive walk of Google Docs menus, toolbar, context menus, keyboard shortcuts, collaboration, versions, sharing, import/export, offline, mobile web and accessibility, checked against ProvenPen (src/client/main.ts, editor.ts, chrome.ts; public/index.html).
+
+Audited 2026-12-17 against p2p a30a78f (live COLLAB_REF 2b1552e) and filecoin-folders main 124d20d. Google shortcut source: https://support.google.com/docs/answer/179738.
+
+Legend: **Status** Have / Partial / Missing. **Impact** H/M/L = how much a Google user would notice. **Effort** S (under 1h), M (1-4h), L (more than 4h or needs design); `-` when we already have it. **Owner** collab-edit or filecoin-folders/Gelato.
+
+Items marked "in progress (top six)" are being built now (see docs/parity-ranked.md). Per-person sharing roles are a separate design and are not queued.
+
+## Summary
+
+| Section | Have | Partial | Missing |
+|---|---:|---:|---:|
+| File menu | 13 | 7 | 8 |
+| Edit menu | 5 | 1 | 1 |
+| View menu | 7 | 1 | 2 |
+| Insert menu | 23 | 2 | 5 |
+| Format menu | 16 | 5 | 11 |
+| Tools menu | 2 | 6 | 6 |
+| Extensions and Help | 1 | 1 | 2 |
+| Toolbar | 5 | 3 | 1 |
+| Context menu (right click) | 7 | 0 | 5 |
+| Keyboard shortcuts (Google help 179738) | 28 | 3 | 15 |
+| Comments, suggestions, mentions | 4 | 3 | 6 |
+| Version history and sharing | 5 | 3 | 3 |
+| Import and export | 2 | 2 | 1 |
+| Offline, mobile web, accessibility | 4 | 2 | 3 |
+| **Total (230 rows)** | **122** | **39** | **69** |
+
+## File menu
+
+| Google Docs feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| New document | Have | File > New; p2p shim POST /api/docs (p2p/src/boot.ts) | H | - | collab-edit |
+| New from template / template gallery | Missing | No template gallery; blank only | L | M | collab-edit |
+| Open (file picker of existing docs) | Partial | File > Open / Import opens a local file; picking another doc happens in ProvenStorage | M | S | filecoin-folders/Gelato |
+| Make a copy | Partial | File > Make a copy (main.ts); on p2p the shim has no copy route, so it needs a check in p2p/src/boot.ts | M | S | collab-edit |
+| Share > Share with others | Partial | openShare (main.ts:1257) only copies a link with owner params removed; no per-person roles (separate design) | H | L | collab-edit |
+| Share > Publish to web | Missing | No public read-only render URL; a ProvenStorage public share link covers part of this | L | M | filecoin-folders/Gelato |
+| Email > Email this file / Email collaborators | Missing | No email integration | L | M | collab-edit |
+| Download .docx | Have | File > Download (src/client/docx.ts) | H | - | collab-edit |
+| Download .odt | Have | File > Download .odt | M | - | collab-edit |
+| Download .pdf | Have | Print-to-PDF path in File > Download | H | - | collab-edit |
+| Download .txt | Have | File > Download .txt | L | - | collab-edit |
+| Download .html (zipped web page) | Partial | Single .html file; images are inlined, not zipped | L | - | collab-edit |
+| Download .md | Have | File > Download .md | L | - | collab-edit |
+| Download .epub | Missing | Not offered | L | M | collab-edit |
+| Download .rtf | Missing | Not offered | L | S | collab-edit |
+| Download native format (.pspen) | Have | Extra beyond Google: .pspen keeps all ops (#57) | M | - | collab-edit |
+| Rename | Have | File > Rename and title field | H | - | collab-edit |
+| Move (to folder) | Partial | Done in ProvenStorage (item menu > Move to), not inside the editor | M | M | filecoin-folders/Gelato |
+| Add shortcut to Drive | Missing | ProvenStorage has no shortcut items | L | M | filecoin-folders/Gelato |
+| Move to trash | Partial | File > Move to trash; the p2p shim returns an empty trash list (boot.ts:158), so trash lives in ProvenStorage | M | S | filecoin-folders/Gelato |
+| Version history > Name current version | Have | File > Name current version | M | - | collab-edit |
+| Version history > See version history | Have | Preview, restore, named versions (main.ts history panel) | H | - | collab-edit |
+| Make available offline | Partial | Offline queue in src/client/offline.ts (IndexedDB "queue") plus offline chip; no explicit per-file toggle or service worker | M | M | collab-edit |
+| Details (owner, created, modified, location) | Missing | No details dialog in the editor; ProvenStorage details pane shows CID and versions | L | S | collab-edit |
+| Language (document language) | Missing | Spellcheck is English only | L | M | collab-edit |
+| Page setup (size, orientation, margins, color, pages/pageless) | Have | File > Page setup; View > Pageless | M | - | collab-edit |
+| Print | Have | File > Print, Ctrl+P | H | - | collab-edit |
+| Verify from CID | Have | Extra beyond Google (File > Verify from CID) | M | - | collab-edit |
+
+## Edit menu
+
+| Google Docs feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Undo / Redo | Have | Edit menu, toolbar, Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z | H | - | collab-edit |
+| Cut / Copy / Paste | Have | Edit menu plus native clipboard events | H | - | collab-edit |
+| Paste without formatting | Have | Edit menu, Ctrl+Shift+V | M | - | collab-edit |
+| Select all | Have | Ctrl+A | H | - | collab-edit |
+| Select none (Ctrl+Alt+U, A) | Missing | Not offered | L | S | collab-edit |
+| Delete | Have | Edit > Delete | M | - | collab-edit |
+| Find and replace (match case, regex, replace all) | Partial | Find bar with regex, prev/next, Replace, All (public/index.html:290); no "match case" toggle | H | S | collab-edit |
+
+## View menu
+
+| Google Docs feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Mode: Editing / Suggesting / Viewing | Partial | Mode banner and Ctrl+Alt+Shift+X cycle; visible mode control is in progress (top six) | H | - | collab-edit |
+| Show print layout / Pageless | Have | View > Pageless | M | - | collab-edit |
+| Show ruler | Have | View > Show ruler | L | - | collab-edit |
+| Show tabs & outlines | Have | View > Show tabs & outlines | M | - | collab-edit |
+| Show equation toolbar | Missing | Equations are edited in a dialog; no persistent toolbar | L | S | collab-edit |
+| Show non-printing characters | Have | View > Show non-printing characters | L | - | collab-edit |
+| Full screen | Have | View > Full screen | L | - | collab-edit |
+| Hide the menus (compact mode) | Have | View > Hide the menus | L | - | collab-edit |
+| Zoom (50-200%, fit) | Have | View zoom items and toolbar zoom | M | - | collab-edit |
+| Text width (pageless narrow/medium/wide) | Missing | Pageless uses one width | L | S | collab-edit |
+
+## Insert menu
+
+| Google Docs feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Image > Upload from computer | Have | Insert > Image, toolbar image button | H | - | collab-edit |
+| Image > By URL | Have | Image URL field (public/index.html:352) | M | - | collab-edit |
+| Image > Search the web / Drive / Photos / Camera | Missing | Not offered | L | M | collab-edit |
+| Table (grid picker) | Have | Insert > Table | H | - | collab-edit |
+| Table templates | Missing | Not offered | L | M | collab-edit |
+| Building blocks (meeting notes, email draft, etc.) | Missing | Not offered | L | M | collab-edit |
+| Smart chips > Date | Have | Insert > Date | M | - | collab-edit |
+| Smart chips > Dropdown | Have | Insert > Dropdown | M | - | collab-edit |
+| Smart chips > People | Have | Insert > Person (ProvenPerson) | M | - | collab-edit |
+| Smart chips > File / Calendar event / Place / Finance / Stopwatch / Timer / Variables | Missing | Not offered | L | M | collab-edit |
+| Link | Have | Insert > Link, Ctrl+K | H | - | collab-edit |
+| Drawing (new) | Have | Insert > Drawing | L | - | collab-edit |
+| Chart (bar, column, line, pie; from Sheets) | Partial | Insert > Chart creates a static chart; no link to a ProvenGrid range | L | L | collab-edit |
+| Symbols > Emoji | Missing | Only voting-chip emoji; no emoji picker | L | S | collab-edit |
+| Symbols > Special characters | Have | Insert > Special characters | L | - | collab-edit |
+| Symbols > Equation | Have | Insert > Equation | L | - | collab-edit |
+| Tabs (document tabs) | Partial | Outline sidebar only; no multi-tab documents | M | L | collab-edit |
+| Horizontal line | Have | Insert > Horizontal line | L | - | collab-edit |
+| Break > Page break | Have | Insert > Break, Ctrl+Enter | M | - | collab-edit |
+| Break > Section break (next page / continuous) | Have | Insert > Break submenu | L | - | collab-edit |
+| Bookmark | Have | Insert > Bookmark | L | - | collab-edit |
+| Page elements > Header / Footer | Have | Insert > Header / Footer | M | - | collab-edit |
+| Page elements > Page numbers | Have | Insert > Page number | M | - | collab-edit |
+| Page elements > Footnote | Have | Insert > Footnote, Ctrl+Alt+F | M | - | collab-edit |
+| Page elements > Table of contents (+ update) | Have | Insert > Table of contents, Update TOC | M | - | collab-edit |
+| Comment | Have | Insert > Comment, Ctrl+Alt+M | H | - | collab-edit |
+| Watermark | Have | Insert > Watermark | L | - | collab-edit |
+| Citation / Bibliography | Have | Insert > Citation / Bibliography (Google puts these under Tools > Citations) | L | - | collab-edit |
+| Signature | Have | Extra: Insert > Signature | M | - | collab-edit |
+| Voting chip | Have | Insert > Voting chip | L | - | collab-edit |
+
+## Format menu
+
+| Google Docs feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Text > Bold / Italic / Underline / Strikethrough | Have | Format menu, toolbar, Ctrl+B/I/U, Alt+Shift+5 | H | - | collab-edit |
+| Text > Superscript / Subscript | Have | Format menu, Ctrl+. / Ctrl+, | L | - | collab-edit |
+| Text > Size increase / decrease | Have | Ctrl+Shift+. / Ctrl+Shift+, | M | - | collab-edit |
+| Text > Capitalization (lower, UPPER, Title) | Have | Format > Text submenu | L | - | collab-edit |
+| Small caps | Have | Format > Text, Ctrl+Shift+K | L | - | collab-edit |
+| Paragraph styles > Normal / Title / Subtitle | Partial | Normal text present; no Title or Subtitle styles | M | S | collab-edit |
+| Paragraph styles > Heading 1-6 | Have | Format menu, Ctrl+Alt+1-6 | H | - | collab-edit |
+| Paragraph styles > Update style to match / save as default | Missing | Styles are fixed | L | M | collab-edit |
+| Align left / center / right / justified | Have | Toolbar and Ctrl+Shift+L/E/R/J | H | - | collab-edit |
+| Indentation options (left/right/first line/hanging) | Partial | Increase/decrease indent and ruler; no indentation dialog | M | M | collab-edit |
+| Line & paragraph spacing presets | Have | Toolbar spacing 1/1.15/1.5/2/custom | M | - | collab-edit |
+| Add space before / after paragraph | Partial | Custom spacing dialog; no one-click add/remove | L | S | collab-edit |
+| Keep with next / keep lines together / prevent single lines | Missing | Not offered | L | M | collab-edit |
+| Columns (1/2/3, options) | Partial | Format > Columns 1/2/3; no spacing or line-between options | L | S | collab-edit |
+| Bullets & numbering (bulleted, numbered, checklist) | Have | Format menu, Ctrl+Shift+7/8/9 | H | - | collab-edit |
+| List options (restart numbering, custom bullets) | Missing | Not offered | M | M | collab-edit |
+| Headers & footers options (different first page, odd/even) | Missing | Header/footer exist; no options dialog | L | M | collab-edit |
+| Page orientation | Have | Page setup | L | - | collab-edit |
+| Table > Table properties (borders, cell padding, alignment, colors) | Missing | Table tools bar only adds/removes rows/columns | M | M | collab-edit |
+| Table > Insert/delete row and column | Have | Table tools bar Add/Remove row/column (public/index.html:301) | H | - | collab-edit |
+| Table > Merge / unmerge cells | Missing | Not offered | M | M | collab-edit |
+| Table > Sort table / distribute rows and columns | Missing | Not offered | L | M | collab-edit |
+| Image > Crop / Image options (recolor, transparency) | Missing | Resize and rotate handles only | L | M | collab-edit |
+| Image > Size & rotation | Have | Resize handles, Rotate 90 in context menu | M | - | collab-edit |
+| Image > Alt text | Have | Context menu > Alt text | M | - | collab-edit |
+| Image > Replace / reset | Missing | Not offered | L | S | collab-edit |
+| Image wrap (inline / wrap text / break text / behind / in front) | Missing | Images are inline only | M | L | collab-edit |
+| Borders & lines (paragraph borders and shading) | Missing | Not offered | L | M | collab-edit |
+| Clear formatting | Have | Format menu, Ctrl+\ | M | - | collab-edit |
+| Font family | Partial | Four fonts (Open Sans, Roboto, Lora, Roboto Mono); Google offers "More fonts" | M | S | collab-edit |
+| Text color / highlight color | Have | Toolbar color pickers | H | - | collab-edit |
+| Paint format | Have | Toolbar, Ctrl+Alt+C / Ctrl+Alt+V | M | - | collab-edit |
+
+## Tools menu
+
+| Google Docs feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Spelling and grammar check | Partial | Spelling with suggestions and personal dictionary; no grammar | M | L | collab-edit |
+| Word count (+ display while typing) | Partial | Tools > Word count, Ctrl+Shift+C; no "display word count while typing" option | M | S | collab-edit |
+| Review suggested edits (accept/reject all) | Partial | Accept/reject per card (chrome.ts:132-138); no bulk accept/reject all | M | S | collab-edit |
+| Compare documents | Have | Tools > Compare versions (word diff) | L | - | collab-edit |
+| Citations sidebar | Partial | Insert > Citation exists; no sidebar | L | M | collab-edit |
+| Line numbers | Missing | Not offered | L | M | collab-edit |
+| Linked objects | Missing | Not offered | L | L | collab-edit |
+| Dictionary (Ctrl+Shift+Y) | Partial | Tools > Dictionary; no shortcut | L | S | collab-edit |
+| Translate document | Missing | Not offered | L | M | collab-edit |
+| Voice typing (Ctrl+Shift+S) | Missing | Not offered | L | M | collab-edit |
+| Notification settings | Missing | Not offered | L | M | collab-edit |
+| Preferences (smart quotes, auto-detect links/lists, substitutions) | Partial | Tools > Preferences exists; no substitutions table | L | M | collab-edit |
+| Accessibility settings (screen reader support, braille, magnifier) | Missing | No screen reader mode; pages are canvas-drawn (editor.ts:648) | H | L | collab-edit |
+| Keyboard shortcuts dialog | Have | Tools / Help > Keyboard shortcuts, Ctrl+/ | M | - | collab-edit |
+
+## Extensions and Help
+
+| Google Docs feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Add-ons (get / manage) | Partial | Extensions > Add-ons is a stub | L | L | collab-edit |
+| Apps Script | Missing | No scripting | L | L | collab-edit |
+| Help > Search the menus | Have | Help > Search the menus, Alt+/ | M | - | collab-edit |
+| Help > Help / Training / Updates / Report a problem | Missing | No help center links | L | S | collab-edit |
+
+## Toolbar
+
+| Google Docs feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Search the menus button | Partial | Alt+/ and Help menu; no toolbar button | L | S | collab-edit |
+| Undo / Redo / Print / Spell check buttons | Partial | Undo, redo, print present; no spell check button | L | S | collab-edit |
+| Zoom / Style / Font / Size / B I U / color / highlight | Have | Toolbar (public/index.html) | H | - | collab-edit |
+| Insert link / comment / image | Have | Toolbar buttons | H | - | collab-edit |
+| Align / line spacing / checklist / bullets / numbered / indent | Have | Toolbar buttons | H | - | collab-edit |
+| Clear formatting | Have | Toolbar button | M | - | collab-edit |
+| Mode dropdown (Editing/Suggesting/Viewing) | Missing | In progress (top six) | H | - | collab-edit |
+| Hide menus caret | Partial | View > Hide the menus; no toolbar caret | L | S | collab-edit |
+| Phone toolbar overflow | Have | Toolbar ... overflow on phones | M | - | collab-edit |
+
+## Context menu (right click)
+
+| Google Docs feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Cut / Copy / Paste / Paste without formatting | Have | main.ts:2476 | H | - | collab-edit |
+| Delete | Missing | Not in the context menu | L | S | collab-edit |
+| Comment | Have | Context menu > Comment | H | - | collab-edit |
+| Suggest edits | Missing | Not in the context menu | M | S | collab-edit |
+| Insert link | Have | Context menu > Link | M | - | collab-edit |
+| Spelling suggestions / Add to dictionary / Ignore | Have | Context menu on misspelled word | M | - | collab-edit |
+| Clear formatting | Have | Context menu | L | - | collab-edit |
+| Select all matching text | Missing | Not offered | L | S | collab-edit |
+| Table: insert/delete row and column, merge cells | Missing | Context menu has no table items (table tools bar only) | M | S | collab-edit |
+| Image: alt text, rotate | Have | Context menu image items | M | - | collab-edit |
+| View more actions (smart chips, define, translate) | Missing | Not offered | L | M | collab-edit |
+| Open the context menu from keyboard (Shift+F10) | Have | editor.ts | M | - | collab-edit |
+
+## Keyboard shortcuts (Google help 179738)
+
+| Google Docs feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Ctrl+C / X / V | Have | Native clipboard events | H | - | collab-edit |
+| Ctrl+Shift+V paste without formatting | Have | editor.ts handleShortcut | M | - | collab-edit |
+| Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y | Have | editor.ts | H | - | collab-edit |
+| Ctrl+K insert or edit link | Have | editor.ts | M | - | collab-edit |
+| Alt+Enter open link | Missing | No handler | M | S | collab-edit |
+| Ctrl+/ show shortcuts | Have | editor.ts | M | - | collab-edit |
+| Ctrl+S save (no-op in Google) | Have | Saves on p2p (boot.ts:1234) | L | - | collab-edit |
+| Ctrl+P print | Have | editor.ts | M | - | collab-edit |
+| Ctrl+O open | Have | editor.ts | L | - | collab-edit |
+| Ctrl+F find / Ctrl+H replace / Ctrl+G and Ctrl+Shift+G next/previous | Have | editor.ts | H | - | collab-edit |
+| Ctrl+Alt+Shift+H version history | Missing | No handler | M | S | collab-edit |
+| Ctrl+Alt+Shift+Z / X switch to editing / suggesting | Partial | Ctrl+Alt+Shift+X cycles modes; Google uses Ctrl+Alt+Shift+Z (editing) and X (suggesting) | M | S | collab-edit |
+| Ctrl+Shift+F compact mode | Missing | View item only | L | S | collab-edit |
+| Alt+/ search menus | Have | editor.ts | M | - | collab-edit |
+| Ctrl+Alt+M insert comment | Have | editor.ts | H | - | collab-edit |
+| Ctrl+Alt+Shift+A open discussion thread | Missing | No handler | L | S | collab-edit |
+| Ctrl+Alt+F footnote | Have | editor.ts | L | - | collab-edit |
+| Ctrl+Enter page break | Have | editor.ts | M | - | collab-edit |
+| Ctrl+Shift+C word count | Have | editor.ts | L | - | collab-edit |
+| Ctrl+Shift+Y dictionary | Missing | No handler | L | S | collab-edit |
+| Ctrl+Shift+S voice typing | Missing | No voice typing | L | M | collab-edit |
+| Ctrl+' / Ctrl+; next/previous misspelling | Missing | No handler | L | S | collab-edit |
+| Ctrl+B / I / U | Have | editor.ts | H | - | collab-edit |
+| Alt+Shift+5 strikethrough | Have | editor.ts | M | - | collab-edit |
+| Ctrl+. / Ctrl+, superscript / subscript | Have | editor.ts | L | - | collab-edit |
+| Ctrl+Alt+C / Ctrl+Alt+V copy / paste formatting | Have | editor.ts | M | - | collab-edit |
+| Ctrl+\ / Ctrl+Space clear formatting | Have | editor.ts | M | - | collab-edit |
+| Ctrl+Shift+. / Ctrl+Shift+, font size | Have | editor.ts | M | - | collab-edit |
+| Ctrl+Alt+0 normal text, Ctrl+Alt+1-6 headings | Have | editor.ts | H | - | collab-edit |
+| Ctrl+] / Ctrl+[ indent | Have | editor.ts | M | - | collab-edit |
+| Ctrl+Shift+L / E / R / J align | Have | editor.ts | M | - | collab-edit |
+| Ctrl+Shift+7 / 8 / 9 lists | Have | editor.ts | H | - | collab-edit |
+| Ctrl+Alt+Enter insert checkbox (toggle checked) | Missing | No handler | L | S | collab-edit |
+| Ctrl+Shift+Up / Down move paragraph | Have | editor.ts | L | - | collab-edit |
+| Ctrl+Backspace / Ctrl+Delete delete word | Missing | Backspace/Delete remove one character regardless of Ctrl (editor.ts onKey) | H | S | collab-edit |
+| Ctrl+Left / Right word jump, Ctrl+Up / Down paragraph | Have | editor.ts | H | - | collab-edit |
+| Home / End / Ctrl+Home / Ctrl+End / PageUp / PageDown (+Shift) | Have | editor.ts | H | - | collab-edit |
+| Ctrl+Alt+N/P then H (next/previous heading) and 1-6 | Missing | No navigation chords | M | M | collab-edit |
+| Ctrl+Alt+N/P then L, I, O, K, B, M, C, G (lists, items, links, bookmarks, comments, image, misspellings) | Missing | No navigation chords | L | M | collab-edit |
+| Ctrl+Alt+Shift+T / D table navigation chords | Missing | No handler | L | M | collab-edit |
+| Tab / Shift+Tab move between table cells | Have | editor.ts | H | - | collab-edit |
+| Ctrl+Alt+O, Ctrl+Alt+Shift+O header and footer move / edit | Missing | No handler | L | S | collab-edit |
+| Alt+F / E / V / I / O / T / N / H open menus (Chrome) | Missing | No menu access keys | M | S | collab-edit |
+| Ctrl+Shift+X context menu | Partial | Shift+F10 works; Ctrl+Shift+X not bound | L | S | collab-edit |
+| Comment card J / K / R / E / U | Partial | J/K/R/E (chrome.ts:89); no U (resolve) | L | S | collab-edit |
+| Ctrl+Alt+Y image alt text | Missing | Context menu only | L | S | collab-edit |
+
+## Comments, suggestions, mentions
+
+| Google Docs feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Add comment on a selection | Have | Insert > Comment, toolbar, Ctrl+Alt+M | H | - | collab-edit |
+| Reply to a comment | Have | chrome.ts | H | - | collab-edit |
+| Resolve / reopen | Partial | Present; on p2p only the owner resolves (p2p/src/docs-hub.ts:22) | M | S | collab-edit |
+| Edit / delete own comment | Missing | No edit or delete action on comment cards (chrome.ts) | M | S | collab-edit |
+| @mention people in comments | Have | chrome.ts ProvenPerson suggestions | M | - | collab-edit |
+| Assign comment (action item) | Missing | Not offered | M | M | collab-edit |
+| Emoji reactions on comments | Missing | Not offered | L | S | collab-edit |
+| Comment history / show all comments panel | Partial | Side list of open comments; no resolved-history filter | M | S | collab-edit |
+| Notifications for comments and mentions | Missing | No email or push notifications | M | L | collab-edit |
+| Suggesting mode (tracked insert/delete) | Have | Suggestion ops plus accept/reject cards | H | - | collab-edit |
+| Accept / reject all suggestions | Missing | Per card only | M | S | collab-edit |
+| Preview accept all / reject all | Missing | Not offered | L | S | collab-edit |
+| Suggested formatting changes | Partial | Text edits tracked; formatting suggestions limited | L | M | collab-edit |
+
+## Version history and sharing
+
+| Google Docs feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Version list with authors and timestamps | Have | History panel (main.ts) | H | - | collab-edit |
+| Preview a version | Have | History panel | H | - | collab-edit |
+| Restore this version | Have | History panel | H | - | collab-edit |
+| Named versions / "only show named versions" | Partial | Named versions yes; no filter toggle | L | S | collab-edit |
+| Make a copy of a version | Missing | Not offered | L | S | collab-edit |
+| Show changes highlighted in a version | Partial | Compare versions gives a word diff; no in-panel highlight | M | M | collab-edit |
+| Share link with Viewer / Commenter / Editor roles | Missing | Excluded here: separate per-person roles design | H | L | collab-edit |
+| General access (restricted / anyone with link) | Partial | Link sharing and private/public datasets in ProvenStorage | H | M | filecoin-folders/Gelato |
+| Copy link | Have | openShare copies a clean link (main.ts:1257) | H | - | collab-edit |
+| Transfer ownership / owner controls (disable download, copy, print) | Missing | Not offered | L | M | collab-edit |
+| Presence (avatars, colored carets, follow user) | Have | Avatars and remote carets; no click-to-follow | H | - | collab-edit |
+
+## Import and export
+
+| Google Docs feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Import .docx | Have | importFile (main.ts:1178) | H | - | collab-edit |
+| Import .odt | Missing | In progress (top six) | M | - | collab-edit |
+| Import .rtf / .txt / .html / .md / .pdf (OCR) | Partial | .md, .html, plain text yes; no .rtf or .pdf | L | M | collab-edit |
+| Export formats | Have | pspen, docx, odt, pdf, html, md, txt (epub and rtf missing, listed above) | H | - | collab-edit |
+| Paste from Word / web with formatting | Partial | HTML paste keeps basic formatting | M | M | collab-edit |
+
+## Offline, mobile web, accessibility
+
+| Google Docs feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Edit offline, sync on reconnect | Partial | IndexedDB op queue (src/client/offline.ts) and offline chip; first load needs network (no service worker) | M | M | collab-edit |
+| Offline indicator | Have | Offline chip (src/shared/offline.ts) | M | - | collab-edit |
+| Mobile web editing (touch caret, selection handles) | Have | Touch selection, long-press, handles, selection bar | H | - | collab-edit |
+| Mobile menus | Have | More overflow, toolbar overflow | M | - | collab-edit |
+| Mobile phone reflow / print layout toggle | Have | Phone reflow | M | - | collab-edit |
+| Screen reader reads document content | Missing | Pages are canvas (editor.ts:648); only the hidden #input textbox is exposed (public/index.html:363) | H | L | collab-edit |
+| Live region announcements (format applied, comment added) | Missing | No aria-live regions in main.ts/chrome.ts | M | M | collab-edit |
+| Keyboard-only menu navigation (arrow keys in menus) | Missing | Menus open by click; no ArrowUp/ArrowDown handling in main.ts; Alt+/ search is the only keyboard route | M | S | collab-edit |
+| High contrast / zoom without layout break | Partial | Zoom works; no high-contrast check | L | S | collab-edit |
