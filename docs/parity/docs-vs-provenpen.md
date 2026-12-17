@@ -23,10 +23,10 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Context menu (right click) | 9 | 1 | 2 |
 | Keyboard shortcuts (Google help 179738) | 42 | 0 | 4 |
 | Comments, suggestions, mentions | 8 | 2 | 3 |
-| Version history and sharing | 6 | 2 | 3 |
+| Version history and sharing | 7 | 1 | 3 |
 | Import and export | 3 | 1 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **167** | **23** | **40** |
+| **Total (230 rows)** | **168** | **22** | **40** |
 
 ## File menu
 
@@ -295,7 +295,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Version list with authors and timestamps | Have | History panel (main.ts) | H | - | collab-edit |
 | Preview a version | Have | History panel | H | - | collab-edit |
 | Restore this version | Have | History panel | H | - | collab-edit |
-| Named versions / "only show named versions" | Partial | Named versions yes; no filter toggle | L | S | collab-edit |
+| Named versions / "only show named versions" | Have | A version can be named, and Version history has Only show named versions | L | - | collab-edit |
 | Make a copy of a version | Missing | Not offered | L | S | collab-edit |
 | Show changes highlighted in a version | Have | Previewing a version highlights text added since the previous version, on the page. Compare versions still shows the word diff | M | - | collab-edit |
 | Share link with Viewer / Commenter / Editor roles | Missing | Excluded here: separate per-person roles design | H | L | collab-edit |

@@ -971,6 +971,7 @@ function mountEditor(id: string, shareToken = ""): void {
   });
 
   let historyRows: VersionRow[] = [];
+  let namedOnly = false;
   let nameWait: ((rev: number) => void) | null = null;
   let compareWait: ((body: { left: string; right: string }) => void) | null = null;
   let previewWait: (() => void) | null = null;
@@ -1020,15 +1021,16 @@ function mountEditor(id: string, shareToken = ""): void {
 
   function renderHistory(rows: VersionRow[]): void {
     historyRows = rows;
+    const shown = namedOnly ? rows.filter((row) => row.label) : rows;
     fillCompare(rows);
     const list = document.querySelector("#history-list") as HTMLElement;
     list.innerHTML = "";
-    if (!rows.length) {
-      list.innerHTML = "<li class='empty'>Versions appear as you edit.</li>";
+    if (!shown.length) {
+      list.innerHTML = namedOnly ? "<li class='empty'>No named versions.</li>" : "<li class='empty'>Versions appear as you edit.</li>";
       return;
     }
     let day = "";
-    for (const row of rows) {
+    for (const row of shown) {
       const label = dayLabel(row.ts);
       if (label !== day) {
         day = label;
@@ -1233,6 +1235,11 @@ function mountEditor(id: string, shareToken = ""): void {
   }, 1500);
 
   document.querySelector("#history-close")!.addEventListener("click", () => closeHistory());
+  document.querySelector("#history-named")!.addEventListener("change", (ev) => {
+    namedOnly = (ev.target as HTMLInputElement).checked;
+    renderHistory(historyRows);
+    if (editor.screenReader) speak(namedOnly ? "Named versions" : "All versions");
+  });
   document.querySelector("#history-restore")!.addEventListener("click", () => {
     const target = editor.preview;
     if (target) editor.replaceDocument(target);
