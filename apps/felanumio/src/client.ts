@@ -439,7 +439,7 @@ function mount(id: string, share: string): void {
   }
   function listFor(s: Sheet, r: number, c: number): string[] | null {
     for (const rule of s.validations || []) {
-      if (rule.check || r < rule.r1 || r > rule.r2 || c < rule.c1 || c > rule.c2) continue;
+      if (rule.check || rule.criterion || r < rule.r1 || r > rule.r2 || c < rule.c1 || c > rule.c2) continue;
       const from = rule.from ? rangeValues(s, rule.from) : [];
       const list = from.length ? from : rule.list;
       if (list.length) return list;
@@ -1488,6 +1488,77 @@ function mount(id: string, share: string): void {
     hideSuggest();
     formula.focus();
   }
+  function pendingGrid(r: number, c: number, raw: string): GridRead {
+    const base = reader();
+    const name = sheet().name;
+    return { ...base, raw: (sheetName, rr, cc) => (sheetName === name && rr === r && cc === c ? raw : base.raw(sheetName, rr, cc)) };
+  }
+  function pendingNumber(raw: string, r: number, c: number): number | null {
+    if (raw.startsWith("=")) {
+      const value = evaluate(pendingGrid(r, c, raw), sheet().name, raw, [], { r, c });
+      return value.t === "n" ? value.n : null;
+    }
+    return canonicalNumber(raw);
+  }
+  function pendingDate(raw: string, r: number, c: number): number | null {
+    if (raw.startsWith("=")) {
+      const value = evaluate(pendingGrid(r, c, raw), sheet().name, raw, [], { r, c });
+      return value.t === "n" ? value.n : null;
+    }
+    const typed = parseTyped(raw);
+    return typed?.format === "date" ? Number(typed.v) : null;
+  }
+  function pendingText(raw: string, r: number, c: number): string {
+    if (raw.startsWith("'") && !raw.startsWith("'=")) return raw.slice(1);
+    if (!raw.startsWith("=")) return raw;
+    const value = evaluate(pendingGrid(r, c, raw), sheet().name, raw, [], { r, c });
+    if (value.t === "s") return value.s;
+    if (value.t === "b") return value.b ? "TRUE" : "FALSE";
+    if (value.t === "n") return String(value.n);
+    if (value.t === "e") return value.e;
+    return "";
+  }
+  /** Why a number, date, text, or formula rule refuses this entry. Empty when it passes or the cell is blank. */
+  function criterionProblem(rule: Validation, raw: string, r: number, c: number): string {
+    const value = raw.trim();
+    if (!value || !rule.criterion) return "";
+    if (rule.criterion === "number") {
+      const n = pendingNumber(value, r, c);
+      const lo = rule.value ?? 0;
+      const hi = rule.value2 ?? lo;
+      if (n == null) return `${value} is not a number`;
+      const low = Math.min(lo, hi);
+      const high = Math.max(lo, hi);
+      const ok = rule.op === "lt" ? n < lo : rule.op === "eq" ? n === lo : rule.op === "between" ? n >= low && n <= high : n > lo;
+      if (ok) return "";
+      if (rule.op === "lt") return `${value} is not less than ${lo}`;
+      if (rule.op === "eq") return `${value} is not equal to ${lo}`;
+      if (rule.op === "between") return `${value} is not between ${low} and ${high}`;
+      return `${value} is not greater than ${lo}`;
+    }
+    if (rule.criterion === "date") {
+      const day = pendingDate(value, r, c);
+      if (day == null) return `${value} is not a date`;
+      const left = Math.floor(day + 1e-8);
+      const right = Math.floor((rule.value ?? 0) + 1e-8);
+      const ok = rule.op === "dateAfter" ? left > right : rule.op === "dateOn" ? left === right : left < right;
+      if (ok) return "";
+      const word = rule.op === "dateAfter" ? "after" : rule.op === "dateOn" ? "on" : "before";
+      return `${value} is not ${word} ${rule.text || ""}`;
+    }
+    if (rule.criterion === "text") {
+      const hay = pendingText(value, r, c).toLowerCase();
+      const needle = (rule.text || "").toLowerCase();
+      const ok = rule.op === "eq" ? hay === needle : hay.includes(needle);
+      if (ok) return "";
+      return rule.op === "eq" ? `${value} is not equal to ${rule.text || ""}` : `${value} does not contain ${rule.text || ""}`;
+    }
+    let expr = rule.text || "";
+    if (!expr.startsWith("=")) expr = "=" + expr;
+    const result = evaluate(pendingGrid(r, c, value), sheet().name, shiftFormula(expr, r - rule.r1, c - rule.c1), [], { r, c });
+    const ok = result.t === "b" ? result.b : result.t === "n" ? result.n !== 0 : result.t === "s" ? result.s !== "" : false;
+    return ok ? "" : `${value} fails ${expr}`;
+  }
   function commitFormula(): void {
     hideSuggest();
     if (!editing) return;
@@ -1496,18 +1567,30 @@ function mount(id: string, share: string): void {
     const rule = (sheet().validations || []).find((item) => !item.check && head.r >= item.r1 && head.r <= item.r2 && head.c >= item.c1 && head.c <= item.c2);
     if (rule && err) {
       const value = formula.value.trim();
-      const allowed = rule.from ? rangeValues(sheet(), rule.from) : rule.list;
-      const list = allowed.length ? allowed : rule.list;
-      if (value && !list.includes(value)) {
-        if (rule.reject !== false) {
+      if (rule.criterion) {
+        const problem = criterionProblem(rule, formula.value, head.r, head.c);
+        if (problem) {
           err.hidden = false;
-          err.textContent = `Rejected: ${value} is not in the list`;
-          formula.value = sheet().cells[cellKey(head.r, head.c)]?.v || "";
-          return;
-        }
-        err.hidden = false;
-        err.textContent = `Warning: ${value} is not in the list`;
-      } else err.hidden = true;
+          err.textContent = `${rule.reject !== false ? "Rejected" : "Warning"}: ${problem}`;
+          if (rule.reject !== false) {
+            formula.value = sheet().cells[cellKey(head.r, head.c)]?.v || "";
+            return;
+          }
+        } else err.hidden = true;
+      } else {
+        const allowed = rule.from ? rangeValues(sheet(), rule.from) : rule.list;
+        const list = allowed.length ? allowed : rule.list;
+        if (value && !list.includes(value)) {
+          if (rule.reject !== false) {
+            err.hidden = false;
+            err.textContent = `Rejected: ${value} is not in the list`;
+            formula.value = sheet().cells[cellKey(head.r, head.c)]?.v || "";
+            return;
+          }
+          err.hidden = false;
+          err.textContent = `Warning: ${value} is not in the list`;
+        } else err.hidden = true;
+      }
     } else if (err) err.hidden = true;
     const style = styleOf();
     const typed = !style.format || style.format === "general" ? parseTyped(formula.value) : null;
@@ -2106,22 +2189,86 @@ function mount(id: string, share: string): void {
     (document.querySelector("#print-box") as HTMLElement).hidden = true;
     formula.focus();
   });
+  function syncValidFields(): void {
+    const kind = (document.querySelector("#valid-kind") as HTMLSelectElement).value;
+    const items = document.querySelector("#valid-items")!.closest("label") as HTMLElement;
+    const range = document.querySelector("#valid-range")!.closest("label") as HTMLElement;
+    const opLabel = document.querySelector("#valid-op-label") as HTMLElement;
+    const valueLabel = document.querySelector("#valid-value-label") as HTMLElement;
+    const value2Label = document.querySelector("#valid-value2-label") as HTMLElement;
+    const op = document.querySelector("#valid-op") as HTMLSelectElement;
+    const value = document.querySelector("#valid-value") as HTMLInputElement;
+    items.hidden = kind !== "items";
+    range.hidden = kind !== "range";
+    const choices: Record<string, [string, string][]> = {
+      number: [["gt", "greater than"], ["lt", "less than"], ["eq", "equal to"], ["between", "between"]],
+      date: [["dateBefore", "date is before"], ["dateAfter", "date is after"], ["dateOn", "date is"]],
+      text: [["contains", "contains"], ["eq", "equals"]],
+    };
+    const criteria = kind === "number" || kind === "date" || kind === "text";
+    opLabel.hidden = !criteria;
+    valueLabel.hidden = !criteria && kind !== "formula";
+    if (criteria) {
+      const next = choices[kind];
+      const current = op.value;
+      op.replaceChildren();
+      for (const [item, label] of next) {
+        const option = document.createElement("option");
+        option.value = item;
+        option.textContent = label;
+        op.appendChild(option);
+      }
+      if (next.some(([item]) => item === current)) op.value = current;
+    }
+    value2Label.hidden = kind !== "number" || op.value !== "between";
+    value.placeholder = kind === "formula" ? "=A1>10" : kind === "date" ? "2026-01-15" : kind === "text" ? "cat" : "10";
+  }
+  document.querySelector("#valid-kind")!.addEventListener("change", () => syncValidFields());
+  document.querySelector("#valid-op")!.addEventListener("change", () => syncValidFields());
+  syncValidFields();
   document.querySelector("#valid-ok")!.addEventListener("click", () => {
     const dialog = document.querySelector("#valid-dialog") as HTMLElement;
     const kind = (document.querySelector("#valid-kind") as HTMLSelectElement).value;
     const items = (document.querySelector("#valid-items") as HTMLInputElement).value.split(",").map((item) => item.trim()).filter(Boolean);
     const from = (document.querySelector("#valid-range") as HTMLInputElement).value.trim();
     const reject = (document.querySelector("#valid-mode") as HTMLSelectElement).value !== "warn";
-    const rule: Validation = {
+    const op = (document.querySelector("#valid-op") as HTMLSelectElement).value as NonNullable<Validation["op"]>;
+    const entered = (document.querySelector("#valid-value") as HTMLInputElement).value.trim();
+    const entered2 = (document.querySelector("#valid-value2") as HTMLInputElement).value.trim();
+    const box = {
       r1: Number(dialog.dataset.r1 || head.r),
       c1: Number(dialog.dataset.c1 || head.c),
       r2: Number(dialog.dataset.r2 || head.r),
       c2: Number(dialog.dataset.c2 || head.c),
-      list: kind === "items" ? items : [],
-      ...(kind === "range" && from ? { from } : {}),
-      ...(kind === "checkbox" ? { check: true } : {}),
-      reject,
     };
+    let rule: Validation;
+    if (kind === "number") {
+      const value = Number(entered);
+      const value2 = Number(entered2);
+      if (!entered || !Number.isFinite(value)) return;
+      if (op === "between" && (!entered2 || !Number.isFinite(value2))) return;
+      const numberOp = op === "lt" || op === "eq" || op === "between" ? op : "gt";
+      rule = { ...box, list: [], criterion: "number", op: numberOp, value, ...(numberOp === "between" ? { value2 } : {}), reject };
+    } else if (kind === "date") {
+      const typed = parseTyped(entered);
+      if (!typed || typed.format !== "date") return;
+      const dateOp = op === "dateAfter" || op === "dateOn" ? op : "dateBefore";
+      rule = { ...box, list: [], criterion: "date", op: dateOp, value: Number(typed.v), text: entered, reject };
+    } else if (kind === "text") {
+      if (!entered) return;
+      rule = { ...box, list: [], criterion: "text", op: op === "eq" ? "eq" : "contains", text: entered, reject };
+    } else if (kind === "formula") {
+      if (!entered) return;
+      rule = { ...box, list: [], criterion: "formula", text: entered.startsWith("=") ? entered : "=" + entered, reject };
+    } else {
+      rule = {
+        ...box,
+        list: kind === "items" ? items : [],
+        ...(kind === "range" && from ? { from } : {}),
+        ...(kind === "checkbox" ? { check: true } : {}),
+        reject,
+      };
+    }
     const next = [...(sheet().validations || []), rule];
     dialog.hidden = true;
     submit([{ t: "valid", sheet: sheet().id, validations: next }]);
@@ -3045,8 +3192,12 @@ function mount(id: string, share: string): void {
     validate: () => {
       const box = bounds();
       (document.querySelector("#valid-dialog") as HTMLElement).hidden = false;
+      (document.querySelector("#valid-kind") as HTMLSelectElement).value = "items";
       (document.querySelector("#valid-items") as HTMLInputElement).value = "";
       (document.querySelector("#valid-range") as HTMLInputElement).value = "";
+      (document.querySelector("#valid-value") as HTMLInputElement).value = "";
+      (document.querySelector("#valid-value2") as HTMLInputElement).value = "";
+      syncValidFields();
       (document.querySelector("#valid-dialog") as HTMLElement).dataset.r1 = String(box.r1);
       (document.querySelector("#valid-dialog") as HTMLElement).dataset.c1 = String(box.c1);
       (document.querySelector("#valid-dialog") as HTMLElement).dataset.r2 = String(box.r2);

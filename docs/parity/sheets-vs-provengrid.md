@@ -17,17 +17,17 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | View menu | 0 | 2 | 4 |
 | Insert menu | 0 | 8 | 9 |
 | Format menu | 4 | 4 | 12 |
-| Data menu | 1 | 2 | 10 |
+| Data menu | 2 | 1 | 10 |
 | Tools, Extensions, Help | 3 | 1 | 6 |
 | Toolbar | 3 | 6 | 4 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
 | Keyboard shortcuts (Google help 181110) | 17 | 3 | 27 |
 | Functions (Google Sheets function list) | 24 | 2 | 4 |
-| Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 11 | 3 | 6 |
+| Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 12 | 2 | 6 |
 | Comments, notes, version history, sharing | 4 | 2 | 6 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **88** | **45** | **105** |
+| **Total (238 rows)** | **90** | **43** | **105** |
 
 ## File menu
 
@@ -139,7 +139,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Named functions | Missing | Not offered | L | L | collab-edit |
 | Randomize range | Missing | Not offered | L | S | collab-edit |
 | Column stats | Missing | Not offered | L | M | collab-edit |
-| Data validation (list, list from range, number, text, date, checkbox, custom formula; reject or warn) | Partial | Data > Data validation edits a list, a list from a range, or a checkbox, and can reject or warn. No number, text, date, or custom-formula criteria | H | M | collab-edit |
+| Data validation (list, list from range, number, text, date, checkbox, custom formula; reject or warn) | Have | Data > Data validation edits a list, a list from a range, a checkbox, a number, a date, text, or a custom formula, and can reject or warn | H | - | collab-edit |
 | Data cleanup (remove duplicates, trim whitespace, suggestions) | Missing | Not offered | M | S | collab-edit |
 | Split text to columns | Missing | Not offered | M | S | collab-edit |
 | Data extraction / data connectors | Missing | Not offered | L | L | collab-edit |
@@ -286,7 +286,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Conditional formatting: color scale | Have | The same sidebar adds a color-scale rule | M | - | collab-edit |
 | Conditional formatting: rules sidebar (add, edit, delete, order) | Have | Format > Conditional formatting adds and deletes rules | H | - | collab-edit |
 | Data validation: dropdown list | Have | Data > Data validation writes a list, and the cell dropdown picks from it | H | - | collab-edit |
-| Data validation: list from range, number, date, text, checkbox, custom formula | Partial | List from a range and checkbox are in the editor. Number, date, text, and custom formula are not | M | M | collab-edit |
+| Data validation: list from range, number, date, text, checkbox, custom formula | Have | The editor writes a list from a range, a checkbox, a number (greater, less, equal, between), a date (before, after, on), text (contains or equals), or a custom formula | M | - | collab-edit |
 | Data validation: invalid-data warning / reject | Have | The editor chooses reject or warning | M | - | collab-edit |
 | Basic filter (header dropdowns, filter by value / condition) | Have | Data > Create a filter adds header dropdowns. Each column can hide values or keep rows greater than, less than, or containing a phrase | H | - | collab-edit |
 | Filter views (per-user) | Missing | Not offered | M | L | collab-edit |

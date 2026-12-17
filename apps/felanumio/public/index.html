@@ -228,10 +228,21 @@
           <option value="items">List of items</option>
           <option value="range">List from a range</option>
           <option value="checkbox">Checkbox</option>
+          <option value="number">Number</option>
+          <option value="date">Date</option>
+          <option value="text">Text</option>
+          <option value="formula">Custom formula</option>
         </select>
       </label>
       <label>Items <input id="valid-items" type="text" placeholder="yes, no"></label>
       <label>Range <input id="valid-range" type="text" placeholder="D1:D3"></label>
+      <label id="valid-op-label" hidden>Comparison
+        <select id="valid-op">
+          <option value="gt">greater than</option>
+        </select>
+      </label>
+      <label id="valid-value-label" hidden>Value <input id="valid-value" type="text" placeholder="10"></label>
+      <label id="valid-value2-label" hidden>And <input id="valid-value2" type="text" placeholder="20"></label>
       <label>On invalid
         <select id="valid-mode">
           <option value="reject">Reject input</option>

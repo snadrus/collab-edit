@@ -37,6 +37,16 @@ export interface Validation {
   from?: string;
   /** A checkbox that toggles TRUE/FALSE. */
   check?: boolean;
+  /** Number, date, text, or a custom formula. Absent means a list or checkbox. */
+  criterion?: "number" | "date" | "text" | "formula";
+  /** number: gt, lt, eq, between. date: dateBefore, dateAfter, dateOn. text: contains, eq. */
+  op?: "gt" | "lt" | "eq" | "between" | "dateBefore" | "dateAfter" | "dateOn" | "contains";
+  /** Number bound, or the date serial to compare. */
+  value?: number;
+  /** Upper bound when op is between. */
+  value2?: number;
+  /** Text to match, the date the user typed, or a formula such as `=A1>10`. */
+  text?: string;
   /** false shows a warning and still accepts the value. */
   reject?: boolean;
 }
