@@ -937,7 +937,7 @@ function installUi(): void {
     <label><input type="radio" name="p2p-net" value="calibration"> Calibration testnet</label>
     <p id="p2p-registry"></p>
     <button type="button" id="p2p-passkey">Save with your passkey</button>
-    <p class="note"><button type="button" id="p2p-passkey-existing" class="text">Use an existing passkey</button></p>
+    <p class="p2p-hint"><button type="button" id="p2p-passkey-existing" class="text">Use an existing passkey</button></p>
     <details id="p2p-advanced"><summary>Advanced</summary>
       <p>Use a browser wallet or a key. On a sponsored network the file is still stored under your ProvenStorage storage account.</p>
       <button type="button" id="p2p-wallet">Connect wallet</button>

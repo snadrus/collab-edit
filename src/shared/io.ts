@@ -12,6 +12,7 @@ import {
   restoreDoc,
   snapshotDoc,
 } from "./doc.ts";
+import { type PageSpec, normalizePage } from "./page.ts";
 import { type Thread, sanitizeThread } from "./threads.ts";
 import { zipFiles, unzip } from "./zip.ts";
 
@@ -21,6 +22,8 @@ export interface FelarumiFile {
   title: string;
   snapshot: Snapshot;
   threads: Thread[];
+  /** Page setup. Absent on older files, which keep whatever page is already open. */
+  page?: PageSpec;
 }
 
 const enc = new TextEncoder();
@@ -125,7 +128,7 @@ function parasOf(doc: Doc): Para[] {
   return paras;
 }
 
-export function toFelarumi(title: string, doc: Doc, threads: Thread[]): string {
+export function toFelarumi(title: string, doc: Doc, threads: Thread[], page?: PageSpec): string {
   const file: FelarumiFile = {
     format: "felarumi",
     version: 1,
@@ -133,10 +136,11 @@ export function toFelarumi(title: string, doc: Doc, threads: Thread[]): string {
     snapshot: snapshotDoc(doc),
     threads: threads.map((t) => sanitizeThread(t)).filter((t): t is Thread => !!t),
   };
+  if (page) file.page = normalizePage(page);
   return JSON.stringify(file);
 }
 
-export function fromFelarumi(raw: string): { title: string; doc: Doc; threads: Thread[] } {
+export function fromFelarumi(raw: string): { title: string; doc: Doc; threads: Thread[]; page?: PageSpec } {
   const data = JSON.parse(raw) as Partial<FelarumiFile>;
   if (data.format !== "felarumi" || !data.snapshot || typeof data.snapshot.text !== "string" || !Array.isArray(data.snapshot.runs)) {
     throw new Error("not a felarumi file");
@@ -144,7 +148,8 @@ export function fromFelarumi(raw: string): { title: string; doc: Doc; threads: T
   const doc = restoreDoc(data.snapshot as Snapshot);
   if (!doc.text.endsWith("\n")) throw new Error("felarumi file is missing its final paragraph");
   const threads = (data.threads || []).map((t) => sanitizeThread(t)).filter((t): t is Thread => !!t);
-  return { title: typeof data.title === "string" ? data.title.slice(0, 200) : "", doc, threads };
+  const page = data.page && typeof data.page === "object" ? normalizePage(data.page) : undefined;
+  return { title: typeof data.title === "string" ? data.title.slice(0, 200) : "", doc, threads, page };
 }
 
 export function toText(doc: Doc): string {

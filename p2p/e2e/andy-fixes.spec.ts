@@ -32,7 +32,7 @@ test("a comment made with the Comment button stays, syncs to a peer, and survive
   await a.keyboard.down("Shift");
   for (let i = 0; i < 4; i++) await a.keyboard.press("ArrowLeft");
   await a.keyboard.up("Shift");
-  await a.locator("#pages canvas").first().click({ button: "right", position: { x: 130, y: 110 } });
+  await a.locator("#pages canvas").first().click({ button: "right", position: { x: 220, y: 110 } });
   await a.locator("#context").getByRole("button", { name: "Comment" }).click();
   await a.locator(".note textarea").last().click();
   await a.keyboard.type("Can we trim this?");

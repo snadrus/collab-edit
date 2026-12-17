@@ -17,8 +17,16 @@ test("the equation bar adds a symbol to the selected equation", async ({ page })
   const bar = page.locator("#eq-tools");
   await expect(bar).toBeVisible();
   await bar.getByRole("button", { name: "Pi" }).click();
+  await bar.getByRole("button", { name: "Superscript" }).click();
+  await bar.getByRole("button", { name: "Alpha" }).click();
+  await bar.getByRole("button", { name: "Less or equal" }).click();
+  await bar.getByRole("button", { name: "Right arrow", exact: true }).click();
   const label = await page.evaluate(() => (window as unknown as { __editor: { styleAt: (i: number) => { label?: string } } }).__editor.styleAt(0).label);
   expect(label).toContain("\\pi");
+  expect(label).toContain("^{}");
+  expect(label).toContain("\\alpha");
+  expect(label).toContain("\\leq");
+  expect(label).toContain("\\rightarrow");
   expect(label).toContain("E=mc^2");
 });
 
