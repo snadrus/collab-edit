@@ -550,6 +550,7 @@ function mountEditor(id: string, shareToken = ""): void {
       else if (name === "comment") chrome.openComment();
       else if (name === "wordcount") chrome.openWordCount();
       else if (name === "shortcuts") chrome.openShortcuts();
+      else if (name === "help") openHelp();
       else if (name === "history") openHistory();
       else if (name === "lookup") openLookup();
       else if (name === "saved") toast("All changes saved");
@@ -862,6 +863,7 @@ function mountEditor(id: string, shareToken = ""): void {
     replace: () => chrome.openFind(true),
     wordcount: () => chrome.openWordCount(),
     shortcuts: () => chrome.openShortcuts(),
+    help: () => openHelp(),
     a11y: () => chrome.openAccessibility(),
     strike: () => editor.toggleMark("strike"),
     sup: () => editor.toggleMark("sup"),
@@ -1467,6 +1469,21 @@ function mountEditor(id: string, shareToken = ""): void {
     paint();
     openDialog("Special characters", wrap);
     window.setTimeout(() => search.focus(), 0);
+  }
+
+  function openHelp(): void {
+    const wrap = document.createElement("div");
+    const lines = [
+      "Ctrl+Alt+N moves to the next item, and Ctrl+Alt+P moves to the previous one. After either chord, press H or 1 through 6 for a heading, O for a list, I for a list item, L for a link, B for a bookmark, C for a comment, or G for an image or drawing.",
+      "Ctrl+' moves to the next misspelling and Ctrl+; moves to the previous one. Ctrl+/ lists every shortcut.",
+      "Training, product updates, and reporting a problem are not separate pages.",
+    ];
+    for (const line of lines) {
+      const p = document.createElement("p");
+      p.textContent = line;
+      wrap.append(p);
+    }
+    openDialog("Help", wrap);
   }
 
   function openDialog(title: string, node: string | HTMLElement): void {
