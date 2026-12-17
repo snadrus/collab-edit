@@ -12,7 +12,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 
 | Section | Have | Partial | Missing |
 |---|---:|---:|---:|
-| File menu | 6 | 6 | 9 |
+| File menu | 9 | 6 | 6 |
 | Edit menu | 3 | 2 | 3 |
 | View menu | 0 | 2 | 4 |
 | Insert menu | 0 | 8 | 9 |
@@ -25,9 +25,9 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Functions (Google Sheets function list) | 8 | 1 | 21 |
 | Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 9 | 3 | 7 |
 | Comments, notes, version history, sharing | 4 | 2 | 6 |
-| Import and export | 4 | 0 | 2 |
+| Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 2 | 1 | 5 |
-| **Total (238 rows)** | **62** | **40** | **136** |
+| **Total (238 rows)** | **65** | **41** | **132** |
 
 ## File menu
 
@@ -43,8 +43,8 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Download .xlsx | Have | File > Download as XLSX | H | - | collab-edit |
 | Download .ods | Have | File > Download as ODS | M | - | collab-edit |
 | Download .csv (current sheet) | Have | File > Download as CSV | H | - | collab-edit |
-| Download .tsv | Missing | Not offered | L | S | collab-edit |
-| Download .pdf | Missing | No PDF or print path | M | M | collab-edit |
+| Download .tsv | Have | File > Download as TSV | L | - | collab-edit |
+| Download .pdf | Have | File > Download as PDF | M | - | collab-edit |
 | Download .html (zipped) | Missing | Not offered | L | S | collab-edit |
 | Rename | Have | Title field | H | - | collab-edit |
 | Move / Add shortcut / Move to trash | Partial | Done in ProvenStorage item menu | M | M | filecoin-folders/Gelato |
@@ -53,7 +53,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Make available offline | Partial | p2p IndexedDB (p2p/src/idb.ts); no explicit toggle | M | M | collab-edit |
 | Details | Missing | Not offered | L | S | collab-edit |
 | Settings (locale, time zone, calculation, iterative calc) | Missing | Not offered; locale fixed | M | M | collab-edit |
-| Print (Ctrl+P, print settings, gridlines, repeat frozen rows) | Missing | Not offered | M | M | collab-edit |
+| Print (Ctrl+P, print settings, gridlines, repeat frozen rows) | Have | File > Print and Ctrl+P, with gridlines and frozen rows repeated | M | - | collab-edit |
 
 ## Edit menu
 
@@ -234,7 +234,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Ctrl+F find / Ctrl+H replace | Missing | In progress (top six) | H | - | collab-edit |
 | Ctrl+/ show shortcuts | Have | Opens the keyboard-shortcut list | M | - | collab-edit |
 | Alt+/ search menus | Have | Opens menu search | M | - | collab-edit |
-| Ctrl+P print / Ctrl+O open / Ctrl+S save | Partial | Ctrl+S saves on p2p (p2p/src/boot.ts:1234); no print or open | M | S | collab-edit |
+| Ctrl+P print / Ctrl+O open / Ctrl+S save | Partial | Ctrl+P prints and Ctrl+S saves on p2p. No Ctrl+O | M | S | collab-edit |
 | Ctrl+` show formulas | Have | Toggles formula text in the cells | L | - | collab-edit |
 | F4 toggle absolute/relative refs while editing | Missing | Not handled | M | S | collab-edit |
 | Ctrl+Shift+Enter array formula | Missing | No array formulas | L | L | collab-edit |
@@ -327,7 +327,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Import .csv / .tsv | Have | import.ts | H | - | collab-edit |
 | Import options (replace sheet, append, insert new sheet, separator) | Missing | Always replaces | M | M | collab-edit |
 | Export .xlsx / .ods / .csv | Have | File > Download | H | - | collab-edit |
-| Export .pdf / .tsv / .html | Missing | Not offered | M | M | collab-edit |
+| Export .pdf / .tsv / .html | Partial | PDF and TSV download. No HTML zip | M | M | collab-edit |
 
 ## Offline, mobile web, accessibility
 

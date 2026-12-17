@@ -126,6 +126,8 @@ Done. Help has keyboard shortcuts (Ctrl+/ lists the bound keys, including Ctrl+B
 
 ## Batch 10: Exports and print (about 2.5h)
 
+Done. File > Print (Ctrl+P) shows the used range in a print frame, with a gridlines option and frozen rows repeated in the table header. Download as TSV writes the used range as tab-separated values. `p2p/e2e/grid-print.spec.ts`.
+
 1. **Grid print and PDF.** Add File > Print (Ctrl+P), which renders the current sheet's used range as an HTML table in a print iframe, with a gridlines option and repeated frozen rows.
    - Acceptance (e2e): File > Print opens a print frame whose table has the used range's rows and columns (window.print stubbed).
 2. **Grid TSV download.**

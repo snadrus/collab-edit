@@ -4,7 +4,7 @@ import { hostBase, routePath, shareLink, withKeptQuery } from "../../../p2p/src/
 import { caretColor, selectionColor } from "../../../packages/core/src/presence.ts";
 import { hexAlpha } from "../../../packages/core/src/palette.ts";
 import { a1ToIndex, canonicalNumber, displayValue, evaluate, indexToCol, parseTyped, shiftFormula, shiftFormulaStructure, type GridRead } from "./formula.ts";
-import { bookOds, bookXlsx, chartPoints, convertField, defaultImportOptions, detectSeparator, importBytes, parseDelimited, parseHtmlTable, sheetCsv, sheetPdf, uniqueComments, type ImportOptions } from "./import.ts";
+import { bookOds, bookXlsx, chartPoints, convertField, defaultImportOptions, detectSeparator, importBytes, parseDelimited, parseHtmlTable, sheetCsv, sheetPdf, sheetPrintHtml, sheetTsv, uniqueComments, type ImportOptions } from "./import.ts";
 import { type Book, type Cell, type CellStyle, type CfRule, type ChartMark, type GridOp, type Merge, type Sheet, type Validation, cellKey } from "./ot.ts";
 import { GridClient } from "./sync.ts";
 import type { Thread } from "../../../packages/core/src/threads.ts";
@@ -1861,6 +1861,16 @@ function mount(id: string, share: string): void {
     const value = (ev.target as HTMLSelectElement).value;
     setStyle({ wrap: value === "wrap" || value === "clip" ? value : undefined });
   });
+  document.querySelector("#print-gridlines")!.addEventListener("change", () => fillPrintFrame());
+  document.querySelector("#print-go")!.addEventListener("click", () => {
+    const frame = document.querySelector("#print-frame") as HTMLIFrameElement;
+    frame.contentWindow?.focus();
+    window.print();
+  });
+  document.querySelector("#print-cancel")!.addEventListener("click", () => {
+    (document.querySelector("#print-box") as HTMLElement).hidden = true;
+    formula.focus();
+  });
   document.querySelector("#valid-ok")!.addEventListener("click", () => {
     const dialog = document.querySelector("#valid-dialog") as HTMLElement;
     const kind = (document.querySelector("#valid-kind") as HTMLSelectElement).value;
@@ -2102,10 +2112,29 @@ function mount(id: string, share: string): void {
       void loadFile(file, options);
     });
   }
-  function download(kind: "csv" | "xlsx" | "ods" | "pdf"): void {
+  function cellShown(cell: Cell): string {
+    return displayValue(evaluate(reader(), sheet().name, cell.v || ""), cell.style?.format || "general", cell.style?.numFmt);
+  }
+  function fillPrintFrame(): void {
+    const frame = document.querySelector("#print-frame") as HTMLIFrameElement;
+    const gridlines = (document.querySelector("#print-gridlines") as HTMLInputElement).checked;
+    frame.srcdoc = sheetPrintHtml(title.value, sheet(), cellShown, gridlines);
+  }
+  function openPrint(): void {
+    (document.querySelector("#print-box") as HTMLElement).hidden = false;
+    fillPrintFrame();
+  }
+  function download(kind: "csv" | "xlsx" | "ods" | "pdf" | "tsv"): void {
     const base = (title.value || "sheet").replace(/[^\w.-]+/g, "_");
+    if (kind === "tsv") {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([sheetTsv(sheet())], { type: "text/tab-separated-values" }));
+      a.download = base + ".tsv";
+      a.click();
+      return;
+    }
     if (kind === "csv") {
-      const csv = sheetCsv(sheet(), (cell) => displayValue(evaluate(reader(), sheet().name, cell.v || ""), cell.style?.format || "general", cell.style?.numFmt));
+      const csv = sheetCsv(sheet(), cellShown);
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
       a.download = base + ".csv";
@@ -2113,7 +2142,7 @@ function mount(id: string, share: string): void {
       return;
     }
     if (kind === "pdf") {
-      const bytes = sheetPdf(title.value, sheet(), (cell) => displayValue(evaluate(reader(), sheet().name, cell.v || ""), cell.style?.format || "general", cell.style?.numFmt));
+      const bytes = sheetPdf(title.value, sheet(), cellShown);
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
       a.download = base + ".pdf";
@@ -2240,10 +2269,19 @@ function mount(id: string, share: string): void {
     } else if (ev.key === "Escape" && !findbar.hidden) {
       ev.preventDefault();
       closeFind();
+    } else if (meta && !ev.shiftKey && !ev.altKey && key === "p") {
+      if (typingElsewhere) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      openPrint();
     } else if (ev.key === "Escape") {
       const dialog = document.querySelector("#dialog") as HTMLElement | null;
       const search = document.querySelector("#menu-search") as HTMLElement | null;
-      if (dialog && !dialog.hidden) {
+      const printing = document.querySelector("#print-box") as HTMLElement | null;
+      if (printing && !printing.hidden) {
+        ev.preventDefault();
+        printing.hidden = true;
+      } else if (dialog && !dialog.hidden) {
         ev.preventDefault();
         dialog.hidden = true;
       } else if (search && !search.hidden) {
@@ -2303,6 +2341,7 @@ function mount(id: string, share: string): void {
       ["Link", "Ctrl+K"],
       ["Note", "Shift+F2"],
       ["Show formulas", "Ctrl+`"],
+      ["Print", "Ctrl+P"],
       ["Next sheet", "Ctrl+Shift+PageDown"],
       ["Previous sheet", "Ctrl+Shift+PageUp"],
       ["New sheet", "Shift+F11"],
@@ -2694,6 +2733,8 @@ function mount(id: string, share: string): void {
     xlsx: () => download("xlsx"),
     ods: () => download("ods"),
     pdf: () => download("pdf"),
+    tsv: () => download("tsv"),
+    print: () => openPrint(),
     comment: () => {
       composer = { kind: "new", cell: indexToCol(head.c) + (head.r + 1), draft: "" };
       focusComposer = true;

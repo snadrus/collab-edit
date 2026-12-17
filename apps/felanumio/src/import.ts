@@ -918,6 +918,65 @@ export function sheetCsv(sheet: Sheet, display: (cell: Cell) => string): string 
   return lines.join("\n");
 }
 
+/** Tab-separated values of the used range. Values stay raw, including formulas. */
+export function sheetTsv(sheet: Sheet): string {
+  let maxR = -1;
+  let maxC = -1;
+  for (const [key, cell] of Object.entries(sheet.cells)) {
+    if (!cell?.v) continue;
+    const [rs, cs] = key.split(",");
+    maxR = Math.max(maxR, Number(rs));
+    maxC = Math.max(maxC, Number(cs));
+  }
+  const lines: string[] = [];
+  for (let r = 0; r <= maxR; r++) {
+    const cols: string[] = [];
+    for (let c = 0; c <= maxC; c++) {
+      const raw = sheet.cells[cellKey(r, c)]?.v || "";
+      const text = raw.startsWith("'") ? raw.slice(1) : raw;
+      cols.push(/[\t\n\r"]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text);
+    }
+    lines.push(cols.join("\t"));
+  }
+  return lines.join("\n");
+}
+
+/** Printable HTML of the used range. Frozen rows sit in thead so they repeat. */
+export function sheetPrintHtml(title: string, sheet: Sheet, display: (cell: Cell) => string, gridlines: boolean): string {
+  let maxR = -1;
+  let maxC = -1;
+  for (const [key, cell] of Object.entries(sheet.cells)) {
+    if (!cell?.v && !cell?.note && !cell?.link) continue;
+    const [rs, cs] = key.split(",");
+    maxR = Math.max(maxR, Number(rs));
+    maxC = Math.max(maxC, Number(cs));
+  }
+  const textAt = (r: number, c: number): string => {
+    const cell = sheet.cells[cellKey(r, c)];
+    const raw = cell?.v || "";
+    if (raw.startsWith("=")) return display(cell || {});
+    return raw.startsWith("'") ? raw.slice(1) : raw;
+  };
+  const rowHtml = (r: number): string => {
+    let cells = "";
+    for (let c = 0; c <= maxC; c++) cells += `<td>${escXml(textAt(r, c))}</td>`;
+    return `<tr>${cells}</tr>`;
+  };
+  const freeze = Math.max(0, Math.min(sheet.freezeR || 0, maxR + 1));
+  let head = "";
+  let body = "";
+  for (let r = 0; r <= maxR; r++) {
+    if (r < freeze) head += rowHtml(r);
+    else body += rowHtml(r);
+  }
+  const caption = title ? `<h1>${escXml(title)}</h1>` : "";
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escXml(title || sheet.name)}</title><style>
+table{border-collapse:collapse} td{padding:4px 8px;vertical-align:top}
+table.grid td{border:1px solid #bdbdbd}
+thead{display:table-header-group}
+</style></head><body>${caption}<table class="${gridlines ? "grid" : ""}">${head ? `<thead>${head}</thead>` : ""}<tbody>${body}</tbody></table></body></html>`;
+}
+
 function pdfEscape(value: string): string {
   return [...value].map((ch) => (ch.charCodeAt(0) < 128 ? ch : "?")).join("").replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
 }

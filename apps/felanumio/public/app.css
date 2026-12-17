@@ -54,6 +54,7 @@ button { cursor: pointer; }
 #cell-dialog input, #cell-dialog textarea { width: 100%; box-sizing: border-box; font: inherit; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
 #cell-dialog button, .sheet-dialog button { height: 36px; padding: 0 14px; }
+#print-box iframe { width: 100%; height: 180px; border: 1px solid var(--line); background: #fff; }
 .sheet-dialog {
   position: fixed; z-index: 72; left: 50%; top: 72px; transform: translateX(-50%);
   width: min(360px, calc(100vw - 24px)); background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 16px;

@@ -39,6 +39,8 @@
           <button type="button" data-act="xlsx">Download as XLSX</button>
           <button type="button" data-act="ods">Download as ODS</button>
           <button type="button" data-act="pdf">Download as PDF</button>
+          <button type="button" data-act="tsv">Download as TSV</button>
+          <button type="button" data-act="print">Print</button>
           <button type="button" data-act="history">Version history</button>
           <button type="button" data-act="namever">Name current version</button>
         </div>
@@ -260,6 +262,15 @@
       <ul id="cf-list"></ul>
       <button type="button" id="cf-close">Close</button>
     </aside>
+    <div id="print-box" class="sheet-dialog" role="dialog" aria-label="Print" hidden>
+      <p>Print</p>
+      <label class="menu-check"><input id="print-gridlines" type="checkbox" checked> Gridlines</label>
+      <iframe id="print-frame" title="Print preview"></iframe>
+      <div class="dialog-actions">
+        <button type="button" id="print-go">Print</button>
+        <button type="button" id="print-cancel">Cancel</button>
+      </div>
+    </div>
     <div id="menu-search" role="dialog" aria-label="Search the menus" hidden>
       <input id="menu-search-q" type="text" aria-label="Search the menus" placeholder="Search the menus">
       <ul id="menu-search-list"></ul>

@@ -15,6 +15,8 @@ import {
   uniqueComments,
   bookXlsx,
   bookOds,
+  sheetPrintHtml,
+  sheetTsv,
 } from "../src/import.ts";
 import { type Book, applyBook, cellKey, emptyBook } from "../src/ot.ts";
 
@@ -218,4 +220,20 @@ test("xlsx keeps a conditional formatting rule", () => {
   assert.equal(rule?.value, 3);
   assert.equal(rule?.r2, 4);
   assert.ok(rule?.fill && rule.fill.toLowerCase() !== "#ffffff");
+});
+
+test("tsv export of a 2x2 sheet", () => {
+  const book = emptyBook();
+  book.sheets[0].cells = { "0,0": { v: "a" }, "0,1": { v: "b" }, "1,0": { v: "c" }, "1,1": { v: "d" } };
+  assert.equal(sheetTsv(book.sheets[0]), "a\tb\nc\td");
+});
+
+test("print html repeats frozen rows and keeps the used range", () => {
+  const book = emptyBook();
+  book.sheets[0].cells = { "0,0": { v: "a" }, "0,1": { v: "b" }, "1,0": { v: "c" }, "1,1": { v: "d" } };
+  book.sheets[0].freezeR = 1;
+  const html = sheetPrintHtml("Sheet", book.sheets[0], (cell) => cell.v || "", true);
+  assert.match(html, /<thead><tr><td>a<\/td><td>b<\/td><\/tr><\/thead>/);
+  assert.match(html, /<tbody><tr><td>c<\/td><td>d<\/td><\/tr><\/tbody>/);
+  assert.match(html, /class="grid"/);
 });
