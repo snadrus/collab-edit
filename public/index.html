@@ -205,6 +205,8 @@
           <div class="menu-sub">
             <button type="button" class="sub-label">Review suggested edits</button>
             <div class="menu-pop sub">
+              <button type="button" data-act="preview-accept">Preview accept all</button>
+              <button type="button" data-act="preview-reject">Preview reject all</button>
               <button type="button" data-act="accept-all">Accept all</button>
               <button type="button" data-act="reject-all">Reject all</button>
             </div>
@@ -348,6 +350,11 @@
       <button type="button" id="cell-unmerge">Unmerge cells</button>
     </div>
 
+    <div id="suggest-preview" hidden>
+      <strong id="suggest-preview-title">Preview</strong>
+      <button type="button" id="suggest-apply">Apply</button>
+      <button type="button" id="suggest-back">Back</button>
+    </div>
     <div id="print-preview" hidden>
       <strong>Print preview</strong>
       <span id="print-pages"></span>

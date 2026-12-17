@@ -16,6 +16,7 @@ import {
   insertedLength,
   paraBounds,
   paragraphStyle,
+  applyDoc,
   plainText,
   restoreDoc,
   splice,
@@ -126,6 +127,8 @@ export class Editor {
   flashSid: string | null = null;
   preview: Doc | null = null;
   previewMarks: { start: number; end: number; color: string }[] = [];
+  /** Set while a suggestion preview is showing, so version history can use preview on its own. */
+  previewSuggest: "accept" | "reject" | null = null;
   invisibles = false;
   /** Tools > Line numbers. A view preference; it is not stored in the document. */
   lineNumbers = false;
@@ -219,6 +222,7 @@ export class Editor {
   }
 
   showPreview(doc: Doc, marks: { start: number; end: number; color: string }[]): void {
+    this.previewSuggest = null;
     this.preview = doc;
     this.previewMarks = marks;
     this.paint();
@@ -228,7 +232,24 @@ export class Editor {
     if (!this.preview) return;
     this.preview = null;
     this.previewMarks = [];
+    this.previewSuggest = null;
     this.paint();
+  }
+
+  /** Show the document as it would look after accepting or rejecting every suggestion. Nothing is saved. */
+  previewResolved(accept: boolean): boolean {
+    if (this.role !== "edit") return false;
+    const ids = [...new Set(this.suggestionCards().map((card) => card.id))];
+    if (!ids.length) return false;
+    let doc = this.doc;
+    for (const id of ids) {
+      const delta = accept ? acceptDelta(doc, id) : rejectDelta(doc, id);
+      if (delta) doc = applyDoc(doc, delta);
+    }
+    this.showPreview(doc, []);
+    this.previewSuggest = accept ? "accept" : "reject";
+    if (this.screenReader) speak(accept ? "Preview of accepting every suggestion" : "Preview of rejecting every suggestion");
+    return true;
   }
 
   /** Replace the live document with `target` as one undoable forward revision. */

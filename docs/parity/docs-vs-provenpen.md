@@ -22,11 +22,11 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Toolbar | 7 | 2 | 0 |
 | Context menu (right click) | 10 | 0 | 2 |
 | Keyboard shortcuts (Google help 179738) | 44 | 1 | 1 |
-| Comments, suggestions, mentions | 9 | 2 | 2 |
+| Comments, suggestions, mentions | 10 | 2 | 1 |
 | Version history and sharing | 8 | 1 | 2 |
 | Import and export | 3 | 1 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **176** | **23** | **31** |
+| **Total (230 rows)** | **177** | **23** | **30** |
 
 ## File menu
 
@@ -285,7 +285,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Notifications for comments and mentions | Missing | No email or push notifications | M | L | collab-edit |
 | Suggesting mode (tracked insert/delete) | Have | Suggestion ops plus accept/reject cards | H | - | collab-edit |
 | Accept / reject all suggestions | Have | Tools > Review suggested edits | M | - | collab-edit |
-| Preview accept all / reject all | Missing | Not offered | L | S | collab-edit |
+| Preview accept all / reject all | Have | Tools > Review suggested edits > Preview accept all or Preview reject all shows the result. Apply keeps it and Back returns to the suggestions | L | - | collab-edit |
 | Suggested formatting changes | Partial | Text edits tracked; formatting suggestions limited | L | M | collab-edit |
 
 ## Version history and sharing
