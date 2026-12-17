@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { dateSerial, displayValue, evaluate, formulaDeps, shiftFormula, shiftFormulaStructure, type GridRead } from "../src/formula.ts";
+import { cycleRefAt, dateSerial, displayValue, evaluate, formulaDeps, shiftFormula, shiftFormulaStructure, type GridRead } from "../src/formula.ts";
 import { bookXlsx, defaultImportOptions, importBytes } from "../src/import.ts";
 import {
   type Book,
@@ -623,6 +623,19 @@ test("concurrent grid ops converge and the server tie-break matches", () => {
     revB = serverB.rev;
     assert.equal(bookEqual(serverA.book, serverB.book), true, "server " + i);
   }
+});
+
+test("F4 cycles the reference at the caret", () => {
+  const at = (formula: string, caret = formula.length) => cycleRefAt(formula, caret);
+  assert.deepEqual(at("=A1"), { text: "=$A$1", caret: 5 });
+  assert.deepEqual(at("=$A$1"), { text: "=A$1", caret: 4 });
+  assert.deepEqual(at("=A$1"), { text: "=$A1", caret: 4 });
+  assert.deepEqual(at("=$A1"), { text: "=A1", caret: 3 });
+  assert.deepEqual(at("=SUM(A1)", 7), { text: "=SUM($A$1)", caret: 9 });
+  assert.deepEqual(at("=Sheet2!B2"), { text: "=Sheet2!$B$2", caret: 12 });
+  assert.deepEqual(at("='My Sheet'!A1"), { text: "='My Sheet'!$A$1", caret: 16 });
+  assert.equal(at("=A1+B2", 3)?.text, "=$A$1+B2");
+  assert.equal(at("hello"), null);
 });
 
 test("scientific, accounting, financial, time, date time, and duration formats", () => {

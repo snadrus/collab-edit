@@ -46,6 +46,33 @@ export function formatRef(ref: Ref): string {
   return sheet + (ref.absC ? "$" : "") + indexToCol(ref.c) + (ref.absR ? "$" : "") + (ref.r + 1);
 }
 
+/** Sheets F4 order: A1, $A$1, A$1, $A1. The sheet prefix stays put. */
+export function cycleAbsolute(token: string): string {
+  const m = /^(.*?)(\$?)([A-Za-z]+)(\$?)(\d+)$/.exec(token);
+  if (!m) return token;
+  const absC = m[2] === "$";
+  const absR = m[4] === "$";
+  const nextC = !absC && !absR ? true : absC && absR ? false : !absC && absR;
+  const nextR = !absC && !absR ? true : absC && absR ? true : false;
+  return m[1] + (nextC ? "$" : "") + m[3] + (nextR ? "$" : "") + m[5];
+}
+
+/** Cycle the cell reference that contains the caret. Null when the caret is not on one. */
+export function cycleRefAt(formula: string, caret: number): { text: string; caret: number } | null {
+  if (!formula.startsWith("=")) return null;
+  const re = /(?:'(?:[^']|'')*'!|[A-Za-z_][\w.]*!)?\$?[A-Za-z]+\$?\d+/g;
+  let hit: RegExpExecArray | null = null;
+  for (let m = re.exec(formula); m; m = re.exec(formula)) {
+    if (m.index <= caret && caret <= m.index + m[0].length) {
+      hit = m;
+      break;
+    }
+  }
+  if (!hit) return null;
+  const next = cycleAbsolute(hit[0]);
+  return { text: formula.slice(0, hit.index) + next + formula.slice(hit.index + hit[0].length), caret: hit.index + next.length };
+}
+
 const CELL = /^(\$?)([A-Za-z]+)(\$?)(\d+)$/;
 
 function parseCell(token: string, sheet: string | null): Ref | null {

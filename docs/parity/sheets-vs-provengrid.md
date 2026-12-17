@@ -21,13 +21,13 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Tools, Extensions, Help | 3 | 1 | 6 |
 | Toolbar | 3 | 6 | 4 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
-| Keyboard shortcuts (Google help 181110) | 17 | 3 | 27 |
+| Keyboard shortcuts (Google help 181110) | 18 | 3 | 26 |
 | Functions (Google Sheets function list) | 24 | 2 | 4 |
 | Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 12 | 2 | 6 |
 | Comments, notes, version history, sharing | 4 | 2 | 6 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **91** | **43** | **104** |
+| **Total (238 rows)** | **92** | **43** | **103** |
 
 ## File menu
 
@@ -236,7 +236,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Alt+/ search menus | Have | Opens menu search | M | - | collab-edit |
 | Ctrl+P print / Ctrl+O open / Ctrl+S save | Partial | Ctrl+P prints and Ctrl+S saves on p2p. No Ctrl+O | M | S | collab-edit |
 | Ctrl+` show formulas | Have | Toggles formula text in the cells | L | - | collab-edit |
-| F4 toggle absolute/relative refs while editing | Missing | Not handled | M | S | collab-edit |
+| F4 toggle absolute/relative refs while editing | Have | F4 cycles the reference at the caret: A1, $A$1, A$1, $A1. A sheet prefix stays put | M | - | collab-edit |
 | Ctrl+Shift+Enter array formula | Missing | No array formulas | L | L | collab-edit |
 | Ctrl+Alt+Shift+H version history | Missing | Not handled | L | S | collab-edit |
 | Ctrl+Shift+F compact mode | Missing | Not offered | L | S | collab-edit |

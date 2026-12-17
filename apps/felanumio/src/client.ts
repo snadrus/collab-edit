@@ -3,7 +3,7 @@ import { mountOfflineChip } from "../../../src/shared/offline.ts";
 import { hostBase, routePath, shareLink, withKeptQuery } from "../../../p2p/src/host-base.ts";
 import { caretColor, selectionColor } from "../../../packages/core/src/presence.ts";
 import { hexAlpha } from "../../../packages/core/src/palette.ts";
-import { a1ToIndex, canonicalNumber, displayValue, evaluate, formatSerial, indexToCol, nowSerial, parseTyped, shiftFormula, shiftFormulaStructure, todaySerial, type GridRead } from "./formula.ts";
+import { a1ToIndex, canonicalNumber, cycleRefAt, displayValue, evaluate, formatSerial, indexToCol, nowSerial, parseTyped, shiftFormula, shiftFormulaStructure, todaySerial, type GridRead } from "./formula.ts";
 import { bookOds, bookXlsx, chartPoints, convertField, defaultImportOptions, detectSeparator, importBytes, parseDelimited, parseHtmlTable, sheetCsv, sheetPdf, sheetPrintHtml, sheetTsv, uniqueComments, type ImportOptions } from "./import.ts";
 import { type Book, type Cell, type CellStyle, type CfRule, type ChartMark, type GridOp, type Merge, type Sheet, type Validation, cellKey } from "./ot.ts";
 import { GridClient } from "./sync.ts";
@@ -1941,6 +1941,14 @@ function mount(id: string, share: string): void {
       ev.preventDefault();
       const raw = editing ? formula.value : (sheet().cells[cellKey(head.r, head.c)]?.v || "");
       fillSelection(raw);
+    } else if (ev.key === "F4" && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !ev.shiftKey) {
+      const caret = formula.selectionStart ?? formula.value.length;
+      const next = cycleRefAt(formula.value, caret);
+      if (!next) return;
+      ev.preventDefault();
+      editing = true;
+      formula.value = next.text;
+      formula.setSelectionRange(next.caret, next.caret);
     } else if (ev.key === "Enter" && suggestOpen()) {
       ev.preventDefault();
       acceptSuggest();
@@ -2751,6 +2759,7 @@ function mount(id: string, share: string): void {
       ["Select row", "Shift+Space"],
       ["Select column", "Ctrl+Space"],
       ["Edit cell", "F2"],
+      ["Absolute reference", "F4"],
       ["Row start / end", "Home / End"],
       ["Insert rows or columns", "Ctrl+Alt+="],
       ["Delete rows or columns", "Ctrl+Alt+-"],
