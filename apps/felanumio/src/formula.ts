@@ -707,6 +707,21 @@ function stdevValue(ns: number[], population: boolean): Value {
   return { t: "n", n: Math.sqrt(square / div) };
 }
 
+function dateValueOf(raw: string): Value {
+  const body = raw.trim();
+  let match = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(body);
+  let ymd: [number, number, number] | null = match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null;
+  if (!ymd) {
+    const us = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(body);
+    if (us) ymd = [Number(us[3]), Number(us[1]), Number(us[2])];
+  }
+  if (!ymd) return { t: "e", e: "#VALUE!" };
+  const [y, mo, d] = ymd;
+  const probe = new Date(Date.UTC(y, mo - 1, d));
+  if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== mo - 1 || probe.getUTCDate() !== d) return { t: "e", e: "#VALUE!" };
+  return { t: "n", n: dateSerial(y, mo, d), d: "date" };
+}
+
 function valueOfText(raw: string): Value {
   const text = raw.trim();
   if (!text) return { t: "e", e: "#VALUE!" };
@@ -1139,11 +1154,13 @@ export function evaluate(grid: GridRead, sheet: string, raw: string, stack: stri
       for (const value of values) if (truthy(value)) nTrue++;
       return { t: "b", b: nTrue % 2 === 1 };
     }
-    if (name === "ISBLANK" || name === "ISNUMBER" || name === "ISTEXT" || name === "ISERROR" || name === "ISNA") {
+    if (name === "NA") return { t: "e", e: "#N/A" };
+    if (name === "ISBLANK" || name === "ISNUMBER" || name === "ISTEXT" || name === "ISERROR" || name === "ISNA" || name === "ISLOGICAL") {
       if (!args[0]) return { t: "e", e: "#N/A" };
       const value = evalExpr(args[0], seen);
       if (name === "ISERROR") return { t: "b", b: value.t === "e" };
       if (name === "ISNA") return { t: "b", b: value.t === "e" && value.e === "#N/A" };
+      if (name === "ISLOGICAL") return { t: "b", b: value.t === "b" };
       if (value.t === "e") return value;
       if (name === "ISBLANK") return { t: "b", b: value.t === "z" };
       if (name === "ISNUMBER") return { t: "b", b: value.t === "n" };
@@ -1473,6 +1490,76 @@ export function evaluate(grid: GridRead, sheet: string, raw: string, stack: stri
       const ns = numbers(args.slice(0, -1), seen).sort((a, b) => (name === "LARGE" ? b - a : a - b));
       const at = Math.trunc(k);
       return at > ns.length ? { t: "e", e: "#NUM!" } : { t: "n", n: ns[at - 1] };
+    }
+    if (name === "CHAR") {
+      const n = oneNum();
+      if (typeof n !== "number") return n;
+      const code = Math.trunc(n);
+      if (code < 1 || code > 0x10ffff) return { t: "e", e: "#VALUE!" };
+      return { t: "s", s: String.fromCodePoint(code) };
+    }
+    if (name === "CODE") {
+      if (!args[0]) return { t: "e", e: "#VALUE!" };
+      const value = evalExpr(args[0], seen);
+      if (value.t === "e") return value;
+      const body = text(value);
+      if (!body) return { t: "e", e: "#VALUE!" };
+      return { t: "n", n: body.codePointAt(0)! };
+    }
+    if (name === "REGEXMATCH" || name === "REGEXEXTRACT" || name === "REGEXREPLACE") {
+      if (!args[0] || !args[1] || (name === "REGEXREPLACE" && !args[2])) return { t: "e", e: "#VALUE!" };
+      const source = evalExpr(args[0], seen);
+      if (source.t === "e") return source;
+      const pattern = evalExpr(args[1], seen);
+      if (pattern.t === "e") return pattern;
+      let re: RegExp;
+      try {
+        re = new RegExp(text(pattern), name === "REGEXMATCH" ? "" : "g");
+      } catch {
+        return { t: "e", e: "#VALUE!" };
+      }
+      const body = text(source);
+      if (name === "REGEXMATCH") return { t: "b", b: re.test(body) };
+      if (name === "REGEXEXTRACT") {
+        const found = new RegExp(re.source).exec(body);
+        if (!found) return { t: "e", e: "#N/A" };
+        return { t: "s", s: found[1] ?? found[0] };
+      }
+      const repl = evalExpr(args[2], seen);
+      if (repl.t === "e") return repl;
+      return { t: "s", s: body.replace(re, text(repl)) };
+    }
+    if (name === "TIME") {
+      if (args.length < 3) return { t: "e", e: "#VALUE!" };
+      const parts: number[] = [];
+      for (const arg of args.slice(0, 3)) {
+        const raw = evalExpr(arg, seen);
+        if (raw.t === "e") return raw;
+        const n = num(raw);
+        if (n == null) return { t: "e", e: "#VALUE!" };
+        parts.push(Math.trunc(n));
+      }
+      const [hh, mi, ss] = parts;
+      if (hh < 0 || mi < 0 || ss < 0) return { t: "e", e: "#NUM!" };
+      return { t: "n", n: (hh * 3600 + mi * 60 + ss) / 86400 };
+    }
+    if (name === "DATEVALUE") {
+      if (!args[0]) return { t: "e", e: "#VALUE!" };
+      const value = evalExpr(args[0], seen);
+      if (value.t === "e") return value;
+      if (value.t === "n") return { t: "n", n: Math.floor(value.n), d: "date" };
+      return dateValueOf(text(value));
+    }
+    if (name === "DAYS") {
+      if (!args[0] || !args[1]) return { t: "e", e: "#VALUE!" };
+      const end = evalExpr(args[0], seen);
+      if (end.t === "e") return end;
+      const start = evalExpr(args[1], seen);
+      if (start.t === "e") return start;
+      const a = num(end);
+      const b = num(start);
+      if (a == null || b == null) return { t: "e", e: "#VALUE!" };
+      return { t: "n", n: Math.floor(a) - Math.floor(b) };
     }
     return { t: "e", e: "#NAME?" };
   };

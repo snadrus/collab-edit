@@ -223,6 +223,32 @@ test("math and stats functions", () => {
   assert.equal(show("=LARGE(A1:A4,9)"), "#NUM!");
 });
 
+test("text, regex, and date-value functions", () => {
+  const show = (raw: string) => displayValue(evaluate(read(emptyBook()), "Sheet1", raw));
+  assert.equal(show("=CHAR(65)"), "A");
+  assert.equal(show("=CHAR(0)"), "#VALUE!");
+  assert.equal(show('=CODE("A")'), "65");
+  assert.equal(show('=CODE("")'), "#VALUE!");
+  assert.equal(show("=ISLOGICAL(TRUE)"), "TRUE");
+  assert.equal(show("=ISLOGICAL(1)"), "FALSE");
+  assert.equal(show("=NA()"), "#N/A");
+  assert.equal(show("=ISNA(NA())"), "TRUE");
+  assert.equal(show('=REGEXMATCH("abc123","\\d+")'), "TRUE");
+  assert.equal(show('=REGEXMATCH("abc","\\d+")'), "FALSE");
+  assert.equal(show('=REGEXMATCH("abc","[")'), "#VALUE!");
+  assert.equal(show('=REGEXEXTRACT("a-12-b","\\d+")'), "12");
+  assert.equal(show('=REGEXEXTRACT("id 12","id (\\d+)")'), "12");
+  assert.equal(show('=REGEXEXTRACT("abc","\\d+")'), "#N/A");
+  assert.equal(show('=REGEXREPLACE("a1b2","\\d","#")'), "a#b#");
+  assert.equal(show("=TIME(12,0,0)"), "0.5");
+  assert.equal(show("=TIME(1,30,0)"), "0.0625");
+  assert.equal(show("=TIME(-1,0,0)"), "#NUM!");
+  assert.equal(show('=DATEVALUE("2026-12-17")'), "2026-12-17");
+  assert.equal(show('=DATEVALUE("12/17/2026")'), "2026-12-17");
+  assert.equal(show('=DATEVALUE("nope")'), "#VALUE!");
+  assert.equal(show("=DAYS(DATE(2026,1,10),DATE(2026,1,1))"), "9");
+});
+
 test("new function names round-trip through xlsx", () => {
   let book = emptyBook();
   const formulas = [

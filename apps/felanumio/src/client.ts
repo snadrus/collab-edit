@@ -1328,6 +1328,10 @@ function mount(id: string, share: string): void {
     ["LARGE", "LARGE(range, k)"],
     ["SIGN", "SIGN(number)"],
     ["PI", "PI()"],
+    ["CHAR", "CHAR(code)"],
+    ["REGEXMATCH", "REGEXMATCH(text, pattern)"],
+    ["DATEVALUE", "DATEVALUE(text)"],
+    ["NA", "NA()"],
   ];
   let suggestAt = 0;
   let suggestHits: [string, string][] = [];
