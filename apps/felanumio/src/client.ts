@@ -334,6 +334,14 @@ function mount(id: string, share: string): void {
     if (!raw.startsWith("=") && format === "general") return raw;
     return displayValue(evaluate(reader(), s.name, raw, [], { r, c }), format, cell?.style?.numFmt);
   }
+  function cellLink(s: Sheet, r: number, c: number): string {
+    const cell = s.cells[cellKey(r, c)];
+    if (cell?.link) return cell.link;
+    const raw = cell?.v || "";
+    if (!raw.toUpperCase().startsWith("=HYPERLINK(")) return "";
+    const value = evaluate(reader(), s.name, raw, [], { r, c });
+    return value.t === "s" && value.link ? value.link : "";
+  }
   /** Sheets default alignment: numbers and dates right, TRUE/FALSE centered, text left; an explicit align wins. */
   function cellAlign(s: Sheet, r: number, c: number): "left" | "center" | "right" {
     const cell = s.cells[cellKey(r, c)];
@@ -594,7 +602,7 @@ function mount(id: string, share: string): void {
         if (text) {
           texts.push(text);
           const style = cell?.style;
-          const nextColor = style?.color || (cell?.link ? "#0563c1" : "#202124");
+          const nextColor = style?.color || (cellLink(s, r, c) ? "#0563c1" : "#202124");
           const nextFont = `${style?.i ? "italic " : ""}${style?.b ? "700 " : ""}13px Roboto, sans-serif`;
           const nextAlign = cellAlign(s, r, c);
           if (nextColor !== color) {
@@ -672,7 +680,7 @@ function mount(id: string, share: string): void {
       const text = editing && r === head.r && c === head.c ? formula.value : shown(s, r, c);
       if (text) {
         lastPainted.push(text);
-        ctx.fillStyle = cell?.style?.color || (cell?.link ? "#0563c1" : "#202124");
+        ctx.fillStyle = cell?.style?.color || (cellLink(s, r, c) ? "#0563c1" : "#202124");
         ctx.font = `${cell?.style?.i ? "italic " : ""}${cell?.style?.b ? "700 " : ""}13px Roboto, sans-serif`;
         ctx.textAlign = cellAlign(s, r, c);
         ctx.textBaseline = "middle";
@@ -1380,6 +1388,7 @@ function mount(id: string, share: string): void {
     ["QUARTILE", "QUARTILE(range, quart)"],
     ["SIGN", "SIGN(number)"],
     ["PI", "PI()"],
+    ["HYPERLINK", "HYPERLINK(url, label)"],
     ["RAND", "RAND()"],
     ["RANDBETWEEN", "RANDBETWEEN(low, high)"],
     ["CHAR", "CHAR(code)"],
@@ -1678,7 +1687,7 @@ function mount(id: string, share: string): void {
     if (cell.edge) return;
     const s = sheet();
     const same = head.r === cell.r && head.c === cell.c;
-    const link = s.cells[cellKey(cell.r, cell.c)]?.link;
+    const link = cellLink(s, cell.r, cell.c);
     if (same && link) {
       follow(link);
       return;
@@ -1743,7 +1752,7 @@ function mount(id: string, share: string): void {
       formula.focus();
       return;
     }
-    const link = s.cells[cellKey(cell.r, cell.c)]?.link;
+    const link = cellLink(s, cell.r, cell.c);
     if (link && !ev.shiftKey && (ev.ctrlKey || ev.metaKey || (head.r === cell.r && head.c === cell.c))) {
       follow(link);
       return;
@@ -3526,7 +3535,7 @@ function mount(id: string, share: string): void {
     },
     style: (r: number, c: number) => sheet().cells[cellKey(r, c)]?.style || null,
     note: (r: number, c: number) => sheet().cells[cellKey(r, c)]?.note || "",
-    link: (r: number, c: number) => sheet().cells[cellKey(r, c)]?.link || "",
+    link: (r: number, c: number) => cellLink(sheet(), r, c),
     freeze: () => ({ r: sheet().freezeR, c: sheet().freezeC }),
     colWidth: (c: number) => colW(sheet(), c),
     rowHeight: (r: number) => rowH(sheet(), r),

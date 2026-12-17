@@ -381,6 +381,12 @@ test("RAND stays fixed for one calculation and RANDBETWEEN stays in range", () =
   assert.equal(show("=RANDBETWEEN(4,4)"), "4");
   assert.equal(show("=RANDBETWEEN(3,1)"), "#NUM!");
   assert.equal(show("=RANDBETWEEN(1)"), "#VALUE!");
+  assert.equal(show('=HYPERLINK("https://example.com","Docs")'), "Docs");
+  assert.equal(show('=HYPERLINK("https://example.com")'), "https://example.com");
+  assert.equal(show('=HYPERLINK("")'), "#VALUE!");
+  const linked = evaluate(read(emptyBook()), "Sheet1", '=HYPERLINK("https://example.com","Docs")');
+  assert.equal(linked.t, "s");
+  if (linked.t === "s") assert.equal(linked.link, "https://example.com");
   for (let i = 0; i < 20; i++) {
     const roll = evaluate(read(emptyBook()), "Sheet1", "=RANDBETWEEN(1,6)");
     assert.equal(roll.t, "n");
@@ -501,6 +507,7 @@ test("new function names round-trip through xlsx", () => {
     "=ADDRESS(1,1)",
     "=RAND()",
     "=RANDBETWEEN(1,6)",
+    '=HYPERLINK("https://example.com","Docs")',
   ];
   formulas.forEach((v, i) => {
     book = put(book, "Sheet1", i, 2, v);

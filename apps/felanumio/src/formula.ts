@@ -9,7 +9,7 @@ export interface Ref {
 export type Value =
   /** `d` marks a date/time serial (TODAY, NOW, DATE and date ± days) so it displays as a date, like Sheets. */
   | { t: "n"; n: number; d?: "date" | "datetime" }
-  | { t: "s"; s: string }
+  | { t: "s"; s: string; link?: string }
   | { t: "b"; b: boolean }
   | { t: "e"; e: string }
   | { t: "z" };
@@ -2228,6 +2228,20 @@ export function evaluate(grid: GridRead, sheet: string, raw: string, stack: stri
       const area = referenceBox({ k: "call", name, args }, seen);
       if ("t" in area) return area;
       return evalRef({ sheet: area.sheet, r: area.r1, c: area.c1, absR: false, absC: false }, seen);
+    }
+    if (name === "HYPERLINK") {
+      if (!args[0]) return { t: "e", e: "#VALUE!" };
+      const target = evalExpr(args[0], seen);
+      if (target.t === "e") return target;
+      const href = text(target).trim();
+      if (!href) return { t: "e", e: "#VALUE!" };
+      let label = href;
+      if (args[1]) {
+        const nameText = evalExpr(args[1], seen);
+        if (nameText.t === "e") return nameText;
+        label = text(nameText);
+      }
+      return { t: "s", s: label, link: href };
     }
     if (name === "RAND") return { t: "n", n: nextRand() };
     if (name === "RANDBETWEEN") {
