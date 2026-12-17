@@ -556,6 +556,7 @@ function mountEditor(id: string, shareToken = ""): void {
       else if (name === "header") openMargin("header");
       else if (name === "footer") openMargin("footer");
       else if (name === "alt") openAltAtCaret();
+      else if (name === "discuss") openDiscussion();
     },
     onAt: (query) => chrome.syncAt(query),
     atKey: (e) => chrome.atKey(e),
@@ -2358,6 +2359,31 @@ function mountEditor(id: string, shareToken = ""): void {
       editor.setFootnote(index, area.value);
       closeDialog();
     });
+  }
+
+  function openDiscussion(): void {
+    const at = Math.min(editor.anchor, editor.head);
+    let found = "";
+    for (const thread of editor.threads) {
+      if (editor.commentSpans(thread.id).some((span) => at >= span.start && at <= span.end)) {
+        found = thread.id;
+        break;
+      }
+    }
+    const card = found ? document.querySelector(`#notes .note[data-thread="${CSS.escape(found)}"]`) as HTMLElement | null : null;
+    if (!card) {
+      toast("No comment here");
+      if (editor.screenReader) speak("No comment here");
+      return;
+    }
+    card.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const focus = card.querySelector<HTMLElement>("textarea, button, input");
+    if (focus) focus.focus();
+    else {
+      card.tabIndex = -1;
+      card.focus();
+    }
+    if (editor.screenReader) speak("Comment");
   }
 
   function openAltAtCaret(): void {

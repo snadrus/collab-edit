@@ -21,12 +21,12 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Extensions and Help | 1 | 1 | 2 |
 | Toolbar | 7 | 2 | 0 |
 | Context menu (right click) | 9 | 1 | 2 |
-| Keyboard shortcuts (Google help 179738) | 42 | 0 | 4 |
+| Keyboard shortcuts (Google help 179738) | 43 | 0 | 3 |
 | Comments, suggestions, mentions | 8 | 2 | 3 |
 | Version history and sharing | 8 | 1 | 2 |
 | Import and export | 3 | 1 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **169** | **22** | **39** |
+| **Total (230 rows)** | **170** | **22** | **38** |
 
 ## File menu
 
@@ -238,7 +238,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Ctrl+Shift+F compact mode | Have | Ctrl+Shift+F toggles compact mode, the same as View > Compact | L | - | collab-edit |
 | Alt+/ search menus | Have | editor.ts | M | - | collab-edit |
 | Ctrl+Alt+M insert comment | Have | editor.ts | H | - | collab-edit |
-| Ctrl+Alt+Shift+A open discussion thread | Missing | No handler | L | S | collab-edit |
+| Ctrl+Alt+Shift+A open discussion thread | Have | Ctrl+Alt+Shift+A scrolls to the comment at the caret and moves focus into it | L | - | collab-edit |
 | Ctrl+Alt+F footnote | Have | editor.ts | L | - | collab-edit |
 | Ctrl+Enter page break | Have | editor.ts | M | - | collab-edit |
 | Ctrl+Shift+C word count | Have | editor.ts | L | - | collab-edit |
