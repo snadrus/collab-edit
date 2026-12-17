@@ -2,7 +2,7 @@ import { hostBase, routePath, shareLink, withKeptQuery } from "../../p2p/src/hos
 import type { Command } from "../shared/commands.ts";
 import type { Role } from "../shared/access.ts";
 import type { Heading } from "../shared/doc.ts";
-import { BULLET_GLYPHS, docIsSigned, restoreDoc, snapshotDoc } from "../shared/doc.ts";
+import { BULLET_GLYPHS, docIsSigned, plainText, restoreDoc, snapshotDoc } from "../shared/doc.ts";
 import {
   canonicalUnsigned,
   chainIdFor,
@@ -420,6 +420,7 @@ function mountEditor(id: string, shareToken = ""): void {
     styleAt: (index: number) => editor.styleAt(index),
     paraAt: (index: number) => editor.paraAt(index),
     previewMarks: () => editor.previewMarks.map((mark) => ({ start: mark.start, end: mark.end })),
+    previewText: () => editor.preview ? plainText(editor.preview) : null,
     toggleBold: () => editor.toggleMark("b"),
     dirty: () => editor.dirty(),
     /** The doc as this client sees it (unacked edits included), for a guest's "Save a copy" while the owner is away. */
@@ -795,6 +796,8 @@ function mountEditor(id: string, shareToken = ""): void {
     lookup: () => openLookup(),
     "accept-all": () => editor.acceptAllSuggestions(),
     "reject-all": () => editor.rejectAllSuggestions(),
+    "preview-accept": () => showSuggestPreview(true),
+    "preview-reject": () => showSuggestPreview(false),
     compare: () => openCompare(),
     watermark: () => openWatermark(),
     chart: () => openChart(),
@@ -1470,6 +1473,35 @@ function mountEditor(id: string, shareToken = ""): void {
     openDialog("Special characters", wrap);
     window.setTimeout(() => search.focus(), 0);
   }
+
+  function showSuggestPreview(accept: boolean): void {
+    if (!editor.previewResolved(accept)) {
+      toast("No suggestions");
+      return;
+    }
+    const bar = document.querySelector("#suggest-preview") as HTMLElement;
+    (document.querySelector("#suggest-preview-title") as HTMLElement).textContent = accept
+      ? "Preview of accepting every suggestion"
+      : "Preview of rejecting every suggestion";
+    bar.hidden = false;
+  }
+
+  function hideSuggestPreview(): void {
+    editor.exitPreview();
+    (document.querySelector("#suggest-preview") as HTMLElement).hidden = true;
+  }
+
+  document.querySelector("#suggest-back")!.addEventListener("click", () => {
+    hideSuggestPreview();
+    editor.focus();
+  });
+  document.querySelector("#suggest-apply")!.addEventListener("click", () => {
+    const accept = editor.previewSuggest !== "reject";
+    hideSuggestPreview();
+    if (accept) editor.acceptAllSuggestions();
+    else editor.rejectAllSuggestions();
+    editor.focus();
+  });
 
   function openHelp(): void {
     const wrap = document.createElement("div");

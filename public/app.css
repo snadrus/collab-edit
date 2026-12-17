@@ -651,7 +651,7 @@ body.phone-fit #pages, body.phone-fit .page { touch-action: manipulation; }
   .share { padding: 0 12px; }
 }
 
-#print-preview, #trash-banner {
+#print-preview, #trash-banner, #suggest-preview {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -659,7 +659,8 @@ body.phone-fit #pages, body.phone-fit .page { touch-action: manipulation; }
   background: white;
   border-bottom: 1px solid var(--line);
 }
-#print-preview { position: sticky; top: 0; z-index: 40; }
+#print-preview, #suggest-preview { position: sticky; top: 0; z-index: 40; }
+#suggest-preview { flex-wrap: wrap; }
 body.print-preview .topbar,
 body.print-preview .menubar,
 body.print-preview .toolbar,
@@ -674,15 +675,15 @@ body.print-preview #mode-banner,
 body.print-preview #sign-banner { display: none !important; }
 body.print-preview { background: #e8eaed; }
 body.print-preview #scroll { background: #e8eaed; }
-#print-preview button, #trash-banner button, #tabs button.tab, .char-grid button, .share-links button {
+#print-preview button, #suggest-preview button, #trash-banner button, #tabs button.tab, .char-grid button, .share-links button {
   border: 0;
   background: transparent;
   border-radius: 4px;
   height: 32px;
   padding: 0 10px;
 }
-#print-preview button:hover, #trash-banner button:hover, #tabs button.tab:hover, .char-grid button:hover, .share-links button:hover { background: var(--hover); }
-#print-preview #print-go, #trash-banner #trash-restore { background: var(--blue); color: white; }
+#print-preview button:hover, #suggest-preview button:hover, #trash-banner button:hover, #tabs button.tab:hover, .char-grid button:hover, .share-links button:hover { background: var(--hover); }
+#print-preview #print-go, #suggest-preview #suggest-apply, #trash-banner #trash-restore { background: var(--blue); color: white; }
 #print-preview #print-go:hover, #trash-banner #trash-restore:hover { background: var(--blue-hover); }
 #tabs {
   display: flex;
