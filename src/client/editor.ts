@@ -2857,14 +2857,17 @@ export class Editor {
     if (!this.navChord) return false;
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
     const level = plain && e.key.toLowerCase() === "h" ? 0 : plain && /^[1-6]$/.test(e.key) ? Number(e.key) : -1;
-    if (level < 0) {
+    const letter = plain ? e.key.toLowerCase() : "";
+    const kind = ({ o: "list", i: "item", l: "link", b: "bookmark", c: "comment", g: "graphic" } as Record<string, "list" | "item" | "link" | "bookmark" | "comment" | "graphic">)[letter];
+    if (level < 0 && !kind) {
       this.navChord = null;
       return false;
     }
     const dir = this.navChord;
     this.navChord = null;
     e.preventDefault();
-    this.jumpHeading(dir, level);
+    if (kind) this.jumpNav(dir, kind);
+    else this.jumpHeading(dir, level);
     return true;
   }
 
@@ -2879,6 +2882,67 @@ export class Editor {
     this.setSelection(target.index, target.index);
     this.revealCaret();
     if (this.screenReader) speak(target.text);
+  }
+
+  /** Ctrl+Alt+N/P then a letter. The letters match the current Google Docs list. */
+  private jumpNav(dir: "next" | "prev", kind: "list" | "item" | "link" | "bookmark" | "comment" | "graphic"): void {
+    const points = this.navPoints(kind);
+    const covers = (index: number): boolean => {
+      if (kind === "list" || kind === "item") {
+        const bounds = paraBounds(this.doc, index);
+        return this.head >= bounds.start && this.head <= bounds.end;
+      }
+      if (kind === "link") {
+        const url = this.doc.styles[index]?.link;
+        let end = index;
+        while (end < this.doc.text.length && this.doc.styles[end]?.link === url) end++;
+        return this.head >= index && this.head < end;
+      }
+      if (kind === "comment") return this.commentSpans().some((span) => span.start === index && this.head >= span.start && this.head <= span.end);
+      return this.head === index;
+    };
+    const target = dir === "next"
+      ? points.find((point) => point.index > this.head && !covers(point.index))
+      : [...points].reverse().find((point) => point.index < this.head && !covers(point.index));
+    const label = kind === "item" ? "list item" : kind === "graphic" ? "image" : kind;
+    if (!target) {
+      if (this.screenReader) speak("No " + label);
+      return;
+    }
+    this.setSelection(target.index, target.index);
+    this.revealCaret();
+    if (this.screenReader) speak(label);
+  }
+
+  private navPoints(kind: "list" | "item" | "link" | "bookmark" | "comment" | "graphic"): { index: number }[] {
+    const tab = this.currentTab();
+    const out: { index: number }[] = [];
+    if (kind === "list" || kind === "item") {
+      let at = tab.from;
+      let inList = false;
+      while (at < tab.end && at < this.doc.text.length) {
+        const bounds = paraBounds(this.doc, at);
+        const listed = !!paragraphStyle(this.doc, at).list;
+        if (kind === "item" && listed) out.push({ index: bounds.start });
+        if (kind === "list" && listed && !inList) out.push({ index: bounds.start });
+        inList = listed;
+        at = bounds.end + 1;
+      }
+      return out;
+    }
+    if (kind === "comment") {
+      for (const span of this.commentSpans()) {
+        if (span.start >= tab.from && span.start < tab.end) out.push({ index: span.start });
+      }
+      return out;
+    }
+    for (let i = tab.from; i < tab.end && i < this.doc.text.length; i++) {
+      const style = this.doc.styles[i];
+      if (kind === "link" && style?.link && this.doc.styles[i - 1]?.link !== style.link) out.push({ index: i });
+      if (kind === "bookmark" && style?.bm) out.push({ index: i });
+      if (kind === "graphic" && (style?.embed === "img" || style?.embed === "draw")) out.push({ index: i });
+    }
+    return out;
   }
 
   headings(): { index: number; level: number; text: string; bm: string }[] {

@@ -18,15 +18,15 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Insert menu | 24 | 2 | 4 |
 | Format menu | 25 | 1 | 6 |
 | Tools menu | 6 | 4 | 4 |
-| Extensions and Help | 1 | 1 | 2 |
+| Extensions and Help | 1 | 2 | 1 |
 | Toolbar | 7 | 2 | 0 |
 | Context menu (right click) | 10 | 0 | 2 |
-| Keyboard shortcuts (Google help 179738) | 43 | 0 | 3 |
+| Keyboard shortcuts (Google help 179738) | 43 | 1 | 2 |
 | Comments, suggestions, mentions | 9 | 2 | 2 |
 | Version history and sharing | 8 | 1 | 2 |
 | Import and export | 3 | 1 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **174** | **22** | **34** |
+| **Total (230 rows)** | **174** | **24** | **32** |
 
 ## File menu
 
@@ -186,7 +186,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Add-ons (get / manage) | Partial | Extensions > Add-ons is a stub | L | L | collab-edit |
 | Apps Script | Missing | No scripting | L | L | collab-edit |
 | Help > Search the menus | Have | Help > Search the menus, Alt+/ | M | - | collab-edit |
-| Help > Help / Training / Updates / Report a problem | Missing | No help center links | L | S | collab-edit |
+| Help > Help / Training / Updates / Report a problem | Partial | Help > Help opens a short guide to the jumps ProvenPen has. Training, updates, and reporting a problem are not separate pages | L | S | collab-edit |
 
 ## Toolbar
 
@@ -261,7 +261,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Ctrl+Left / Right word jump, Ctrl+Up / Down paragraph | Have | editor.ts | H | - | collab-edit |
 | Home / End / Ctrl+Home / Ctrl+End / PageUp / PageDown (+Shift) | Have | editor.ts | H | - | collab-edit |
 | Ctrl+Alt+N/P then H (next/previous heading) and 1-6 | Have | Ctrl+Alt+N or P, then H or 1-6, moves the caret to the next or previous heading | M | - | collab-edit |
-| Ctrl+Alt+N/P then L, I, O, K, B, M, C, G (lists, items, links, bookmarks, comments, image, misspellings) | Missing | No navigation chords | L | M | collab-edit |
+| Ctrl+Alt+N/P then L, I, O, K, B, M, C, G (lists, items, links, bookmarks, comments, image, misspellings) | Partial | Ctrl+Alt+N or P, then O list, I list item, L link, B bookmark, C comment, or G image. Misspellings stay on Ctrl+' and Ctrl+;. the current Google list does not use K or M for those jumps | L | - | collab-edit |
 | Ctrl+Alt+Shift+T / D table navigation chords | Missing | No handler | L | M | collab-edit |
 | Tab / Shift+Tab move between table cells | Have | editor.ts | H | - | collab-edit |
 | Ctrl+Alt+O, Ctrl+Alt+Shift+O header and footer move / edit | Have | Ctrl+Alt+O opens the header and Ctrl+Alt+Shift+O opens the footer | L | - | collab-edit |
