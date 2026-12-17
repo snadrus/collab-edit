@@ -2163,19 +2163,38 @@ function mount(id: string, share: string): void {
       closeCellDialog();
     }
   });
+  const ERROR_TIP: Record<string, string> = {
+    "#DIV/0!": "Division by zero.",
+    "#N/A": "Value is not available.",
+    "#NAME?": "Unknown function or name.",
+    "#VALUE!": "Wrong kind of argument.",
+    "#REF!": "Invalid reference.",
+    "#NUM!": "Number is out of range.",
+    "#CYCLE!": "Circular reference.",
+  };
+  function errorTip(s: Sheet, r: number, c: number): string {
+    const raw = s.cells[cellKey(r, c)]?.v || "";
+    if (!raw.startsWith("=")) return "";
+    return ERROR_TIP[shown(s, r, c)] || "";
+  }
   canvas.addEventListener("mousemove", (ev) => {
     const pop = document.querySelector("#note-pop") as HTMLElement;
     const rect = canvas.getBoundingClientRect();
     const cell = hit(ev.clientX - rect.left, ev.clientY - rect.top);
     const note = cell.edge ? "" : sheet().cells[cellKey(cell.r, cell.c)]?.note || "";
-    if (!note) {
+    const tip = note || (cell.edge ? "" : errorTip(sheet(), cell.r, cell.c));
+    pop.classList.toggle("error", !note && !!tip);
+    if (!tip) {
       pop.hidden = true;
       return;
     }
     pop.hidden = false;
-    pop.textContent = note;
-    pop.style.left = Math.max(8, Math.min(ev.clientX + 12, window.innerWidth - 220)) + "px";
+    pop.textContent = tip;
+    pop.style.left = Math.max(8, Math.min(ev.clientX + 12, window.innerWidth - 260)) + "px";
     pop.style.top = Math.max(8, Math.min(ev.clientY + 12, window.innerHeight - 72)) + "px";
+  });
+  canvas.addEventListener("mouseleave", () => {
+    (document.querySelector("#note-pop") as HTMLElement).hidden = true;
   });
   document.querySelector("#paint")!.addEventListener("click", () => {
     const button = document.querySelector("#paint")!;

@@ -51,6 +51,7 @@ button { cursor: pointer; }
 #cell-menu button { display: block; width: 100%; text-align: left; height: 36px; border: 0; background: transparent; border-radius: 4px; padding: 0 12px; }
 #cell-menu button:hover { background: var(--hover); }
 #note-pop { position: fixed; z-index: 48; max-width: 240px; background: #fff8d6; border: 1px solid #f0d060; border-radius: 6px; padding: 8px 10px; box-shadow: var(--shadow); }
+#note-pop.error { background: #fff; border-color: #d93025; color: #202124; }
 #cell-dialog {
   position: fixed; z-index: 72; left: 50%; top: 72px; transform: translateX(-50%);
   width: min(360px, calc(100vw - 24px)); background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 16px;

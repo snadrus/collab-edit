@@ -22,12 +22,12 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Toolbar | 3 | 6 | 4 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
 | Keyboard shortcuts (Google help 181110) | 17 | 3 | 27 |
-| Functions (Google Sheets function list) | 23 | 2 | 5 |
+| Functions (Google Sheets function list) | 24 | 1 | 5 |
 | Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 11 | 3 | 6 |
 | Comments, notes, version history, sharing | 4 | 2 | 6 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **87** | **45** | **106** |
+| **Total (238 rows)** | **88** | **44** | **106** |
 
 ## File menu
 
@@ -275,7 +275,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Web / Google: IMPORTRANGE, IMPORTHTML, IMPORTXML, GOOGLEFINANCE, GOOGLETRANSLATE | Missing | Not in formula.ts; IMPORTRANGE could map to another ProvenGrid book | L | L | collab-edit |
 | HYPERLINK, IMAGE, SPARKLINE | Missing | Not in formula.ts | M | M | collab-edit |
 | Cross-sheet references (Sheet2!A1) | Have | formula.ts | H | - | collab-edit |
-| Error values (#REF!, #DIV/0!, #N/A, #NAME?, #VALUE!) | Partial | Basic error strings; no error tooltip on the cell | M | S | collab-edit |
+| Error values (#REF!, #DIV/0!, #N/A, #NAME?, #VALUE!) | Have | The cell shows the error, and hovering it explains #DIV/0!, #N/A, #NAME?, #VALUE!, #REF!, #NUM!, and #CYCLE! | M | - | collab-edit |
 
 ## Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot
 
