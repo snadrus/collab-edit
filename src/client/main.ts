@@ -760,6 +760,9 @@ function mountEditor(id: string, shareToken = ""): void {
     preferences: () => openPreferences(),
     addons: () => openDialog("Add-ons", "ProvenPen does not run third-party add-ons or scripts."),
     "menu-search": () => openMenuSearch(),
+    "mode-edit": () => editor.setMode("edit"),
+    "mode-suggest": () => editor.setMode("suggest"),
+    "mode-view": () => editor.setMode("view"),
     undo: () => editor.undo(),
     redo: () => editor.redo(),
     cut: () => {
@@ -849,6 +852,10 @@ function mountEditor(id: string, shareToken = ""): void {
 
   document.querySelector("#undo")!.addEventListener("click", () => editor.undo());
   document.querySelector("#redo")!.addEventListener("click", () => editor.redo());
+  document.querySelector("#mode")!.addEventListener("change", (ev) => {
+    const value = (ev.target as HTMLSelectElement).value;
+    if (value === "edit" || value === "suggest" || value === "view") editor.setMode(value);
+  });
   document.querySelector("#bold")!.addEventListener("click", () => editor.toggleMark("b"));
   document.querySelector("#italic")!.addEventListener("click", () => editor.toggleMark("i"));
   document.querySelector("#underline")!.addEventListener("click", () => editor.toggleMark("u"));
@@ -1683,7 +1690,18 @@ function mountEditor(id: string, shareToken = ""): void {
   function syncMode(): void {
     const mode = editor.mode;
     const select = document.querySelector("#mode") as HTMLSelectElement | null;
-    if (select && select.value !== mode) select.value = mode;
+    const label = mode === "suggest" ? "Suggesting" : mode === "view" ? "Viewing" : "Editing";
+    if (select) {
+      if (select.value !== mode) select.value = mode;
+      select.setAttribute("aria-label", label);
+    }
+    for (const [act, on] of [
+      ["mode-edit", mode === "edit"],
+      ["mode-suggest", mode === "suggest"],
+      ["mode-view", mode === "view"],
+    ] as const) {
+      document.querySelector(`[data-act="${act}"]`)?.setAttribute("aria-pressed", on ? "true" : "false");
+    }
     const banner = document.querySelector("#mode-banner") as HTMLElement | null;
     if (!banner) return;
     banner.hidden = mode === "edit";
@@ -2866,11 +2884,10 @@ function bindMenus(editor: Editor, actions: Record<string, () => void>): void {
     toolbar.classList.remove("overflow-start", "overflow-end");
     if (!phoneUi() || toolbar.clientWidth <= 0) return;
     tbOverflow.hidden = false;
+    // The mode menu stays in More tools so the phone toolbar keeps bold, italic, and undo on screen.
+    const mode = document.getElementById("mode");
+    if (mode) tbMorePop.append(mode);
     const fits = () => toolbar.scrollWidth <= toolbar.clientWidth + 1;
-    if (fits()) {
-      tbOverflow.hidden = true;
-      return;
-    }
     let guard = 40;
     while (!fits() && guard--) {
       const vis = [...toolbar.children].filter((el) => el !== tbOverflow && getComputedStyle(el).display !== "none") as HTMLElement[];

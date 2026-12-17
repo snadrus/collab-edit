@@ -366,7 +366,7 @@ body.compact .menubar, body.compact .toolbar { display: none; }
   z-index: 4;
 }
 .image-handle.rot { width: 10px; height: 10px; border-radius: 50%; cursor: grab; }
-#mode { margin-left: 8px; }
+#mode { margin-left: 8px; border: 1px solid var(--line); background: #fff; font-weight: 550; max-width: none; }
 #mode-banner { text-align: center; font-size: 13px; padding: 4px 12px; background: #e6f4ea; color: #137333; }
 #mode-banner.viewing { background: #f1f3f4; color: #3c4043; }
 #sign-banner { text-align: center; font-size: 13px; padding: 4px 12px; background: #fbf6e8; color: #7a6220; border-bottom: 1px solid #C9A227; }
@@ -693,6 +693,7 @@ body.phone-fit .menubar { overflow-x: auto; scrollbar-width: none; }
   .toolbar > * { flex: none; }
   .toolbar .icon { width: 40px; height: 40px; }
   .toolbar select { height: 40px; max-width: 120px; }
+  .toolbar-more-pop #mode { margin-left: 0; height: 40px; max-width: none; min-width: 140px; font-weight: 550; }
   .toolbar #zoom { display: none; } /* reflowed to the screen: zoom does nothing on a phone */
   /* Bold / italic / underline stay next to undo/redo on the first screen. */
   .toolbar #undo, .toolbar #redo { order: -3; }
