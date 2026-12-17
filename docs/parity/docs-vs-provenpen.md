@@ -12,7 +12,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 
 | Section | Have | Partial | Missing |
 |---|---:|---:|---:|
-| File menu | 13 | 7 | 8 |
+| File menu | 14 | 6 | 8 |
 | Edit menu | 6 | 0 | 1 |
 | View menu | 8 | 0 | 2 |
 | Insert menu | 23 | 2 | 5 |
@@ -26,7 +26,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Version history and sharing | 5 | 3 | 3 |
 | Import and export | 2 | 2 | 1 |
 | Offline, mobile web, accessibility | 6 | 3 | 0 |
-| **Total (230 rows)** | **141** | **33** | **56** |
+| **Total (230 rows)** | **142** | **32** | **56** |
 
 ## File menu
 
@@ -35,7 +35,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | New document | Have | File > New; p2p shim POST /api/docs (p2p/src/boot.ts) | H | - | collab-edit |
 | New from template / template gallery | Missing | No template gallery; blank only | L | M | collab-edit |
 | Open (file picker of existing docs) | Partial | File > Open / Import opens a local file; picking another doc happens in ProvenStorage | M | S | filecoin-folders/Gelato |
-| Make a copy | Partial | File > Make a copy (main.ts); on p2p the shim has no copy route, so it needs a check in p2p/src/boot.ts | M | S | collab-edit |
+| Make a copy | Have | File > Make a copy opens a new document with the current text. On p2p the copy is a new room | M | - | collab-edit |
 | Share > Share with others | Partial | openShare (main.ts:1257) only copies a link with owner params removed; no per-person roles (separate design) | H | L | collab-edit |
 | Share > Publish to web | Missing | No public read-only render URL; a ProvenStorage public share link covers part of this | L | M | filecoin-folders/Gelato |
 | Email > Email this file / Email collaborators | Missing | No email integration | L | M | collab-edit |
