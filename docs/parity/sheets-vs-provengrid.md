@@ -23,11 +23,11 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
 | Keyboard shortcuts (Google help 181110) | 17 | 3 | 27 |
 | Functions (Google Sheets function list) | 17 | 5 | 8 |
-| Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 9 | 4 | 6 |
+| Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 10 | 4 | 6 |
 | Comments, notes, version history, sharing | 4 | 2 | 6 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **79** | **49** | **110** |
+| **Total (238 rows)** | **80** | **49** | **109** |
 
 ## File menu
 
@@ -288,7 +288,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Data validation: dropdown list | Have | Data > Data validation writes a list, and the cell dropdown picks from it | H | - | collab-edit |
 | Data validation: list from range, number, date, text, checkbox, custom formula | Partial | List from a range and checkbox are in the editor. Number, date, text, and custom formula are not | M | M | collab-edit |
 | Data validation: invalid-data warning / reject | Have | The editor chooses reject or warning | M | - | collab-edit |
-| Basic filter (header dropdowns, filter by value / condition) | Missing | Not offered | H | L | collab-edit |
+| Basic filter (header dropdowns, filter by value / condition) | Have | Data > Create a filter adds header dropdowns. Each column can hide values or keep rows greater than, less than, or containing a phrase | H | - | collab-edit |
 | Filter views (per-user) | Missing | Not offered | M | L | collab-edit |
 | Sort range A-Z / Z-A | Have | Data > Sort range, one undo step, header row optional | H | - | collab-edit |
 | Freeze rows / columns | Have | Format > Freeze up to here; freezeR/freezeC render (ot.ts) | H | - | collab-edit |

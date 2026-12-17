@@ -238,11 +238,23 @@ function mount(id: string, share: string): void {
   let brush: CellStyle | null = null;
   let filterOn = false;
   const filterAllow = new Map<number, Set<string>>();
+  const filterCond = new Map<number, { op: "gt" | "lt" | "contains"; text: string }>();
   function rowPassesFilter(s: Sheet, r: number): boolean {
     if (!filterOn || r === 0) return true;
-    for (const [col, allow] of filterAllow) {
+    const cols = new Set<number>([...filterAllow.keys(), ...filterCond.keys()]);
+    for (const col of cols) {
       const v = s.cells[cellKey(r, col)]?.v || "";
-      if (!allow.has(v)) return false;
+      const allow = filterAllow.get(col);
+      if (allow && !allow.has(v)) return false;
+      const cond = filterCond.get(col);
+      if (!cond) continue;
+      if (cond.op === "contains") {
+        if (!v.toLowerCase().includes(cond.text.toLowerCase())) return false;
+      } else {
+        const n = canonicalNumber(v);
+        const target = canonicalNumber(cond.text);
+        if (n == null || target == null || (cond.op === "gt" ? n <= target : n >= target)) return false;
+      }
     }
     return true;
   }
@@ -250,6 +262,7 @@ function mount(id: string, share: string): void {
     if (!filterOn) return "";
     const parts: string[] = [];
     for (const [col, allow] of filterAllow) parts.push(col + "=" + [...allow].sort().join("|"));
+    for (const [col, cond] of filterCond) parts.push(col + cond.op + cond.text);
     return parts.join(";");
   }
 
@@ -837,15 +850,42 @@ function mount(id: string, share: string): void {
     }
     const allow = filterAllow.get(col);
     pop.replaceChildren();
+    const cond = filterCond.get(col);
+    const condRow = document.createElement("label");
+    const condOp = document.createElement("select");
+    condOp.setAttribute("aria-label", "Filter condition");
+    for (const [value, name] of [["", "No condition"], ["gt", "Greater than"], ["lt", "Less than"], ["contains", "Text contains"]] as const) {
+      const opt = document.createElement("option");
+      opt.value = value;
+      opt.textContent = name;
+      condOp.append(opt);
+    }
+    condOp.value = cond?.op || "";
+    const condText = document.createElement("input");
+    condText.type = "text";
+    condText.placeholder = "Value";
+    condText.setAttribute("aria-label", "Condition value");
+    condText.value = cond?.text || "";
+    const applyCond = () => {
+      const op = condOp.value as "gt" | "lt" | "contains" | "";
+      const text = condText.value.trim();
+      if (!op || !text) filterCond.delete(col);
+      else filterCond.set(col, { op, text });
+      paint();
+    };
+    condOp.addEventListener("change", applyCond);
+    condText.addEventListener("input", applyCond);
+    condRow.append(condOp, condText);
     const all = document.createElement("button");
     all.type = "button";
     all.textContent = "Show all";
     all.addEventListener("click", () => {
       filterAllow.delete(col);
+      filterCond.delete(col);
       pop.hidden = true;
       paint();
     });
-    pop.append(all);
+    pop.append(condRow, all);
     for (const value of [...values].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }))) {
       const label = document.createElement("label");
       const box = document.createElement("input");
@@ -2947,7 +2987,10 @@ function mount(id: string, share: string): void {
     "sort-za": () => sortSheet("za"),
     filter: () => {
       filterOn = !filterOn;
-      if (!filterOn) filterAllow.clear();
+      if (!filterOn) {
+        filterAllow.clear();
+        filterCond.clear();
+      }
       (document.querySelector("#filter-pop") as HTMLElement).hidden = true;
       paint();
     },
