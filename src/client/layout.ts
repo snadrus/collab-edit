@@ -60,6 +60,7 @@ let specMR = DEFAULT_PAGE.mr;
 let specMT = DEFAULT_PAGE.mt;
 let specMB = DEFAULT_PAGE.mb;
 let specPageless = false;
+let textWidthName: "narrow" | "medium" | "wide" = "medium";
 /** Phone reflow: lay text out to the screen width (CSS px) instead of shrinking a Letter page. */
 let fitWidth: number | null = null;
 export const PHONE_MARGIN = 16;
@@ -80,6 +81,8 @@ function applyFit(): void {
     MT = specMT;
     MB = specMB;
     PAGELESS = specPageless;
+    if (PAGELESS && textWidthName === "narrow") PAGE_W = 640;
+    if (PAGELESS && textWidthName === "wide") PAGE_W = 1040;
     if (!PAGELESS) FLOW_H = PAGE_H;
   }
 }
@@ -108,6 +111,7 @@ export function currentPage(): PageSpec {
     paper: paperName,
     orient: orientName,
     pageless: specPageless,
+    textWidth: textWidthName,
     differentFirst,
     differentOddEven,
     header: headerText,
@@ -131,6 +135,7 @@ export function applyPage(input: unknown): PageSpec {
   paperName = next.paper;
   orientName = next.orient;
   PAGELESS = next.pageless;
+  textWidthName = next.textWidth;
   differentFirst = next.differentFirst;
   differentOddEven = next.differentOddEven;
   headerText = next.header;

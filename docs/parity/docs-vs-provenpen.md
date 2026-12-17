@@ -14,7 +14,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 |---|---:|---:|---:|
 | File menu | 16 | 6 | 6 |
 | Edit menu | 7 | 0 | 0 |
-| View menu | 8 | 0 | 2 |
+| View menu | 9 | 0 | 1 |
 | Insert menu | 25 | 1 | 4 |
 | Format menu | 26 | 1 | 5 |
 | Tools menu | 6 | 4 | 4 |
@@ -26,7 +26,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Version history and sharing | 8 | 1 | 2 |
 | Import and export | 3 | 1 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **178** | **23** | **29** |
+| **Total (230 rows)** | **179** | **23** | **28** |
 
 ## File menu
 
@@ -86,7 +86,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Full screen | Have | View > Full screen | L | - | collab-edit |
 | Hide the menus (compact mode) | Have | View > Hide the menus | L | - | collab-edit |
 | Zoom (50-200%, fit) | Have | View zoom items and toolbar zoom | M | - | collab-edit |
-| Text width (pageless narrow/medium/wide) | Missing | Pageless uses one width | L | S | collab-edit |
+| Text width (pageless narrow/medium/wide) | Have | View > Text width sets pageless to narrow, medium, or wide. Medium keeps the paper width. A phone still reflows to the screen | L | - | collab-edit |
 
 ## Insert menu
 
