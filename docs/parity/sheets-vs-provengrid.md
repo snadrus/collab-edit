@@ -14,12 +14,12 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 |---|---:|---:|---:|
 | File menu | 10 | 6 | 5 |
 | Edit menu | 4 | 2 | 2 |
-| View menu | 0 | 2 | 4 |
+| View menu | 1 | 2 | 3 |
 | Insert menu | 0 | 8 | 9 |
 | Format menu | 5 | 4 | 11 |
 | Data menu | 4 | 1 | 8 |
 | Tools, Extensions, Help | 3 | 1 | 6 |
-| Toolbar | 3 | 6 | 4 |
+| Toolbar | 4 | 6 | 3 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
 | Keyboard shortcuts (Google help 181110) | 18 | 3 | 26 |
 | Functions (Google Sheets function list) | 24 | 2 | 4 |
@@ -27,7 +27,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Comments, notes, version history, sharing | 4 | 2 | 6 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **95** | **43** | **100** |
+| **Total (238 rows)** | **97** | **43** | **98** |
 
 ## File menu
 
@@ -76,7 +76,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Freeze > No rows / 1 row / 2 rows / Up to row N (and columns) | Partial | Format > Freeze up to here; no presets or unfreeze item | M | S | collab-edit |
 | Group / ungroup rows and columns | Missing | Not offered | L | L | collab-edit |
 | Hidden sheets | Missing | Sheets cannot be hidden | L | S | collab-edit |
-| Zoom | Missing | No zoom control | M | S | collab-edit |
+| Zoom | Have | View menu sets 50%, 100%, or 150%. Cells, headers, and text scale, and a click still hits the same cell | M | - | collab-edit |
 | Full screen | Missing | Not offered | L | S | collab-edit |
 
 ## Insert menu
@@ -165,7 +165,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 |---|---|---|---|---|---|
 | Search the menus | Have | Alt+/ and Help > Search the menus | L | - | collab-edit |
 | Undo / Redo / Print / Paint format | Partial | Undo/redo via keys and Edit menu; no toolbar buttons for print or paint format | M | S | collab-edit |
-| Zoom | Missing | Not offered | M | S | collab-edit |
+| Zoom | Have | Toolbar zoom select from 50% to 200% | M | - | collab-edit |
 | Currency / percent / decimal -/+ / more formats (123) | Partial | One number-format select; no decimal buttons | M | S | collab-edit |
 | Font / size | Missing | Not offered | M | M | collab-edit |
 | Bold / Italic | Have | Toolbar | H | - | collab-edit |

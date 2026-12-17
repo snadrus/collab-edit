@@ -9,8 +9,11 @@ import { type Book, type Cell, type CellStyle, type CfRule, type ChartMark, type
 import { GridClient } from "./sync.ts";
 import type { Thread } from "../../../packages/core/src/threads.ts";
 
-const HEAD_W = 46;
-const HEAD_H = 24;
+const BASE_HEAD_W = 46;
+const BASE_HEAD_H = 24;
+let zoom = 1;
+let HEAD_W = BASE_HEAD_W;
+let HEAD_H = BASE_HEAD_H;
 const DEFAULT_W = 100;
 const DEFAULT_H = 24;
 
@@ -272,15 +275,27 @@ function mount(id: string, share: string): void {
   }
 
   function colW(s: Sheet, c: number): number {
-    return s.colW[String(c)] || DEFAULT_W;
+    return Math.round((s.colW[String(c)] || DEFAULT_W) * zoom);
+  }
+  function setZoom(next: number): void {
+    zoom = next;
+    HEAD_W = Math.round(BASE_HEAD_W * zoom);
+    HEAD_H = Math.round(BASE_HEAD_H * zoom);
+    const sel = document.querySelector("#zoom") as HTMLSelectElement | null;
+    if (sel) sel.value = String(next);
+    sizeVersion++;
+    paint();
+  }
+  function cellFont(style?: CellStyle): string {
+    return `${style?.i ? "italic " : ""}${style?.b ? "700 " : ""}${Math.max(8, Math.round(13 * zoom))}px Roboto, sans-serif`;
   }
   // Built once per layout. Scanning every cell for every row made a 10k-row import lock the page.
   let wrapLines = new Map<number, number>();
   function rowH(s: Sheet, r: number): number {
     if (filterOn && !rowPassesFilter(s, r)) return 0;
     const fixed = s.rowH[String(r)];
-    if (fixed) return fixed;
-    return DEFAULT_H * Math.min(wrapLines.get(r) || 1, 12);
+    const base = fixed || DEFAULT_H * Math.min(wrapLines.get(r) || 1, 12);
+    return Math.round(base * zoom);
   }
   function ensurePrefix(s: Sheet): void {
     const key = sizeVersion + ":" + s.rows + "x" + s.cols + ":" + s.freezeR + ":" + s.freezeC + ":" + filterSig();
@@ -572,11 +587,11 @@ function mount(id: string, share: string): void {
       }
       o.stroke();
     }
-    o.font = "13px Roboto, sans-serif";
+    o.font = cellFont();
     o.textBaseline = "middle";
     o.textAlign = "left";
     o.fillStyle = "#202124";
-    let font = "13px Roboto, sans-serif";
+    let font = cellFont();
     let align = "left";
     let color = "#202124";
     let py = 0;
@@ -607,7 +622,7 @@ function mount(id: string, share: string): void {
           texts.push(text);
           const style = cell?.style;
           const nextColor = style?.color || (cellLink(s, r, c) ? "#0563c1" : "#202124");
-          const nextFont = `${style?.i ? "italic " : ""}${style?.b ? "700 " : ""}13px Roboto, sans-serif`;
+          const nextFont = cellFont(style);
           const nextAlign = cellAlign(s, r, c);
           if (nextColor !== color) {
             color = nextColor;
@@ -685,7 +700,7 @@ function mount(id: string, share: string): void {
       if (text) {
         lastPainted.push(text);
         ctx.fillStyle = cell?.style?.color || (cellLink(s, r, c) ? "#0563c1" : "#202124");
-        ctx.font = `${cell?.style?.i ? "italic " : ""}${cell?.style?.b ? "700 " : ""}13px Roboto, sans-serif`;
+        ctx.font = cellFont(cell?.style);
         ctx.textAlign = cellAlign(s, r, c);
         ctx.textBaseline = "middle";
         drawLabel(ctx, text, cell, x, y, w, h);
@@ -735,7 +750,7 @@ function mount(id: string, share: string): void {
     ctx.fillRect(0, 0, viewW, HEAD_H);
     ctx.fillRect(0, 0, HEAD_W, viewH);
     ctx.fillStyle = "#444746";
-    ctx.font = "12px Roboto, sans-serif";
+    ctx.font = `${Math.max(8, Math.round(12 * zoom))}px Roboto, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const headerCols = new Set<number>();
@@ -1827,7 +1842,7 @@ function mount(id: string, share: string): void {
     }
     const cell = hit(x, y);
     if (cell.edge) {
-      resizing = { edge: cell.edge, index: cell.edge === "col" ? cell.c : cell.r, start: cell.edge === "col" ? x : y, size: cell.edge === "col" ? colW(s, cell.c) : rowH(s, cell.r) };
+      resizing = { edge: cell.edge, index: cell.edge === "col" ? cell.c : cell.r, start: cell.edge === "col" ? x : y, size: (cell.edge === "col" ? colW(s, cell.c) : rowH(s, cell.r)) / zoom };
       return;
     }
     if (checkboxAt(s, cell.r, cell.c) && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && canEdit()) {
@@ -1865,7 +1880,7 @@ function mount(id: string, share: string): void {
     const x = ev.clientX - rect.left;
     const y = ev.clientY - rect.top;
     if (resizing) {
-      const size = Math.max(20, resizing.size + (resizing.edge === "col" ? x - resizing.start : y - resizing.start));
+      const size = Math.max(20, Math.round(resizing.size + (resizing.edge === "col" ? x - resizing.start : y - resizing.start) / zoom));
       submit([{ t: "resize", sheet: sheet().id, axis: resizing.edge, index: resizing.index, size }]);
       resizing = { ...resizing, start: resizing.edge === "col" ? x : y, size };
       return;
@@ -2164,6 +2179,7 @@ function mount(id: string, share: string): void {
   document.querySelector("#underline")!.addEventListener("click", () => setStyle({ u: !styleOf().u }));
   document.querySelector("#strike")!.addEventListener("click", () => setStyle({ strike: !styleOf().strike }));
   document.querySelector("#format")!.addEventListener("change", (ev) => setStyle({ format: (ev.target as HTMLSelectElement).value as CellStyle["format"] }));
+  document.querySelector("#zoom")!.addEventListener("change", (ev) => setZoom(Number((ev.target as HTMLSelectElement).value)));
   document.querySelector("#align")!.addEventListener("change", (ev) => setStyle({ align: (ev.target as HTMLSelectElement).value as CellStyle["align"] }));
   document.querySelector("#color")!.addEventListener("change", (ev) => setStyle({ color: (ev.target as HTMLInputElement).value }));
   document.querySelector("#fill")!.addEventListener("change", (ev) => setStyle({ fill: (ev.target as HTMLInputElement).value === "#ffffff" ? undefined : (ev.target as HTMLInputElement).value }));
@@ -3361,6 +3377,9 @@ function mount(id: string, share: string): void {
     },
     gridlines: () => { showGridlines = !showGridlines; sizeVersion++; paint(); },
     formulas: () => { showFormulas = !showFormulas; sizeVersion++; paint(); },
+    zoom50: () => setZoom(0.5),
+    zoom100: () => setZoom(1),
+    zoom150: () => setZoom(1.5),
     "menu-search": () => openMenuSearch(),
     functions: () => openFunctionList(),
     cf: () => {

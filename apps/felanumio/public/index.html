@@ -105,6 +105,9 @@
           <button type="button" data-act="freeze2c">2 columns</button>
           <button type="button" data-act="gridlines">Show gridlines</button>
           <button type="button" data-act="formulas">Show formulas</button>
+          <button type="button" data-act="zoom50">Zoom 50%</button>
+          <button type="button" data-act="zoom100">Zoom 100%</button>
+          <button type="button" data-act="zoom150">Zoom 150%</button>
         </div>
       </div>
       <div class="menu"><button type="button" class="menu-btn" data-menu="data">Data</button>
@@ -151,6 +154,14 @@
         <option value="time">Time</option>
         <option value="datetime">Date time</option>
         <option value="duration">Duration</option>
+      </select>
+      <select id="zoom" aria-label="Zoom">
+        <option value="0.5">50%</option>
+        <option value="0.75">75%</option>
+        <option value="1" selected>100%</option>
+        <option value="1.25">125%</option>
+        <option value="1.5">150%</option>
+        <option value="2">200%</option>
       </select>
       <select id="align">
         <option value="left">Left</option>
