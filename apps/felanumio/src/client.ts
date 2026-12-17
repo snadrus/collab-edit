@@ -3117,6 +3117,18 @@ function mount(id: string, share: string): void {
       openMenuSearch();
       return;
     }
+    if (ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey && !ev.repeat) {
+      const menuKey: Record<string, string> = { f: "file", e: "edit", v: "view", i: "insert", o: "format", d: "data", h: "help" };
+      const name = menuKey[ev.key.toLowerCase()];
+      const target = ev.target as HTMLElement | null;
+      const typingElsewhere = !!target && target !== formula && (target.matches("input, textarea, select") || target.isContentEditable);
+      if (name && !typingElsewhere) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        openNamedMenu(name);
+        return;
+      }
+    }
     if (ev.altKey) return;
     const meta = ev.ctrlKey || ev.metaKey;
     const key = ev.key.toLowerCase();
@@ -3190,6 +3202,7 @@ function mount(id: string, share: string): void {
       ["Redo", "Ctrl+Y"],
       ["Keyboard shortcuts", "Ctrl+/"],
       ["Search the menus", "Alt+/"],
+      ["Open File, Edit, View, Insert, Format, Data, Help", "Alt+F E V I O D H"],
       ["Cut", "Ctrl+X"],
       ["Copy", "Ctrl+C"],
       ["Paste", "Ctrl+V"],
@@ -4139,6 +4152,21 @@ function mount(id: string, share: string): void {
     closeCellMenu();
     closeSigma();
   };
+  function openNamedMenu(name: string): void {
+    const pop = menubar.querySelector<HTMLElement>(`[data-pop="${name}"]`);
+    if (!pop) return;
+    const wasOpen = !pop.hidden;
+    closeMenus();
+    if (wasOpen) {
+      formula.focus();
+      return;
+    }
+    pop.hidden = false;
+    document.body.classList.add("menu-open");
+    const items = [...pop.querySelectorAll<HTMLButtonElement>(":scope > button")];
+    menuCursor = items.length ? 0 : -1;
+    items.forEach((el, i) => el.classList.toggle("menu-active", i === menuCursor));
+  }
   document.querySelector("#fn-sigma")!.addEventListener("click", (ev) => {
     ev.preventDefault();
     ev.stopPropagation();

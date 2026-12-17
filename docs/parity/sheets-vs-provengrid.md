@@ -21,13 +21,13 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Tools, Extensions, Help | 5 | 0 | 5 |
 | Toolbar | 6 | 6 | 1 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
-| Keyboard shortcuts (Google help 181110) | 19 | 3 | 25 |
+| Keyboard shortcuts (Google help 181110) | 19 | 4 | 24 |
 | Functions (Google Sheets function list) | 24 | 2 | 4 |
 | Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 12 | 2 | 6 |
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **115** | **39** | **84** |
+| **Total (238 rows)** | **115** | **40** | **83** |
 
 ## File menu
 
@@ -240,7 +240,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Ctrl+Shift+Enter array formula | Missing | No array formulas | L | L | collab-edit |
 | Ctrl+Alt+Shift+H version history | Missing | Not handled | L | S | collab-edit |
 | Ctrl+Shift+F compact mode | Missing | Not offered | L | S | collab-edit |
-| Alt+F / E / V / I / O / D / T / H open menus | Missing | No menu access keys | M | S | collab-edit |
+| Alt+F / E / V / I / O / D / T / H open menus | Partial | Alt+F, E, V, I, O, D, and H open File, Edit, View, Insert, Format, Data, and Help. A second press closes the menu | M | - | collab-edit |
 
 ## Functions (Google Sheets function list)
 
