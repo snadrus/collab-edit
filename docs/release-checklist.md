@@ -21,12 +21,12 @@ A **no-go** blocks release. A **later** item can ship after release if it is wri
 
 These are the top gaps in [parity-ranked.md](parity-ranked.md). They are not automatic no-gos if the release notes say what is missing, but each one is a visible difference from Docs or Sheets.
 
-- [ ] ProvenPen has a visible Editing / Suggesting / Viewing control.
-- [ ] ProvenPen imports `.odt` as a document.
-- [ ] ProvenGrid has find and replace.
-- [ ] ProvenGrid comments have reply and resolve.
-- [ ] ProvenGrid can restore a previewed version.
-- [ ] ProvenGrid can delete an extra sheet, and Ctrl+I toggles italic.
+- [x] ProvenPen has a visible Editing / Suggesting / Viewing control.
+- [x] ProvenPen imports `.odt` as a document.
+- [x] ProvenGrid has find and replace.
+- [x] ProvenGrid comments have reply and resolve.
+- [x] ProvenGrid can restore a previewed version.
+- [x] ProvenGrid can delete an extra sheet, and Ctrl+I toggles italic.
 - [ ] Share can issue a commenter or viewer link, or the release notes say a shared link can edit. Owner: collab-edit.
 
 ## ProvenStorage, for Gelato

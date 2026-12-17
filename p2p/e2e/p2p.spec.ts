@@ -280,12 +280,12 @@ async function addComment(page: Page, text: string): Promise<void> {
   await page.locator(".note").last().getByRole("button", { name: "Comment" }).click();
 }
 
-test("no mode switcher; comments via context menu; no quote; only the owner resolves", async ({ browser }) => {
+test("comments via context menu; no quote; only the owner resolves", async ({ browser }) => {
   const owner = await browser.newContext();
   const guest = await browser.newContext();
   const pa = await owner.newPage();
   const url = await newDoc(pa);
-  await expect(pa.locator("#mode")).toHaveCount(0);
+  await expect(pa.locator("#mode")).toBeVisible();
   await pa.evaluate(() => window.__editor!.insertText("hello world"));
   const pb = await guest.newPage();
   await pb.goto(url);

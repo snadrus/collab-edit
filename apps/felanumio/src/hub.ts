@@ -5,7 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import type { WebSocket } from "ws";
 import { type Role, type ShareTokens, emptyTokens, normalizeRole, parseTokens, roleForToken } from "../../../packages/core/src/access.ts";
 import { assignColor } from "../../../packages/core/src/palette.ts";
-import { type Thread, sanitizeThread } from "../../../packages/core/src/threads.ts";
+import { type Reply, type Thread, sanitizeThread, validId } from "../../../packages/core/src/threads.ts";
 import { type Book, type GridDelta, ServerBook, emptyBook } from "./ot.ts";
 
 export interface BookConn {
@@ -243,6 +243,23 @@ export class BookHub {
       thread.name = conn.name;
       thread.color = conn.color;
       room.threads.set(thread.id, thread);
+      this.store.saveThread(room.id, thread);
+      this.broadcast(room, { t: "thread", thread }, null);
+    } else if (t === "reply") {
+      const thread = validId(msg.id) ? room.threads.get(validId(msg.id) as string) : undefined;
+      const replyId = validId(msg.replyId);
+      const text = typeof msg.text === "string" ? msg.text.trim().slice(0, 2000) : "";
+      if (!thread || !replyId || !text) return;
+      if (!thread.replies.some((reply) => reply.id === replyId)) {
+        const reply: Reply = { id: replyId, sid: conn.sid, name: conn.name, text, ts: Date.now() };
+        thread.replies.push(reply);
+      }
+      this.store.saveThread(room.id, thread);
+      this.broadcast(room, { t: "thread", thread }, null);
+    } else if (t === "resolve") {
+      const thread = validId(msg.id) ? room.threads.get(validId(msg.id) as string) : undefined;
+      if (!thread || typeof msg.resolved !== "boolean") return;
+      thread.resolved = msg.resolved;
       this.store.saveThread(room.id, thread);
       this.broadcast(room, { t: "thread", thread }, null);
     } else if (t === "history") send(conn.ws, { t: "history", versions: this.store.versions(room.id) });

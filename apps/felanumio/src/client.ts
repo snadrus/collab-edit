@@ -134,6 +134,7 @@ function mount(id: string, share: string): void {
   let threads: Thread[] = [];
   let selfColor = "#0f9d58";
   let preview: Book | null = null;
+  let previewRev: number | null = null;
   let sizeVersion = 0;
   let prefixKey = "";
   let prefixR: number[] = [0];
@@ -641,14 +642,35 @@ function mount(id: string, share: string): void {
     (window as unknown as { __sheet: unknown }).__sheet = api;
   }
 
+  let sheetMenuId = "";
+  function closeSheetMenu(): void {
+    (document.querySelector("#sheet-menu") as HTMLElement).hidden = true;
+    sheetMenuId = "";
+  }
+  function openSheetMenu(id: string, anchor: HTMLElement): void {
+    sheetMenuId = id;
+    const menu = document.querySelector("#sheet-menu") as HTMLElement;
+    const del = document.querySelector("#sheet-delete") as HTMLButtonElement;
+    del.disabled = book().sheets.length <= 1;
+    menu.hidden = false;
+    const rect = anchor.getBoundingClientRect();
+    const width = menu.offsetWidth;
+    const height = menu.offsetHeight;
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+    let top = rect.top - height - 4;
+    if (top < 8) top = Math.min(rect.bottom + 4, window.innerHeight - height - 8);
+    menu.style.left = left + "px";
+    menu.style.top = top + "px";
+  }
   function paintTabs(): void {
+    closeSheetMenu();
     const root = document.querySelector("#tabs") as HTMLElement;
-    root.innerHTML = "";
+    root.replaceChildren();
     book().sheets.forEach((item, index) => {
       const btn = document.createElement("button");
       btn.type = "button";
+      btn.className = index === sheetIndex ? "sheet on" : "sheet";
       btn.textContent = item.name;
-      if (index === sheetIndex) btn.className = "on";
       btn.addEventListener("click", () => {
         sheetIndex = index;
         anchor = { r: 0, c: 0 };
@@ -659,11 +681,31 @@ function mount(id: string, share: string): void {
         const name = window.prompt("Rename sheet", item.name);
         if (name && canEdit()) submit([{ t: "rensheet", sheet: item.id, name }]);
       });
+      btn.addEventListener("contextmenu", (ev) => {
+        ev.preventDefault();
+        sheetIndex = index;
+        paint();
+        const tab = [...root.querySelectorAll("button.sheet")][index] as HTMLElement | undefined;
+        if (tab) openSheetMenu(item.id, tab);
+      });
       root.appendChild(btn);
+      if (index === sheetIndex) {
+        const menuBtn = document.createElement("button");
+        menuBtn.type = "button";
+        menuBtn.className = "sheet-menu";
+        menuBtn.setAttribute("aria-label", "Sheet menu");
+        menuBtn.textContent = "▾";
+        menuBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          openSheetMenu(item.id, menuBtn);
+        });
+        root.appendChild(menuBtn);
+      }
     });
     const add = document.createElement("button");
     add.type = "button";
     add.textContent = "+";
+    add.setAttribute("aria-label", "Add sheet");
     add.addEventListener("click", () => {
       const sheetId = "s" + Math.random().toString(36).slice(2, 8);
       submit([{ t: "addsheet", sheet: sheetId, name: "Sheet" + (book().sheets.length + 1) }]);
@@ -672,6 +714,30 @@ function mount(id: string, share: string): void {
     });
     root.appendChild(add);
   }
+  document.querySelector("#sheet-rename")!.addEventListener("click", () => {
+    const item = book().sheets.find((entry) => entry.id === sheetMenuId);
+    closeSheetMenu();
+    if (!item || !canEdit()) return;
+    const name = window.prompt("Rename sheet", item.name);
+    if (name) submit([{ t: "rensheet", sheet: item.id, name }]);
+  });
+  document.querySelector("#sheet-delete")!.addEventListener("click", () => {
+    if (!sheetMenuId || book().sheets.length <= 1 || !canEdit()) return;
+    const id = sheetMenuId;
+    closeSheetMenu();
+    submit([{ t: "delsheet", sheet: id }]);
+    sheetIndex = Math.min(sheetIndex, book().sheets.length - 1);
+    paint();
+  });
+  document.addEventListener("pointerdown", (ev) => {
+    const menu = document.querySelector("#sheet-menu") as HTMLElement;
+    if (!menu || menu.hidden) return;
+    if ((ev.target as HTMLElement).closest("#sheet-menu, .sheet-menu")) return;
+    closeSheetMenu();
+  });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && !(document.querySelector("#sheet-menu") as HTMLElement).hidden) closeSheetMenu();
+  });
 
   function paintChart(): void {
     const box = document.querySelector("#chartbox") as HTMLElement;
@@ -733,20 +799,143 @@ function mount(id: string, share: string): void {
     });
   }
 
+  let composer: { kind: "new"; cell: string; draft: string } | { kind: "reply"; id: string; draft: string } | null = null;
+  let focusComposer = false;
+
   function paintThreads(): void {
     const list = document.querySelector("#thread-list") as HTMLElement;
-    list.innerHTML = "";
+    const typing = document.activeElement instanceof HTMLTextAreaElement && list.contains(document.activeElement);
+    list.replaceChildren();
+    if (composer?.kind === "new") {
+      const form = document.createElement("form");
+      form.className = "note";
+      const label = document.createElement("div");
+      label.className = "note-cell";
+      label.textContent = "Comment on " + composer.cell;
+      const area = document.createElement("textarea");
+      area.setAttribute("aria-label", "Comment");
+      area.value = composer.draft;
+      area.addEventListener("input", () => {
+        if (composer?.kind === "new") composer.draft = area.value;
+      });
+      const submit = document.createElement("button");
+      submit.type = "submit";
+      submit.textContent = "Comment";
+      form.append(label, area, submit);
+      form.addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        const text = area.value.trim();
+        const cell = composer?.kind === "new" ? composer.cell : "";
+        if (!text || !cell) return;
+        const thread: Thread = {
+          id: ("c" + Math.random().toString(36).slice(2, 12)).slice(0, 20),
+          sid,
+          name: displayName(),
+          color: selfColor,
+          text,
+          ts: Date.now(),
+          quote: cell,
+          resolved: false,
+          replies: [],
+        };
+        composer = null;
+        threads = threads.filter((item) => item.id !== thread.id).concat(thread);
+        send({ t: "thread", thread });
+        paint();
+      });
+      list.append(form);
+      if (focusComposer || typing) {
+        focusComposer = false;
+        queueMicrotask(() => area.focus());
+      }
+    }
     const notes: { quote: string; text: string }[] = [];
     for (const [key, cell] of Object.entries(sheet().cells)) {
       if (!cell.note) continue;
       const [rs, cs] = key.split(",");
       notes.push({ quote: indexToCol(Number(cs)) + (Number(rs) + 1), text: cell.note });
     }
-    for (const card of uniqueComments(threads, notes)) {
-      const el = document.createElement("div");
+    const open = threads.filter((thread) => !thread.resolved);
+    for (const card of uniqueComments(open, notes)) {
+      const el = document.createElement("article");
       el.className = "note";
-      el.textContent = card.thread ? card.thread.name + ": " + card.text : card.text;
-      list.appendChild(el);
+      if (card.quote) {
+        const where = document.createElement("div");
+        where.className = "note-cell";
+        where.textContent = card.quote;
+        el.append(where);
+      }
+      const body = document.createElement("p");
+      body.textContent = card.text;
+      el.append(body);
+      const thread = card.thread;
+      if (thread) {
+        for (const reply of thread.replies) {
+          const row = document.createElement("div");
+          row.className = "note-reply";
+          row.textContent = reply.text;
+          el.append(row);
+        }
+        const replying = composer?.kind === "reply" && composer.id === thread.id;
+        if (replying && composer?.kind === "reply") {
+          const draft = composer.draft;
+          const form = document.createElement("form");
+          const area = document.createElement("textarea");
+          area.setAttribute("aria-label", "Reply");
+          area.value = draft;
+          area.addEventListener("input", () => {
+            if (composer?.kind === "reply" && composer.id === thread.id) composer.draft = area.value;
+          });
+          const submit = document.createElement("button");
+          submit.type = "submit";
+          submit.textContent = "Reply";
+          form.append(area, submit);
+          form.addEventListener("submit", (ev) => {
+            ev.preventDefault();
+            const text = area.value.trim();
+            if (!text) return;
+            const replyId = ("r" + Math.random().toString(36).slice(2, 12)).slice(0, 20);
+            const next: Thread = {
+              ...thread,
+              replies: [...thread.replies, { id: replyId, sid, name: displayName(), text, ts: Date.now() }],
+            };
+            threads = threads.filter((item) => item.id !== thread.id).concat(next);
+            send({ t: "reply", id: thread.id, replyId, text });
+            composer = null;
+            paint();
+          });
+          el.append(form);
+          if (focusComposer || typing) {
+            focusComposer = false;
+            queueMicrotask(() => area.focus());
+          }
+        }
+        const actions = document.createElement("div");
+        actions.className = "note-actions";
+        if (!replying) {
+          const replyBtn = document.createElement("button");
+          replyBtn.type = "button";
+          replyBtn.textContent = "Reply";
+          replyBtn.addEventListener("click", () => {
+            composer = { kind: "reply", id: thread.id, draft: "" };
+            focusComposer = true;
+            paintThreads();
+          });
+          actions.append(replyBtn);
+        }
+        const resolveBtn = document.createElement("button");
+        resolveBtn.type = "button";
+        resolveBtn.textContent = "Resolve";
+        resolveBtn.addEventListener("click", () => {
+          threads = threads.map((item) => (item.id === thread.id ? { ...item, resolved: true } : item));
+          send({ t: "resolve", id: thread.id, resolved: true });
+          if (composer?.kind === "reply" && composer.id === thread.id) composer = null;
+          paint();
+        });
+        actions.append(resolveBtn);
+        el.append(actions);
+      }
+      list.append(el);
     }
   }
 
@@ -1192,9 +1381,13 @@ function mount(id: string, share: string): void {
     } else if (!editing && ev.key.startsWith("Arrow")) {
       ev.preventDefault();
       move(ev.key === "ArrowDown" ? 1 : ev.key === "ArrowUp" ? -1 : 0, ev.key === "ArrowRight" ? 1 : ev.key === "ArrowLeft" ? -1 : 0, ev.shiftKey);
-    } else if (ev.key === "b" && (ev.metaKey || ev.ctrlKey)) {
+    } else if (ev.key === "b" && (ev.metaKey || ev.ctrlKey) && !ev.altKey && !ev.shiftKey) {
       ev.preventDefault();
       setStyle({ b: !styleOf().b });
+    } else if (ev.key === "i" && (ev.metaKey || ev.ctrlKey) && !ev.altKey && !ev.shiftKey) {
+      ev.preventDefault();
+      if (editing) commitFormula();
+      setStyle({ i: !styleOf().i });
     }
   });
   formula.addEventListener("input", () => {
@@ -1391,6 +1584,116 @@ function mount(id: string, share: string): void {
     a.click();
   }
 
+  const findbar = document.querySelector("#findbar") as HTMLElement;
+  const findQ = document.querySelector("#find-q") as HTMLInputElement;
+  const findRepl = document.querySelector("#find-repl") as HTMLInputElement;
+  const findReplaceBtn = document.querySelector("#find-replace") as HTMLButtonElement;
+  let findAt = 0;
+  function findHits(): { r: number; c: number }[] {
+    const q = findQ.value;
+    if (!q) return [];
+    const needle = q.toLowerCase();
+    const live = client.view();
+    const s = live.sheets[Math.min(sheetIndex, live.sheets.length - 1)] || live.sheets[0];
+    const hits: { r: number; c: number }[] = [];
+    for (const [key, cell] of Object.entries(s?.cells || {})) {
+      if (!(cell.v || "").toLowerCase().includes(needle)) continue;
+      const [rs, cs] = key.split(",");
+      hits.push({ r: Number(rs), c: Number(cs) });
+    }
+    hits.sort((a, b) => a.r - b.r || a.c - b.c);
+    return hits;
+  }
+  function showHit(step: number): void {
+    const hits = findHits();
+    if (!hits.length) {
+      findAt = 0;
+      return;
+    }
+    findAt = (findAt + step + hits.length) % hits.length;
+    const hit = hits[findAt];
+    editing = false;
+    anchor = { r: hit.r, c: hit.c };
+    head = { ...anchor };
+    paint();
+  }
+  function openFind(replace: boolean): void {
+    if (editing) commitFormula();
+    findbar.hidden = false;
+    findRepl.hidden = !replace;
+    findReplaceBtn.hidden = !replace;
+    if (replace && findQ.value) findRepl.focus();
+    else {
+      findQ.focus();
+      findQ.select();
+    }
+    showHit(0);
+  }
+  function closeFind(): void {
+    findbar.hidden = true;
+    editing = false;
+    formula.focus();
+  }
+  function replaceOne(): void {
+    const q = findQ.value;
+    if (!q || !canEdit()) return;
+    const hits = findHits();
+    if (!hits.length) return;
+    const hit = hits[Math.min(findAt, hits.length - 1)];
+    const live = client.view();
+    const s = live.sheets[Math.min(sheetIndex, live.sheets.length - 1)] || live.sheets[0];
+    const v = s?.cells[cellKey(hit.r, hit.c)]?.v || "";
+    const at = v.toLowerCase().indexOf(q.toLowerCase());
+    if (at < 0) return;
+    const next = v.slice(0, at) + findRepl.value + v.slice(at + q.length);
+    editing = false;
+    anchor = { r: hit.r, c: hit.c };
+    head = { ...anchor };
+    submit([{ t: "set", sheet: s.id, r: hit.r, c: hit.c, v: next }]);
+  }
+  findQ.addEventListener("input", () => {
+    findAt = 0;
+    showHit(0);
+  });
+  findQ.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      showHit(ev.shiftKey ? -1 : 1);
+    }
+  });
+  findRepl.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      replaceOne();
+    }
+  });
+  document.querySelector("#find-prev")!.addEventListener("click", () => showHit(-1));
+  document.querySelector("#find-next")!.addEventListener("click", () => showHit(1));
+  findReplaceBtn.addEventListener("click", () => replaceOne());
+  document.querySelector("#find-close")!.addEventListener("click", () => closeFind());
+  document.addEventListener("keydown", (ev) => {
+    if (ev.altKey) return;
+    const meta = ev.ctrlKey || ev.metaKey;
+    const key = ev.key.toLowerCase();
+    const target = ev.target as HTMLElement | null;
+    const inFind = target === findQ || target === findRepl;
+    const typingElsewhere = !!target && target !== formula && !inFind && (target.matches("input, textarea, select") || target.isContentEditable);
+    if (meta && !ev.shiftKey && key === "f") {
+      if (typingElsewhere) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      openFind(false);
+    } else if (meta && !ev.shiftKey && key === "h") {
+      if (typingElsewhere) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      openFind(true);
+    } else if (ev.key === "Escape" && !findbar.hidden) {
+      ev.preventDefault();
+      closeFind();
+    }
+  }, true);
+
   const actions: Record<string, () => void> = {
     insrow: () => submit([{ t: "insrow", sheet: sheet().id, index: head.r, n: 1 }]),
     inscol: () => submit([{ t: "inscol", sheet: sheet().id, index: head.c, n: 1 }]),
@@ -1429,26 +1732,18 @@ function mount(id: string, share: string): void {
     },
     import: () => openImport("replace", "Import"),
     open: () => openImport("replace", "Open"),
+    find: () => openFind(false),
+    replace: () => openFind(true),
     csv: () => download("csv"),
     xlsx: () => download("xlsx"),
     ods: () => download("ods"),
     comment: () => {
-      const text = window.prompt("Comment");
-      if (!text) return;
-      const thread: Thread = {
-        id: ("c" + Math.random().toString(36).slice(2, 12)).slice(0, 20),
-        sid,
-        name: displayName(),
-        color: selfColor,
-        text,
-        ts: Date.now(),
-        quote: indexToCol(head.c) + (head.r + 1),
-        resolved: false,
-        replies: [],
-      };
-      threads = [...threads, thread];
-      send({ t: "thread", thread });
-      paint();
+      composer = { kind: "new", cell: indexToCol(head.c) + (head.r + 1), draft: "" };
+      focusComposer = true;
+      (document.querySelector("#history") as HTMLElement).hidden = true;
+      (document.querySelector("#notes") as HTMLElement).hidden = false;
+      setSide(true);
+      paintThreads();
     },
     chart: () => {
       const box = bounds();
@@ -1622,10 +1917,23 @@ function mount(id: string, share: string): void {
     });
   });
 
-  document.querySelector("#history-close")!.addEventListener("click", () => {
+  const historyRestore = document.querySelector("#history-restore") as HTMLButtonElement;
+  function clearPreview(): void {
     preview = null;
-    (document.querySelector("#history") as HTMLElement).hidden = true;
+    previewRev = null;
     (document.querySelector("#banner") as HTMLElement).hidden = true;
+    historyRestore.hidden = true;
+  }
+  historyRestore.addEventListener("click", () => {
+    if (previewRev == null || role !== "edit") return;
+    const rev = previewRev;
+    clearPreview();
+    send({ t: "restore", rev });
+    paint();
+  });
+  document.querySelector("#history-close")!.addEventListener("click", () => {
+    clearPreview();
+    (document.querySelector("#history") as HTMLElement).hidden = true;
     paint();
   });
 
@@ -1759,7 +2067,7 @@ function mount(id: string, share: string): void {
       } else if (msg.t === "reset") {
         client.load(msg.book as Book, Number(msg.rev));
         clearHistory();
-        preview = null;
+        clearPreview();
         sizeVersion++;
         paint();
       } else if (msg.t === "sel") {
@@ -1802,8 +2110,10 @@ function mount(id: string, share: string): void {
         }
       } else if (msg.t === "preview") {
         preview = msg.book as Book;
+        previewRev = Number(msg.rev);
         (document.querySelector("#banner") as HTMLElement).hidden = false;
         (document.querySelector("#banner") as HTMLElement).textContent = "Previewing version " + msg.rev;
+        historyRestore.hidden = false;
         paint();
       } else if (msg.t === "reject") {
         client.load(client.book, client.rev);
