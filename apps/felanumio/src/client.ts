@@ -161,6 +161,7 @@ function mount(id: string, share: string): void {
     sheets: () => book().sheets.map((item) => item.name),
     raw: (name, r, c) => book().sheets.find((item) => item.name === name)?.cells[cellKey(r, c)]?.v || "",
     format: (name, r, c) => book().sheets.find((item) => item.name === name)?.cells[cellKey(r, c)]?.style?.format,
+    token: () => book(),
   });
 
   const send = (msg: unknown) => {
@@ -1379,6 +1380,8 @@ function mount(id: string, share: string): void {
     ["QUARTILE", "QUARTILE(range, quart)"],
     ["SIGN", "SIGN(number)"],
     ["PI", "PI()"],
+    ["RAND", "RAND()"],
+    ["RANDBETWEEN", "RANDBETWEEN(low, high)"],
     ["CHAR", "CHAR(code)"],
     ["JOIN", "JOIN(delimiter, values)"],
     ["REGEXMATCH", "REGEXMATCH(text, pattern)"],

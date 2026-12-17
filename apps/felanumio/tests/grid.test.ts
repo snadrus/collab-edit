@@ -360,6 +360,34 @@ test("OFFSET, INDIRECT, and ADDRESS", () => {
   assert.equal(show('=INDIRECT(ADDRESS(1,2))'), "7");
 });
 
+test("RAND stays fixed for one calculation and RANDBETWEEN stays in range", () => {
+  const token = {};
+  const grid: GridRead = { ...read(emptyBook()), token: () => token };
+  const once = (raw: string) => evaluate(grid, "Sheet1", raw, [], { r: 0, c: 0 });
+  const first = once("=RAND()");
+  const second = once("=RAND()");
+  assert.equal(first.t, "n");
+  assert.equal(second.t, "n");
+  if (first.t === "n" && second.t === "n") {
+    assert.equal(first.n, second.n);
+    assert.ok(first.n >= 0 && first.n < 1);
+  }
+  const other = evaluate({ ...read(emptyBook()), token: () => ({}) }, "Sheet1", "=RAND()", [], { r: 0, c: 0 });
+  assert.equal(other.t, "n");
+  const pair = once("=RAND()+RAND()");
+  assert.equal(pair.t, "n");
+  if (pair.t === "n") assert.ok(pair.n >= 0 && pair.n < 2);
+  const show = (raw: string) => displayValue(evaluate(read(emptyBook()), "Sheet1", raw));
+  assert.equal(show("=RANDBETWEEN(4,4)"), "4");
+  assert.equal(show("=RANDBETWEEN(3,1)"), "#NUM!");
+  assert.equal(show("=RANDBETWEEN(1)"), "#VALUE!");
+  for (let i = 0; i < 20; i++) {
+    const roll = evaluate(read(emptyBook()), "Sheet1", "=RANDBETWEEN(1,6)");
+    assert.equal(roll.t, "n");
+    if (roll.t === "n") assert.ok(roll.n >= 1 && roll.n <= 6 && Number.isInteger(roll.n));
+  }
+});
+
 test("date difference and workday functions", () => {
   const show = (raw: string) => displayValue(evaluate(read(emptyBook()), "Sheet1", raw));
   assert.equal(show('=DATEDIF(DATE(2020,1,15),DATE(2023,4,10),"Y")'), "3");
@@ -471,6 +499,8 @@ test("new function names round-trip through xlsx", () => {
     '=INDIRECT("A1")',
     "=OFFSET(A1,1,0)",
     "=ADDRESS(1,1)",
+    "=RAND()",
+    "=RANDBETWEEN(1,6)",
   ];
   formulas.forEach((v, i) => {
     book = put(book, "Sheet1", i, 2, v);

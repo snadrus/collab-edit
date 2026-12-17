@@ -22,12 +22,12 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Toolbar | 3 | 6 | 4 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
 | Keyboard shortcuts (Google help 181110) | 17 | 3 | 27 |
-| Functions (Google Sheets function list) | 22 | 2 | 6 |
+| Functions (Google Sheets function list) | 23 | 2 | 5 |
 | Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 11 | 3 | 6 |
 | Comments, notes, version history, sharing | 4 | 2 | 6 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **86** | **45** | **107** |
+| **Total (238 rows)** | **87** | **45** | **106** |
 
 ## File menu
 
@@ -248,7 +248,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 |---|---|---|---|---|---|
 | Math basics: SUM, PRODUCT, ABS, INT, MOD, POWER, SQRT, ROUND | Have | formula.ts registry (41 names) | H | - | collab-edit |
 | ROUNDUP, ROUNDDOWN, CEILING, FLOOR, TRUNC, SIGN, EXP, LN, LOG, PI | Have | formula.ts | M | - | collab-edit |
-| RAND, RANDBETWEEN | Missing | Not in formula.ts | L | S | collab-edit |
+| RAND, RANDBETWEEN | Have | formula.ts. A new book revision draws again. Repainting the same revision keeps the same numbers | L | - | collab-edit |
 | SUMPRODUCT, SUMSQ | Have | formula.ts | M | - | collab-edit |
 | Statistics basics: AVERAGE, COUNT, COUNTA, MAX, MIN, MEDIAN | Have | formula.ts | H | - | collab-edit |
 | Conditional aggregates: COUNTIF, SUMIF | Have | formula.ts | H | - | collab-edit |

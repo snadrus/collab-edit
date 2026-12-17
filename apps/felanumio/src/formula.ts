@@ -505,6 +505,25 @@ export interface GridRead {
   sheets(): string[];
   /** The cell's number format ("date", …) so date cells count as dates in arithmetic (TODAY()-A1 = days). */
   format?(sheet: string, r: number, c: number): string | undefined;
+  /** Identity of this calculation. RAND and RANDBETWEEN stay fixed until the object changes. */
+  token?: () => object;
+}
+
+const randDraws = new WeakMap<object, Map<string, number[]>>();
+
+function drawRand(token: object, id: string, index: number): number {
+  let bag = randDraws.get(token);
+  if (!bag) {
+    bag = new Map();
+    randDraws.set(token, bag);
+  }
+  let seq = bag.get(id);
+  if (!seq) {
+    seq = [];
+    bag.set(id, seq);
+  }
+  while (seq.length <= index) seq.push(Math.random());
+  return seq[index]!;
 }
 
 function truthy(v: Value): boolean {
@@ -1020,6 +1039,12 @@ export function evaluate(grid: GridRead, sheet: string, raw: string, stack: stri
   } catch (err) {
     return { t: "e", e: err instanceof Error && err.message.startsWith("#") ? err.message : "#NAME?" };
   }
+  let randIndex = 0;
+  const nextRand = (): number => {
+    const token = grid.token?.();
+    if (!token) return Math.random();
+    return drawRand(token, sheet + "!" + (at?.r ?? -1) + "," + (at?.c ?? -1), randIndex++);
+  };
   const evalExpr = (node: Expr, seen: string[]): Value => {
     if (node.k === "num") return { t: "n", n: node.n };
     if (node.k === "bool") return { t: "b", b: node.b };
@@ -2203,6 +2228,17 @@ export function evaluate(grid: GridRead, sheet: string, raw: string, stack: stri
       const area = referenceBox({ k: "call", name, args }, seen);
       if ("t" in area) return area;
       return evalRef({ sheet: area.sheet, r: area.r1, c: area.c1, absR: false, absC: false }, seen);
+    }
+    if (name === "RAND") return { t: "n", n: nextRand() };
+    if (name === "RANDBETWEEN") {
+      const low = readNum(0);
+      const high = readNum(1);
+      if (!asNum(low)) return low;
+      if (!asNum(high)) return high;
+      const a = Math.trunc(low);
+      const b = Math.trunc(high);
+      if (a > b) return { t: "e", e: "#NUM!" };
+      return { t: "n", n: a + Math.floor(nextRand() * (b - a + 1)) };
     }
     return { t: "e", e: "#NAME?" };
   };
