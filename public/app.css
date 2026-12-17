@@ -275,6 +275,22 @@ body.compact .menubar, body.compact .toolbar { display: none; }
   pointer-events: auto;
 }
 #notes { position: absolute; left: 836px; top: 0; width: 280px; }
+.note-filter {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 268px;
+  box-sizing: border-box;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
 .note {
   position: absolute;
   width: 268px;
@@ -716,6 +732,7 @@ body.phone-fit { max-width: 100%; }
 body.phone-fit #stack { width: auto; margin: 8px; }
 body.phone-fit #comment-add { left: auto; right: 4px; }
 body.phone-fit #notes { left: auto; right: 0; width: min(280px, 90vw); }
+body.phone-fit .note-filter { width: min(268px, 100%); }
 body.phone-fit .menubar { overflow-x: auto; scrollbar-width: none; }
 
 /* Phones (Docs mobile): menus as bottom sheets, toolbar above the keyboard while typing; tools that don't fit go in a ⋯ sheet. */

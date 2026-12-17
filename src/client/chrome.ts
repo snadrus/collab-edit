@@ -78,6 +78,7 @@ export function mountChrome(
   let atIndex = 0;
   let atItems: AtItem[] = [];
   let composerFor: string | null = null;
+  let showResolved = false;
   let editingId: string | null = null;
 
   notes.addEventListener("keydown", (ev) => {
@@ -117,7 +118,18 @@ export function mountChrome(
 
   function renderNotes(): void {
     notes.innerHTML = "";
-    let floor = 0;
+    const filter = el("label", "note-filter");
+    const box = el("input") as HTMLInputElement;
+    box.type = "checkbox";
+    box.id = "show-resolved";
+    box.checked = showResolved;
+    box.addEventListener("change", () => {
+      showResolved = box.checked;
+      renderNotes();
+    });
+    filter.append(box, document.createTextNode(" Show resolved"));
+    notes.append(filter);
+    let floor = 44;
     for (const card of editor.suggestionCards()) {
       let top = editor.anchorPoint(card.start).y;
       if (top < floor) top = floor;
@@ -143,8 +155,7 @@ export function mountChrome(
       notes.append(node);
       floor = top + node.offsetHeight + 8;
     }
-    const open = editor.threads.filter((t) => !t.resolved);
-    const cards = open;
+    const cards = editor.threads.filter((thread) => showResolved || !thread.resolved);
     for (const thread of cards) {
       const span = editor.commentSpans(thread.id)[0];
       let top = span ? editor.anchorPoint(span.start).y : 72;
