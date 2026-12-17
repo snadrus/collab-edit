@@ -16,7 +16,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Edit menu | 6 | 1 | 1 |
 | View menu | 3 | 2 | 1 |
 | Insert menu | 5 | 7 | 5 |
-| Format menu | 10 | 3 | 7 |
+| Format menu | 11 | 3 | 6 |
 | Data menu | 9 | 0 | 4 |
 | Tools, Extensions, Help | 5 | 0 | 5 |
 | Toolbar | 10 | 3 | 0 |
@@ -27,7 +27,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **159** | **33** | **46** |
+| **Total (238 rows)** | **160** | **33** | **45** |
 
 ## File menu
 
@@ -108,7 +108,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Theme | Missing | Not offered | L | M | collab-edit |
 | Number > Automatic / Number / Percent / Currency / Date | Have | Toolbar number format (ot.ts CellStyle.format) | H | - | collab-edit |
 | Number > Scientific / Accounting / Financial / Time / Date time / Duration | Have | Format menu and the toolbar number format. Scientific is 1.23E+03, accounting is $ 1,234.50 or $ (1,234.50), financial uses ($1,234.50) for negatives, time is hh:mm:ss, date time is yyyy-mm-dd hh:mm, and duration counts hours past 24 | M | - | collab-edit |
-| Number > Custom number format / custom date and time / custom currency | Missing | Not offered | M | M | collab-edit |
+| Number > Custom number format / custom date and time / custom currency | Have | Format > Custom number format applies a pattern such as #,##0.00, €#,##0.00, dd/mm/yyyy, or a negative section in parentheses | M | - | collab-edit |
 | Increase / decrease decimal places | Missing | Not offered | M | S | collab-edit |
 | Text > Bold / Italic | Have | Format menu, toolbar; Ctrl+B (Ctrl+I in progress) | H | - | collab-edit |
 | Text > Underline / Strikethrough | Missing | CellStyle has no u or s fields (ot.ts) | M | S | collab-edit |

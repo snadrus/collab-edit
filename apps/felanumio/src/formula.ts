@@ -2397,12 +2397,131 @@ function durationText(n: number): string {
   return `${sign}${hours}:${pad(minutes)}:${pad(seconds)}`;
 }
 
+function fmtSections(pattern: string): string[] {
+  const sections: string[] = [];
+  let cur = "";
+  let quote = false;
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i];
+    if (ch === '"') {
+      quote = !quote;
+      cur += ch;
+      continue;
+    }
+    if (ch === ";" && !quote) {
+      sections.push(cur);
+      cur = "";
+      continue;
+    }
+    cur += ch;
+  }
+  sections.push(cur);
+  return sections;
+}
+
+function datePattern(section: string): boolean {
+  let quote = false;
+  let body = "";
+  for (let i = 0; i < section.length; i++) {
+    const ch = section[i];
+    if (ch === '"') {
+      quote = !quote;
+      continue;
+    }
+    if (ch === "\\" && !quote) {
+      i++;
+      continue;
+    }
+    if (!quote) body += ch;
+  }
+  return /[ydh]/i.test(body) && !/[#0]/.test(body);
+}
+
+function unquoteFmt(section: string): string {
+  let out = "";
+  let quote = false;
+  for (let i = 0; i < section.length; i++) {
+    const ch = section[i];
+    if (ch === '"') {
+      quote = !quote;
+      continue;
+    }
+    if (ch === "\\" && !quote) {
+      if (i + 1 < section.length) out += section[++i];
+      continue;
+    }
+    out += ch;
+  }
+  return out;
+}
+
+/** Apply a Sheets-style pattern: #,##0.00, 0%, €#,##0.00, yyyy-mm-dd, or positive;negative;zero. */
+export function applyNumFmt(n: number, pattern: string): string {
+  const sections = fmtSections(pattern);
+  const positive = sections[0] ?? "";
+  if (n < 0 && sections[1]) return formatFmtSection(Math.abs(n), sections[1]);
+  if (n < 0) return "-" + formatFmtSection(Math.abs(n), positive);
+  if (n === 0 && sections[2]) return formatFmtSection(0, sections[2]);
+  return formatFmtSection(n, positive);
+}
+
+function formatFmtSection(n: number, section: string): string {
+  if (datePattern(section)) return formatSerial(n, unquoteFmt(section));
+  const chars: { ch: string; mask: boolean }[] = [];
+  let quote = false;
+  let percent = false;
+  for (let i = 0; i < section.length; i++) {
+    const ch = section[i];
+    if (ch === '"') {
+      quote = !quote;
+      continue;
+    }
+    if (ch === "\\" && !quote) {
+      if (i + 1 < section.length) chars.push({ ch: section[++i], mask: false });
+      continue;
+    }
+    if (!quote && ch === "%") percent = true;
+    const mask = !quote && (ch === "0" || ch === "#" || ch === "," || ch === ".");
+    chars.push({ ch, mask });
+  }
+  let first = -1;
+  let last = -1;
+  chars.forEach((item, i) => {
+    if (!item.mask || item.ch === ",") return;
+    if (first < 0) first = i;
+    last = i;
+  });
+  if (first < 0) return chars.map((item) => item.ch).join("");
+  const mask = chars.slice(first, last + 1).map((item) => item.ch).join("");
+  const prefix = chars.slice(0, first).map((item) => item.ch).join("");
+  const suffix = chars.slice(last + 1).map((item) => item.ch).join("").replace(/^,+/, "");
+  const value = percent ? n * 100 : n;
+  const [intMask, fracMask = ""] = mask.split(".");
+  const grouping = intMask.includes(",");
+  const minInt = (intMask.match(/0/g) || []).length;
+  const minFrac = (fracMask.match(/0/g) || []).length;
+  const maxFrac = (fracMask.match(/[0#]/g) || []).length;
+  let text = Math.abs(value).toFixed(maxFrac);
+  if (maxFrac > minFrac) {
+    const [whole0, frac0 = ""] = text.split(".");
+    const trimmed = frac0.replace(/0+$/, "");
+    const frac = trimmed.length < minFrac ? frac0.slice(0, minFrac) : trimmed;
+    text = frac ? whole0 + "." + frac : whole0;
+  }
+  const [wholeText, fracText = ""] = text.split(".");
+  let whole = wholeText.padStart(Math.max(minInt, 1), "0");
+  if (grouping) whole = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const shown = mask.includes(".") && (fracText || minFrac) ? whole + "." + fracText : whole;
+  return prefix + shown + suffix;
+}
+
 export function displayValue(value: Value, format = "general", numFmt?: string): string {
   if (value.t === "e") return value.e;
   if (value.t === "z") return "";
   if (value.t === "b") return value.b ? "TRUE" : "FALSE";
   if (value.t === "s") return value.s;
   const fmt = numFmt || "";
+  if (format === "custom" && fmt) return applyNumFmt(value.n, fmt);
   if (format === "scientific") return scientificText(value.n);
   if (format === "accounting") return value.n === 0 ? "$ -" : value.n < 0 ? `$ (${moneyText(value.n)})` : `$ ${moneyText(value.n)}`;
   if (format === "financial") return value.n < 0 ? `($${moneyText(value.n)})` : `$${moneyText(value.n)}`;

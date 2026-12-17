@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cycleRefAt, dateSerial, displayValue, evaluate, formulaDeps, shiftFormula, shiftFormulaCells, shiftFormulaStructure, type GridRead } from "../src/formula.ts";
+import { applyNumFmt, cycleRefAt, dateSerial, displayValue, evaluate, formulaDeps, shiftFormula, shiftFormulaCells, shiftFormulaStructure, type GridRead } from "../src/formula.ts";
 import { bookXlsx, defaultImportOptions, importBytes } from "../src/import.ts";
 import {
   type Book,
@@ -659,6 +659,12 @@ test("scientific, accounting, financial, time, date time, and duration formats",
   assert.equal(displayValue(n(dateSerial(2026, 1, 15, 13, 5)), "datetime"), "2026-01-15 13:05");
   assert.equal(displayValue(n(1.5), "duration"), "36:00:00");
   assert.equal(displayValue(n(-0.25), "duration"), "-6:00:00");
+  assert.equal(displayValue(n(1234.5), "custom", "#,##0.00"), "1,234.50");
+  assert.equal(applyNumFmt(1234.5, "€#,##0.00"), "€1,234.50");
+  assert.equal(applyNumFmt(-1234.5, "#,##0.00;(#,##0.00)"), "(1,234.50)");
+  assert.equal(applyNumFmt(0.5, "0%"), "50%");
+  assert.equal(applyNumFmt(dateSerial(2026, 1, 5), "dd/mm/yyyy"), "05/01/2026");
+  assert.equal(applyNumFmt(0.5, "hh:mm"), "12:00");
 });
 
 test("a named range sums, a one-cell name returns the cell, and a row insert moves it", () => {

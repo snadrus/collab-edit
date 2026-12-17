@@ -3,7 +3,7 @@ import { mountOfflineChip } from "../../../src/shared/offline.ts";
 import { hostBase, routePath, shareLink, withKeptQuery } from "../../../p2p/src/host-base.ts";
 import { caretColor, selectionColor } from "../../../packages/core/src/presence.ts";
 import { hexAlpha } from "../../../packages/core/src/palette.ts";
-import { a1ToIndex, canonicalNumber, cycleRefAt, displayValue, evaluate, formatSerial, indexToCol, nowSerial, parseTyped, shiftFormula, shiftFormulaCells, shiftFormulaStructure, todaySerial, type GridRead } from "./formula.ts";
+import { a1ToIndex, applyNumFmt, canonicalNumber, cycleRefAt, displayValue, evaluate, formatSerial, indexToCol, nowSerial, parseTyped, shiftFormula, shiftFormulaCells, shiftFormulaStructure, todaySerial, type GridRead } from "./formula.ts";
 import { bookOds, bookXlsx, chartPoints, convertField, defaultImportOptions, detectSeparator, importBytes, parseDelimited, parseHtmlTable, sheetCsv, sheetPdf, sheetPrintHtml, sheetTsv, uniqueComments, type ImportOptions } from "./import.ts";
 import { type Book, type Cell, type CellStyle, type CfRule, type ChartMark, type ChartSeries, type FilterView, type GridOp, type Merge, type Protection, type Sheet, type Validation, cellKey } from "./ot.ts";
 import { GridClient } from "./sync.ts";
@@ -2760,6 +2760,48 @@ function mount(id: string, share: string): void {
   document.querySelector("#name-cancel")!.addEventListener("click", () => {
     (document.querySelector("#name-dialog") as HTMLElement).hidden = true;
   });
+  function numFmtSample(): string {
+    const pattern = (document.querySelector("#fmt-pattern") as HTMLInputElement).value;
+    if (!pattern) return "";
+    const raw = sheet().cells[cellKey(head.r, head.c)]?.v || "1234.5";
+    const value = evaluate(reader(), sheet().name, raw, [], { r: head.r, c: head.c });
+    if (value.t !== "n") return "Text stays as typed.";
+    return applyNumFmt(value.n, pattern);
+  }
+  function openNumFmt(): void {
+    const style = styleOf();
+    (document.querySelector("#fmt-pattern") as HTMLInputElement).value = style.format === "custom" && style.numFmt ? style.numFmt : "#,##0.00";
+    (document.querySelector("#fmt-sample") as HTMLElement).textContent = numFmtSample();
+    (document.querySelector("#fmt-dialog") as HTMLElement).hidden = false;
+  }
+  function applyCustomFormat(): void {
+    const pattern = (document.querySelector("#fmt-pattern") as HTMLInputElement).value.trim();
+    (document.querySelector("#fmt-dialog") as HTMLElement).hidden = true;
+    if (!pattern || !canEdit()) {
+      formula.focus();
+      return;
+    }
+    if (editing) commitFormula();
+    const box = bounds();
+    const s = sheet();
+    const ops: GridOp[] = [];
+    for (let r = box.r1; r <= box.r2; r++) {
+      for (let c = box.c1; c <= box.c2; c++) {
+        const prev = s.cells[cellKey(r, c)]?.style || {};
+        ops.push({ t: "set", sheet: s.id, r, c, style: { ...prev, format: "custom", numFmt: pattern } });
+      }
+    }
+    if (ops.length) submit(ops);
+    formula.focus();
+  }
+  document.querySelector("#fmt-pattern")!.addEventListener("input", () => {
+    (document.querySelector("#fmt-sample") as HTMLElement).textContent = numFmtSample();
+  });
+  document.querySelector("#fmt-ok")!.addEventListener("click", () => applyCustomFormat());
+  document.querySelector("#fmt-cancel")!.addEventListener("click", () => {
+    (document.querySelector("#fmt-dialog") as HTMLElement).hidden = true;
+    formula.focus();
+  });
   document.querySelector("#band-ok")!.addEventListener("click", () => applyBands());
   document.querySelector("#size-fit")!.addEventListener("click", () => applySize(true));
   document.querySelector("#size-ok")!.addEventListener("click", () => applySize(false));
@@ -4476,6 +4518,7 @@ function mount(id: string, share: string): void {
     time: () => setStyle({ format: "time", numFmt: "hh:mm:ss" }),
     datetime: () => setStyle({ format: "datetime", numFmt: "yyyy-mm-dd hh:mm" }),
     duration: () => setStyle({ format: "duration", numFmt: "[h]:mm:ss" }),
+    numfmt: () => openNumFmt(),
     freeze: () => submit([{ t: "freeze", sheet: sheet().id, rows: head.r, cols: head.c }]),
     freeze0r: () => submit([{ t: "freeze", sheet: sheet().id, rows: 0, cols: sheet().freezeC }]),
     freeze1r: () => submit([{ t: "freeze", sheet: sheet().id, rows: 1, cols: sheet().freezeC }]),

@@ -104,6 +104,7 @@
           <button type="button" data-act="time">Time</button>
           <button type="button" data-act="datetime">Date time</button>
           <button type="button" data-act="duration">Duration</button>
+          <button type="button" data-act="numfmt">Custom number format</button>
           <button type="button" data-act="mergeall">Merge all</button>
           <button type="button" data-act="mergeh">Merge horizontally</button>
           <button type="button" data-act="mergev">Merge vertically</button>
@@ -400,6 +401,15 @@
       <div class="dialog-actions">
         <button type="button" id="name-ok">Save</button>
         <button type="button" id="name-cancel">Close</button>
+      </div>
+    </div>
+    <div id="fmt-dialog" class="sheet-dialog" role="dialog" aria-label="Custom number format" hidden>
+      <p>Custom number format</p>
+      <label>Pattern <input id="fmt-pattern" aria-label="Format pattern"></label>
+      <p id="fmt-sample"></p>
+      <div class="dialog-actions">
+        <button type="button" id="fmt-ok">Apply</button>
+        <button type="button" id="fmt-cancel">Cancel</button>
       </div>
     </div>
     <div id="size-dialog" class="sheet-dialog" role="dialog" aria-label="Resize" hidden>
