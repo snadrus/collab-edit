@@ -555,6 +555,7 @@ export function mountChrome(
       ["Indent / outdent", "Ctrl+] / Ctrl+["],
       ["Headings", "Ctrl+Alt+1…6"],
       ["Next / previous heading", "Ctrl+Alt+N/P, H"],
+      ["Next / previous misspelling", "Ctrl+' / Ctrl+;"],
       ["Editing mode", "Ctrl+Alt+Shift+Z"],
       ["Suggesting mode", "Ctrl+Alt+Shift+X"],
       ["Footnote", "Ctrl+Alt+F"],

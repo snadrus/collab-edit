@@ -21,12 +21,12 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Extensions and Help | 1 | 1 | 2 |
 | Toolbar | 6 | 3 | 0 |
 | Context menu (right click) | 8 | 1 | 3 |
-| Keyboard shortcuts (Google help 179738) | 38 | 0 | 8 |
+| Keyboard shortcuts (Google help 179738) | 39 | 0 | 7 |
 | Comments, suggestions, mentions | 7 | 2 | 4 |
 | Version history and sharing | 5 | 3 | 3 |
 | Import and export | 2 | 2 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **148** | **30** | **52** |
+| **Total (230 rows)** | **149** | **30** | **51** |
 
 ## File menu
 
@@ -244,7 +244,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Ctrl+Shift+C word count | Have | editor.ts | L | - | collab-edit |
 | Ctrl+Shift+Y dictionary | Have | editor.ts | L | - | collab-edit |
 | Ctrl+Shift+S voice typing | Missing | No voice typing | L | M | collab-edit |
-| Ctrl+' / Ctrl+; next/previous misspelling | Missing | No handler | L | S | collab-edit |
+| Ctrl+' / Ctrl+; next/previous misspelling | Have | Ctrl+' selects the next misspelled word and Ctrl+; the previous one, wrapping around the document | L | - | collab-edit |
 | Ctrl+B / I / U | Have | editor.ts | H | - | collab-edit |
 | Alt+Shift+5 strikethrough | Have | editor.ts | M | - | collab-edit |
 | Ctrl+. / Ctrl+, superscript / subscript | Have | editor.ts | L | - | collab-edit |
