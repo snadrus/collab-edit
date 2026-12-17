@@ -1,7 +1,8 @@
 import type { Thread } from "../../src/shared/threads.ts";
 import { readPrivateVersion, splitPrivateFragment } from "./private-link.ts";
 import { type Book } from "../../apps/felanumio/src/ot.ts";
-import { type Snapshot } from "../../src/shared/doc.ts";
+import { type Snapshot, emptyDoc, snapshotDoc } from "../../src/shared/doc.ts";
+import { DEFAULT_PAGE } from "../../src/shared/page.ts";
 import { BookSession, type BookRecord } from "./book-hub.ts";
 import { DocSession, type DocRecord } from "./docs-hub.ts";
 import { getBlob, listRecords, loadRecord, putBlob, saveRecord } from "./idb.ts";
@@ -160,6 +161,8 @@ function installFetch(): void {
       return jsonResponse(rows.map((row) => ({ id: row.id, title: row.title, updated: row.updated })));
     }
     if (url.pathname === "/api/docs" && method === "POST") return jsonResponse(await createRoom("doc"), 201);
+    const copy = url.pathname.match(/^\/api\/docs\/([A-Za-z0-9_-]+)\/copy$/);
+    if (copy && method === "POST") return jsonResponse(await copyDoc(copy[1]), 201);
     if (url.pathname === "/api/books" && method === "GET") {
       const rows = await listRecords("book");
       return jsonResponse(rows.map((row) => ({ id: row.id, title: row.title, updated: row.updated })));
@@ -172,6 +175,36 @@ function installFetch(): void {
     if (tabs && method === "GET") return jsonResponse([{ id: tabs[1], title: "Tab" }]);
     return jsonResponse({ ok: true, access: "edit" });
   };
+}
+
+async function copyDoc(sourceId: string): Promise<{ id: string; title: string }> {
+  const id = randomId();
+  const secret = randomId() + randomId();
+  let source: DocRecord | null = null;
+  if (docSession && docSession.id === sourceId) {
+    source = {
+      title: docSession.title,
+      rev: docSession.server.rev,
+      snapshot: snapshotDoc(docSession.server.doc),
+      page: docSession.page,
+      ...(docSession.threads.size ? { threads: [...docSession.threads.values()] } : {}),
+    };
+  } else {
+    const saved = await loadRecord("doc:" + sourceId);
+    source = (saved?.data as DocRecord | null) ?? null;
+  }
+  const title = ("Copy of " + (source?.title || "Untitled document")).slice(0, 200);
+  const record: DocRecord = {
+    title,
+    rev: 0,
+    snapshot: source?.snapshot ?? snapshotDoc(emptyDoc()),
+    page: source?.page ?? { ...DEFAULT_PAGE },
+    ...(source?.threads?.length ? { threads: source.threads } : {}),
+  };
+  localStorage.setItem(ownerKey("doc", id), "1");
+  localStorage.setItem(secretKey("doc", id), secret);
+  await saveRecord({ key: "doc:" + id, kind: "doc", id, title, updated: Date.now(), rev: 0, data: record });
+  return { id, title };
 }
 
 async function createRoom(kind: "doc" | "book"): Promise<{ id: string; title: string }> {
