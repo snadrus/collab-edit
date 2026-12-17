@@ -2333,6 +2333,83 @@ function mount(id: string, share: string): void {
     if (ops.length) submit(ops);
     formula.focus();
   });
+  function cleanupRange(): { r1: number; c1: number; r2: number; c2: number } {
+    const box = bounds();
+    if (box.r1 !== box.r2 || box.c1 !== box.c2) return box;
+    const last = lastUsed();
+    if (last.r === 0 && last.c === 0 && !sheet().cells[cellKey(0, 0)]?.v) return box;
+    return { r1: 0, c1: 0, r2: last.r, c2: last.c };
+  }
+  function bareText(value: string): string {
+    return value.startsWith("'") && !value.startsWith("'=") ? value.slice(1) : value;
+  }
+  function trimmedText(value: string): string {
+    const bare = bareText(value);
+    if (!bare || bare.startsWith("=")) return bare;
+    return bare.trim().replace(/[ \t]+/g, " ");
+  }
+  function trimOps(box: { r1: number; c1: number; r2: number; c2: number }): GridOp[] {
+    const ops: GridOp[] = [];
+    for (let r = box.r1; r <= box.r2; r++) {
+      for (let c = box.c1; c <= box.c2; c++) {
+        const value = sheet().cells[cellKey(r, c)]?.v || "";
+        const next = trimmedText(value);
+        if (next !== bareText(value)) ops.push({ t: "set", sheet: sheet().id, r, c, v: next });
+      }
+    }
+    return ops;
+  }
+  function dedupeOps(box: { r1: number; c1: number; r2: number; c2: number }): GridOp[] {
+    const seen = new Set<string>();
+    const ops: GridOp[] = [];
+    for (let r = box.r1; r <= box.r2; r++) {
+      const vals: string[] = [];
+      let any = false;
+      for (let c = box.c1; c <= box.c2; c++) {
+        const value = sheet().cells[cellKey(r, c)]?.v || "";
+        if (value) any = true;
+        vals.push(value);
+      }
+      if (!any) continue;
+      const key = vals.join("\0");
+      if (!seen.has(key)) {
+        seen.add(key);
+        continue;
+      }
+      for (let c = box.c1; c <= box.c2; c++) {
+        if (sheet().cells[cellKey(r, c)]?.v) ops.push({ t: "set", sheet: sheet().id, r, c, v: "" });
+      }
+    }
+    return ops;
+  }
+  function showCleanup(): void {
+    const box = cleanupRange();
+    const trims = trimOps(box).length;
+    const dupes = new Set(dedupeOps(box).map((op) => op.r)).size;
+    const parts: string[] = [];
+    if (trims) parts.push(trims === 1 ? "1 cell has extra spaces" : `${trims} cells have extra spaces`);
+    if (dupes) parts.push(dupes === 1 ? "1 duplicate row" : `${dupes} duplicate rows`);
+    (document.querySelector("#cleanup-note") as HTMLElement).textContent = parts.length ? parts.join(". ") + "." : "Nothing to clean up.";
+    (document.querySelector("#cleanup-trim") as HTMLElement).hidden = trims === 0;
+    (document.querySelector("#cleanup-dedupe") as HTMLElement).hidden = dupes === 0;
+    (document.querySelector("#cleanup-dialog") as HTMLElement).hidden = false;
+  }
+  document.querySelector("#cleanup-close")!.addEventListener("click", () => {
+    (document.querySelector("#cleanup-dialog") as HTMLElement).hidden = true;
+    formula.focus();
+  });
+  document.querySelector("#cleanup-trim")!.addEventListener("click", () => {
+    const ops = trimOps(cleanupRange());
+    (document.querySelector("#cleanup-dialog") as HTMLElement).hidden = true;
+    if (ops.length) submit(ops);
+    formula.focus();
+  });
+  document.querySelector("#cleanup-dedupe")!.addEventListener("click", () => {
+    const ops = dedupeOps(cleanupRange());
+    (document.querySelector("#cleanup-dialog") as HTMLElement).hidden = true;
+    if (ops.length) submit(ops);
+    formula.focus();
+  });
   document.querySelector("#cf-add")!.addEventListener("click", () => {
     const range = parseA1Range((document.querySelector("#cf-range") as HTMLInputElement).value.trim());
     if (!range) return;
@@ -3251,6 +3328,17 @@ function mount(id: string, share: string): void {
     note: () => openCellDialog("note"),
     "sort-range-az": () => sortRange("az"),
     "sort-range-za": () => sortRange("za"),
+    dedupe: () => {
+      const ops = dedupeOps(cleanupRange());
+      if (ops.length) submit(ops);
+      formula.focus();
+    },
+    trim: () => {
+      const ops = trimOps(cleanupRange());
+      if (ops.length) submit(ops);
+      formula.focus();
+    },
+    cleanup: () => showCleanup(),
     "split-col": () => {
       (document.querySelector("#split-dialog") as HTMLElement).hidden = false;
       (document.querySelector("#split-sep") as HTMLSelectElement).value = "auto";

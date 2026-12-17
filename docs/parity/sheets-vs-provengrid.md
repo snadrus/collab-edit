@@ -17,7 +17,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | View menu | 0 | 2 | 4 |
 | Insert menu | 0 | 8 | 9 |
 | Format menu | 5 | 4 | 11 |
-| Data menu | 3 | 1 | 9 |
+| Data menu | 4 | 1 | 8 |
 | Tools, Extensions, Help | 3 | 1 | 6 |
 | Toolbar | 3 | 6 | 4 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
@@ -27,7 +27,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Comments, notes, version history, sharing | 4 | 2 | 6 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **94** | **43** | **101** |
+| **Total (238 rows)** | **95** | **43** | **100** |
 
 ## File menu
 
@@ -140,7 +140,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Randomize range | Missing | Not offered | L | S | collab-edit |
 | Column stats | Missing | Not offered | L | M | collab-edit |
 | Data validation (list, list from range, number, text, date, checkbox, custom formula; reject or warn) | Have | Data > Data validation edits a list, a list from a range, a checkbox, a number, a date, text, or a custom formula, and can reject or warn | H | - | collab-edit |
-| Data cleanup (remove duplicates, trim whitespace, suggestions) | Missing | Not offered | M | S | collab-edit |
+| Data cleanup (remove duplicates, trim whitespace, suggestions) | Have | Data menu removes duplicate rows, trims extra spaces, and Cleanup suggestions offers whichever of those it finds. One undo puts the cells back | M | - | collab-edit |
 | Split text to columns | Have | Data > Split text to columns splits the selection on a comma, semicolon, tab, space, a custom separator, or the one it detects. One undo puts the text back | M | - | collab-edit |
 | Data extraction / data connectors | Missing | Not offered | L | L | collab-edit |
 

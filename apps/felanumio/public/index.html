@@ -117,6 +117,9 @@
           <button type="button" data-act="sort-range-za">Sort range Z to A</button>
           <button type="button" data-act="validate">Data validation</button>
           <button type="button" data-act="split-col">Split text to columns</button>
+          <button type="button" data-act="dedupe">Remove duplicates</button>
+          <button type="button" data-act="trim">Trim whitespace</button>
+          <button type="button" data-act="cleanup">Cleanup suggestions</button>
         </div>
       </div>
       <div class="menu"><button type="button" class="menu-btn" data-menu="help">Help</button>
@@ -234,6 +237,15 @@
       <button type="button" role="menuitem" id="sheet-rename">Rename</button>
       <button type="button" role="menuitem" id="sheet-duplicate">Duplicate</button>
       <button type="button" role="menuitem" id="sheet-delete">Delete</button>
+    </div>
+    <div id="cleanup-dialog" class="sheet-dialog" role="dialog" aria-label="Cleanup suggestions" hidden>
+      <p>Cleanup suggestions</p>
+      <p id="cleanup-note"></p>
+      <div class="dialog-actions">
+        <button type="button" id="cleanup-trim" hidden>Trim whitespace</button>
+        <button type="button" id="cleanup-dedupe" hidden>Remove duplicates</button>
+        <button type="button" id="cleanup-close">Close</button>
+      </div>
     </div>
     <div id="split-dialog" class="sheet-dialog" role="dialog" aria-label="Split text to columns" hidden>
       <p>Split text to columns</p>
