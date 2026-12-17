@@ -2403,8 +2403,7 @@ function mount(id: string, share: string): void {
       else setStyle({ format: "percent" });
     } else if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && (ev.code === "Backslash" || ev.key === "\\")) {
       ev.preventDefault();
-      if (editing) commitFormula();
-      submit([{ t: "set", sheet: sheet().id, r: head.r, c: head.c, style: null }]);
+      clearFormatting();
     }
   });
   formula.addEventListener("input", () => {
@@ -3570,6 +3569,20 @@ function mount(id: string, share: string): void {
     }]);
     formula.focus();
   }
+  function clearFormatting(): void {
+    if (!canEdit()) return;
+    if (editing) commitFormula();
+    const box = bounds();
+    const s = sheet();
+    const ops: GridOp[] = [];
+    for (let r = box.r1; r <= box.r2; r++) {
+      for (let c = box.c1; c <= box.c2; c++) {
+        if (s.cells[cellKey(r, c)]?.style) ops.push({ t: "set", sheet: s.id, r, c, style: null });
+      }
+    }
+    if (ops.length) submit(ops);
+    formula.focus();
+  }
   function cutCells(): void {
     if (!canEdit()) return;
     if (editing) commitFormula();
@@ -3691,6 +3704,7 @@ function mount(id: string, share: string): void {
     "valign-top": () => setStyle({ valign: "top" }),
     "valign-middle": () => setStyle({ valign: "middle" }),
     "valign-bottom": () => setStyle({ valign: "bottom" }),
+    clearfmt: () => clearFormatting(),
     "font-roboto": () => setStyle({ font: "Roboto" }),
     "font-georgia": () => setStyle({ font: "Georgia" }),
     "font-courier": () => setStyle({ font: "Courier New" }),

@@ -16,18 +16,18 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Edit menu | 4 | 2 | 2 |
 | View menu | 1 | 2 | 3 |
 | Insert menu | 1 | 7 | 9 |
-| Format menu | 7 | 4 | 9 |
+| Format menu | 8 | 4 | 8 |
 | Data menu | 6 | 0 | 7 |
 | Tools, Extensions, Help | 5 | 0 | 5 |
 | Toolbar | 5 | 6 | 2 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
-| Keyboard shortcuts (Google help 181110) | 18 | 3 | 26 |
+| Keyboard shortcuts (Google help 181110) | 19 | 3 | 25 |
 | Functions (Google Sheets function list) | 24 | 2 | 4 |
 | Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 12 | 2 | 6 |
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **106** | **40** | **92** |
+| **Total (238 rows)** | **108** | **40** | **90** |
 
 ## File menu
 
@@ -122,7 +122,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Merge cells > Merge all / horizontally / vertically / unmerge | Partial | Imported merges render (mergeOf); no UI to merge or unmerge | M | M | collab-edit |
 | Conditional formatting | Partial | CfRule cell (gt/lt/eq/gte/lte) and color scale render (client.ts ~292-319); rules come only from xlsx import, no editor | H | M | collab-edit |
 | Alternating colors | Missing | Not offered | L | S | collab-edit |
-| Clear formatting (Ctrl+\) | Missing | Not offered | M | S | collab-edit |
+| Clear formatting (Ctrl+\) | Have | Format > Clear formatting and Ctrl+\ remove styles from the selection. Values stay | M | - | collab-edit |
 | Paint format | Missing | Not offered | M | S | collab-edit |
 | Row height / column width (drag and dialog) | Partial | Drag resize (op "resize", client.ts:1065-1087); no "resize rows" dialog or fit to data | M | S | collab-edit |
 
@@ -222,7 +222,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Ctrl+Shift+E / L / R align | Missing | Not handled | M | S | collab-edit |
 | Alt+Shift+1-7 borders | Missing | Not handled | L | S | collab-edit |
 | Ctrl+Shift+1-6 number formats | Missing | Not handled | M | S | collab-edit |
-| Ctrl+\ clear formatting | Missing | Not handled | M | S | collab-edit |
+| Ctrl+\ clear formatting | Have | Clears formatting on the selection. Values stay | M | - | collab-edit |
 | Ctrl+; insert date / Ctrl+Shift+; insert time / Ctrl+Alt+Shift+; date time | Partial | Ctrl+; inserts the date and Ctrl+Shift+; inserts the time. No combined date-time chord | M | S | collab-edit |
 | Ctrl+K insert link | Missing | Not handled | M | S | collab-edit |
 | Ctrl+Alt+M insert comment / Shift+F2 insert note | Missing | Not handled | M | S | collab-edit |
