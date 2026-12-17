@@ -29,10 +29,12 @@ import {
   fromPlain,
   toDocx,
   toFelarumi,
+  toEpub,
   toHtml,
   toMarkdown,
   toOdt,
   toPdf,
+  toRtf,
   toText,
 } from "../shared/io.ts";
 import { hexAlpha } from "../shared/palette.ts";
@@ -741,6 +743,8 @@ function mountEditor(id: string, shareToken = ""): void {
     "download-html": () => saveFile(safeName(title.value, ".html"), new Blob([toHtml(editor.doc, title.value)], { type: "text/html" })),
     "download-txt": () => saveFile(safeName(title.value, ".txt"), new Blob([toText(editor.doc)], { type: "text/plain" })),
     "download-md": () => saveFile(safeName(title.value, ".md"), new Blob([toMarkdown(editor.doc)], { type: "text/markdown" })),
+    "download-rtf": () => saveFile(safeName(title.value, ".rtf"), new Blob([toRtf(editor.doc)], { type: "application/rtf" })),
+    "download-epub": () => void toEpub(editor.doc, title.value).then((buf) => saveFile(safeName(title.value, ".epub"), new Blob([buf as BlobPart], { type: "application/epub+zip" }))),
     "download-pdf": () => saveFile(safeName(title.value, ".pdf"), new Blob([toPdf(editor.doc, title.value) as BlobPart], { type: "application/pdf" })),
     import: () => (document.querySelector("#import-file") as HTMLInputElement).click(),
     print: () => openPrintPreview(),

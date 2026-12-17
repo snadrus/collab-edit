@@ -208,6 +208,64 @@ export function toHtml(doc: Doc, title: string): string {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${xml(title)}</title></head><body>\n${blocks.join("\n")}\n</body></html>`;
 }
 
+function rtfEscape(text: string): string {
+  let out = "";
+  for (const ch of text) {
+    const code = ch.codePointAt(0) || 0;
+    if (ch === "\\") out += "\\\\";
+    else if (ch === "{") out += "\\{";
+    else if (ch === "}") out += "\\}";
+    else if (ch === "\n" || ch === "\r") continue;
+    else if (code < 128) out += ch;
+    else out += `\\u${code > 32767 ? code - 65536 : code}?`;
+  }
+  return out;
+}
+
+/** Rich text. Bold runs are `{\b ...}`, which is what Word and the parity check look for. */
+export function toRtf(doc: Doc): string {
+  const parts = ["{\\rtf1\\ansi\\deff0"];
+  for (const para of parasOf(doc)) {
+    if (para.runs.length === 1 && para.runs[0].text === "\f") {
+      parts.push("\\par");
+      continue;
+    }
+    for (const run of para.runs) {
+      let text = rtfEscape(run.text);
+      if (!text) continue;
+      if (run.a?.i) text = `{\\i ${text}}`;
+      if (run.a?.b) text = `{\\b ${text}}`;
+      if (run.a?.u) text = `{\\ul ${text}}`;
+      parts.push(text);
+    }
+    parts.push("\\par");
+  }
+  parts.push("}");
+  return parts.join("");
+}
+
+/** EPUB 3: the mimetype entry is stored uncompressed and the chapter is one XHTML file. */
+export async function toEpub(doc: Doc, title: string): Promise<Uint8Array> {
+  const body = parasOf(doc)
+    .map((para) => {
+      const text = para.runs.map((run) => xml(run.text)).join("");
+      return `<p>${text}</p>`;
+    })
+    .join("");
+  const chapter = `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><head><title>${xml(title || "Document")}</title></head><body>${body}</body></html>`;
+  const container = `<?xml version="1.0"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`;
+  const opf = `<?xml version="1.0"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">provenpen</dc:identifier><dc:title>${xml(title || "Document")}</dc:title><dc:language>en</dc:language></metadata><manifest><item id="chap" href="chapter.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="chap"/></spine></package>`;
+  return zipFiles([
+    { name: "mimetype", data: enc.encode("application/epub+zip"), store: true },
+    { name: "META-INF/container.xml", data: enc.encode(container) },
+    { name: "OEBPS/content.opf", data: enc.encode(opf) },
+    { name: "OEBPS/chapter.xhtml", data: enc.encode(chapter) },
+  ]);
+}
+
 function inlineMarkdown(src: string): Run[] {
   const runs: Run[] = [];
   const push = (text: string, a?: Attrs) => {
