@@ -234,6 +234,10 @@ function mount(id: string, share: string): void {
   const styleOf = (): CellStyle => sheet().cells[cellKey(head.r, head.c)]?.style || {};
   const setStyle = (patch: CellStyle) => {
     submit([{ t: "set", sheet: sheet().id, r: head.r, c: head.c, style: { ...styleOf(), ...patch } }]);
+    if (patch.format) {
+      const sel = document.querySelector("#format") as HTMLSelectElement | null;
+      if (sel && [...sel.options].some((option) => option.value === patch.format)) sel.value = patch.format;
+    }
   };
 
   let brush: CellStyle | null = null;
@@ -3174,6 +3178,12 @@ function mount(id: string, share: string): void {
     italic: () => setStyle({ i: !styleOf().i }),
     underline: () => setStyle({ u: !styleOf().u }),
     strike: () => setStyle({ strike: !styleOf().strike }),
+    scientific: () => setStyle({ format: "scientific", numFmt: "0.00E+00" }),
+    accounting: () => setStyle({ format: "accounting", numFmt: '"$"#,##0.00' }),
+    financial: () => setStyle({ format: "financial", numFmt: '"$"#,##0.00;("$"#,##0.00)' }),
+    time: () => setStyle({ format: "time", numFmt: "hh:mm:ss" }),
+    datetime: () => setStyle({ format: "datetime", numFmt: "yyyy-mm-dd hh:mm" }),
+    duration: () => setStyle({ format: "duration", numFmt: "[h]:mm:ss" }),
     freeze: () => submit([{ t: "freeze", sheet: sheet().id, rows: head.r, cols: head.c }]),
     freeze0r: () => submit([{ t: "freeze", sheet: sheet().id, rows: 0, cols: sheet().freezeC }]),
     freeze1r: () => submit([{ t: "freeze", sheet: sheet().id, rows: 1, cols: sheet().freezeC }]),

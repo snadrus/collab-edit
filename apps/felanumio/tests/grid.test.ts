@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { displayValue, evaluate, formulaDeps, shiftFormula, shiftFormulaStructure, type GridRead } from "../src/formula.ts";
+import { dateSerial, displayValue, evaluate, formulaDeps, shiftFormula, shiftFormulaStructure, type GridRead } from "../src/formula.ts";
 import { bookXlsx, defaultImportOptions, importBytes } from "../src/import.ts";
 import {
   type Book,
@@ -623,4 +623,21 @@ test("concurrent grid ops converge and the server tie-break matches", () => {
     revB = serverB.rev;
     assert.equal(bookEqual(serverA.book, serverB.book), true, "server " + i);
   }
+});
+
+test("scientific, accounting, financial, time, date time, and duration formats", () => {
+  const n = (value: number) => ({ t: "n" as const, n: value });
+  assert.equal(displayValue(n(1234), "scientific"), "1.23E+03");
+  assert.equal(displayValue(n(-0.00123), "scientific"), "-1.23E-03");
+  assert.equal(displayValue(n(0), "scientific"), "0.00E+00");
+  assert.equal(displayValue(n(1234.5), "accounting"), "$ 1,234.50");
+  assert.equal(displayValue(n(-1234.5), "accounting"), "$ (1,234.50)");
+  assert.equal(displayValue(n(0), "accounting"), "$ -");
+  assert.equal(displayValue(n(1234.5), "financial"), "$1,234.50");
+  assert.equal(displayValue(n(-1234.5), "financial"), "($1,234.50)");
+  assert.equal(displayValue(n(0), "financial"), "$0.00");
+  assert.equal(displayValue(n(0.5), "time"), "12:00:00");
+  assert.equal(displayValue(n(dateSerial(2026, 1, 15, 13, 5)), "datetime"), "2026-01-15 13:05");
+  assert.equal(displayValue(n(1.5), "duration"), "36:00:00");
+  assert.equal(displayValue(n(-0.25), "duration"), "-6:00:00");
 });

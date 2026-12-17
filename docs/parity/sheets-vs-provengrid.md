@@ -16,7 +16,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Edit menu | 4 | 2 | 2 |
 | View menu | 0 | 2 | 4 |
 | Insert menu | 0 | 8 | 9 |
-| Format menu | 4 | 4 | 12 |
+| Format menu | 5 | 4 | 11 |
 | Data menu | 2 | 1 | 10 |
 | Tools, Extensions, Help | 3 | 1 | 6 |
 | Toolbar | 3 | 6 | 4 |
@@ -27,7 +27,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Comments, notes, version history, sharing | 4 | 2 | 6 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **90** | **43** | **105** |
+| **Total (238 rows)** | **91** | **43** | **104** |
 
 ## File menu
 
@@ -107,7 +107,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 |---|---|---|---|---|---|
 | Theme | Missing | Not offered | L | M | collab-edit |
 | Number > Automatic / Number / Percent / Currency / Date | Have | Toolbar number format (ot.ts CellStyle.format) | H | - | collab-edit |
-| Number > Scientific / Accounting / Financial / Time / Date time / Duration | Missing | Not offered | M | S | collab-edit |
+| Number > Scientific / Accounting / Financial / Time / Date time / Duration | Have | Format menu and the toolbar number format. Scientific is 1.23E+03, accounting is $ 1,234.50 or $ (1,234.50), financial uses ($1,234.50) for negatives, time is hh:mm:ss, date time is yyyy-mm-dd hh:mm, and duration counts hours past 24 | M | - | collab-edit |
 | Number > Custom number format / custom date and time / custom currency | Missing | Not offered | M | M | collab-edit |
 | Increase / decrease decimal places | Missing | Not offered | M | S | collab-edit |
 | Text > Bold / Italic | Have | Format menu, toolbar; Ctrl+B (Ctrl+I in progress) | H | - | collab-edit |

@@ -2265,12 +2265,46 @@ function grouped(n: number, decimals: number): string {
   return sign + whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (frac ? "." + frac : "");
 }
 
+function scientificText(n: number): string {
+  if (n === 0) return "0.00E+00";
+  const sign = n < 0 ? "-" : "";
+  const abs = Math.abs(n);
+  let exp = Math.floor(Math.log10(abs));
+  let digits = (abs / 10 ** exp).toFixed(2);
+  if (digits === "10.00") {
+    digits = "1.00";
+    exp += 1;
+  }
+  return sign + digits + "E" + (exp < 0 ? "-" : "+") + String(Math.abs(exp)).padStart(2, "0");
+}
+
+function moneyText(n: number): string {
+  return grouped(Math.abs(n), 2);
+}
+
+function durationText(n: number): string {
+  const sign = n < 0 ? "-" : "";
+  let secs = Math.round(Math.abs(n) * 86400);
+  const hours = Math.floor(secs / 3600);
+  secs -= hours * 3600;
+  const minutes = Math.floor(secs / 60);
+  const seconds = secs % 60;
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${sign}${hours}:${pad(minutes)}:${pad(seconds)}`;
+}
+
 export function displayValue(value: Value, format = "general", numFmt?: string): string {
   if (value.t === "e") return value.e;
   if (value.t === "z") return "";
   if (value.t === "b") return value.b ? "TRUE" : "FALSE";
   if (value.t === "s") return value.s;
   const fmt = numFmt || "";
+  if (format === "scientific") return scientificText(value.n);
+  if (format === "accounting") return value.n === 0 ? "$ -" : value.n < 0 ? `$ (${moneyText(value.n)})` : `$ ${moneyText(value.n)}`;
+  if (format === "financial") return value.n < 0 ? `($${moneyText(value.n)})` : `$${moneyText(value.n)}`;
+  if (format === "time") return formatSerial(value.n, /h/i.test(fmt) ? fmt : "hh:mm:ss");
+  if (format === "datetime") return formatSerial(value.n, /[yd]/i.test(fmt) ? fmt : "yyyy-mm-dd hh:mm");
+  if (format === "duration") return durationText(value.n);
   if (format === "date" || (/[yd]/i.test(fmt) && /m/i.test(fmt))) return formatSerial(value.n, fmt || "yyyy-mm-dd");
   if (format === "general" && !fmt && value.d) return formatSerial(value.n, value.d === "date" ? "yyyy-mm-dd" : "yyyy-mm-dd hh:mm");
   if (format === "number") {

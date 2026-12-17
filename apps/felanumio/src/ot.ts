@@ -5,7 +5,7 @@ export interface CellStyle {
   strike?: boolean;
   color?: string;
   fill?: string;
-  format?: "general" | "number" | "percent" | "currency" | "date";
+  format?: "general" | "number" | "percent" | "currency" | "date" | "scientific" | "accounting" | "financial" | "time" | "datetime" | "duration";
   numFmt?: string;
   align?: "left" | "center" | "right";
   border?: boolean;
