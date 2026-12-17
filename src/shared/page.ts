@@ -8,6 +8,8 @@ export interface PageSpec {
   paper: "letter" | "a4" | "legal";
   orient: "portrait" | "landscape";
   pageless: boolean;
+  /** Pageless text column. Medium keeps the paper width. Phone reflow still uses the screen. */
+  textWidth: "narrow" | "medium" | "wide";
   differentFirst: boolean;
   /** Even pages use headerEven and footerEven. Page 1 is odd. */
   differentOddEven: boolean;
@@ -36,6 +38,7 @@ export const DEFAULT_PAGE: PageSpec = {
   paper: "letter",
   orient: "portrait",
   pageless: false,
+  textWidth: "medium",
   differentFirst: false,
   differentOddEven: false,
   header: "",
@@ -73,6 +76,7 @@ export function normalizePage(input: unknown): PageSpec {
     mt: margin(raw.mt, DEFAULT_PAGE.mt),
     mb: margin(raw.mb, DEFAULT_PAGE.mb),
     pageless: raw.pageless === true,
+    textWidth: raw.textWidth === "narrow" || raw.textWidth === "wide" ? raw.textWidth : "medium",
     differentFirst: raw.differentFirst === true,
     differentOddEven: raw.differentOddEven === true,
     header: line(raw.header),
@@ -96,6 +100,7 @@ export function pageEqual(a: PageSpec, b: PageSpec): boolean {
     a.paper === b.paper &&
     a.orient === b.orient &&
     a.pageless === b.pageless &&
+    a.textWidth === b.textWidth &&
     a.differentFirst === b.differentFirst &&
     a.differentOddEven === b.differentOddEven &&
     a.header === b.header &&

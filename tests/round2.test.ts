@@ -84,8 +84,9 @@ test("custom spacing and a header survive canon and reload", () => {
   assert.equal(para.sb, 8);
   assert.equal(para.sa, 4);
   assert.equal(para.lh, 1.4);
-  const page = normalizePage({ pageless: true, header: "Notes", footer: "{page}", differentFirst: true, headerFirst: "Cover", differentOddEven: true, headerEven: "Even" });
+  const page = normalizePage({ pageless: true, textWidth: "narrow", header: "Notes", footer: "{page}", differentFirst: true, headerFirst: "Cover", differentOddEven: true, headerEven: "Even" });
   assert.equal(page.pageless, true);
+  assert.equal(page.textWidth, "narrow");
   assert.equal(page.header, "Notes");
   assert.equal(page.footer, "{page}");
   assert.equal(page.headerFirst, "Cover");
@@ -100,6 +101,7 @@ test("custom spacing and a header survive canon and reload", () => {
     store.db.close();
     const again = new Store(dir);
     assert.equal(again.loadPage("d").page.pageless, true);
+    assert.equal(again.loadPage("d").page.textWidth, "narrow");
     assert.equal(again.loadPage("d").page.header, "Notes");
     assert.equal(again.loadPage("d").page.headerEven, "Even");
     assert.equal(again.loadPage("d").page.differentOddEven, true);

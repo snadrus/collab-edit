@@ -908,6 +908,9 @@ function mountEditor(id: string, shareToken = ""): void {
     bookmark: () => toast("Bookmark " + editor.addBookmark()),
     "heading-link": () => openHeadingLink(),
     pageless: () => setPageless(!currentPage().pageless),
+    "text-narrow": () => setTextWidth("narrow"),
+    "text-medium": () => setTextWidth("medium"),
+    "text-wide": () => setTextWidth("wide"),
     normal: () => editor.setHeading("normal"),
     "align-left": () => editor.setAlign("left"),
     "align-center": () => editor.setAlign("center"),
@@ -1583,6 +1586,14 @@ function mountEditor(id: string, shareToken = ""): void {
     editor.render();
     sendPage();
     syncView();
+  }
+
+  function setTextWidth(width: "narrow" | "medium" | "wide"): void {
+    usePage({ ...currentPage(), pageless: true, textWidth: width });
+    editor.render();
+    sendPage();
+    syncView();
+    if (editor.screenReader) speak(width === "narrow" ? "Narrow" : width === "wide" ? "Wide" : "Medium");
   }
 
   function p2pApi(): {
