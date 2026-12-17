@@ -16,7 +16,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Edit menu | 6 | 0 | 1 |
 | View menu | 8 | 0 | 2 |
 | Insert menu | 23 | 2 | 5 |
-| Format menu | 17 | 4 | 11 |
+| Format menu | 18 | 3 | 11 |
 | Tools menu | 5 | 4 | 5 |
 | Extensions and Help | 1 | 1 | 2 |
 | Toolbar | 6 | 3 | 0 |
@@ -26,7 +26,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Version history and sharing | 5 | 3 | 3 |
 | Import and export | 2 | 2 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **147** | **30** | **53** |
+| **Total (230 rows)** | **148** | **29** | **53** |
 
 ## File menu
 
@@ -156,7 +156,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Image wrap (inline / wrap text / break text / behind / in front) | Missing | Images are inline only | M | L | collab-edit |
 | Borders & lines (paragraph borders and shading) | Missing | Not offered | L | M | collab-edit |
 | Clear formatting | Have | Format menu, Ctrl+\ | M | - | collab-edit |
-| Font family | Partial | Four fonts (Open Sans, Roboto, Lora, Roboto Mono); Google offers "More fonts" | M | S | collab-edit |
+| Font family | Have | Toolbar font menu plus More fonts (Arial, Georgia, Times New Roman, Courier New, Verdana, Tahoma, Trebuchet MS, Garamond, Comic Sans MS, Impact) | M | - | collab-edit |
 | Text color / highlight color | Have | Toolbar color pickers | H | - | collab-edit |
 | Paint format | Have | Toolbar, Ctrl+Alt+C / Ctrl+Alt+V | M | - | collab-edit |
 

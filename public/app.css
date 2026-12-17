@@ -373,6 +373,11 @@ body.compact .menubar, body.compact .toolbar { display: none; }
 .dialog-card { background: white; border-radius: 12px; min-width: 360px; max-width: 520px; padding: 8px 16px 16px; box-shadow: var(--shadow); }
 .dialog-card header { display: flex; align-items: center; justify-content: space-between; }
 .dialog-card h2 { font-size: 16px; font-weight: 550; }
+.font-more { display: flex; flex-direction: column; gap: 8px; }
+.font-more input { width: 100%; box-sizing: border-box; }
+.font-more-list { max-height: min(360px, 50vh); overflow: auto; display: flex; flex-direction: column; }
+.font-more-list button { text-align: left; background: none; border: 0; padding: 8px 4px; font-size: 16px; cursor: pointer; }
+.font-more-list button:hover { background: var(--hover); }
 .count-grid { display: grid; grid-template-columns: 1fr auto; gap: 8px 24px; }
 .shortcut-list { list-style: none; padding: 0; margin: 0; }
 .shortcut-list li { display: flex; justify-content: space-between; gap: 24px; padding: 4px 0; }
