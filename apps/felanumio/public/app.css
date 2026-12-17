@@ -30,6 +30,8 @@ button { cursor: pointer; }
 #fn-pop button { display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 36px; padding: 6px 12px; text-align: left; background: transparent; overflow: hidden; }
 #fn-pop .fn-hint { color: var(--muted); font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #fn-pop button.on, #fn-pop button:hover { background: var(--hover); }
+#fn-arg { position: absolute; z-index: 40; left: 8px; right: 8px; top: calc(100% - 2px); padding: 8px 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#fn-arg .on { font-weight: 700; }
 #namebox { min-width: 64px; font-weight: 650; color: var(--muted); }
 #formula { flex: 1; height: 32px; border: 1px solid #747775; border-radius: 4px; padding: 0 8px; }
 #formula:focus { outline: 2px solid var(--green); border-color: transparent; }

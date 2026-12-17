@@ -783,7 +783,10 @@ function mount(id: string, share: string): void {
     ctx.fillRect(ax + colW(s, head.c) - 5, ay + rowH(s, head.r) - 5, 6, 6);
     ctx.lineWidth = 1;
     namebox.textContent = indexToCol(head.c) + (head.r + 1);
-    if (!editing) formula.value = s.cells[cellKey(head.r, head.c)]?.v || "";
+    if (!editing) {
+      formula.value = s.cells[cellKey(head.r, head.c)]?.v || "";
+      hideArg();
+    }
     placeValidation(s);
     lastFrame = performance.now() - started;
   }
@@ -1446,6 +1449,82 @@ function mount(id: string, share: string): void {
     suggestHits = [];
     suggestAt = 0;
   }
+  function argPop(): HTMLElement {
+    return document.querySelector("#fn-arg") as HTMLElement;
+  }
+  function hideArg(): void {
+    const box = argPop();
+    if (box.hidden) return;
+    box.hidden = true;
+    box.replaceChildren();
+  }
+  /** The function call the caret is filling, ignoring commas inside strings and nested calls. */
+  function openCall(value: string, caret: number): { name: string; arg: number } | null {
+    const stack: { name: string; arg: number }[] = [];
+    let quote = false;
+    for (let i = 0; i < caret; i++) {
+      const ch = value[i];
+      if (quote) {
+        if (ch === '"') {
+          if (value[i + 1] === '"') i++;
+          else quote = false;
+        }
+        continue;
+      }
+      if (ch === '"') {
+        quote = true;
+        continue;
+      }
+      if (ch === "(") {
+        let j = i - 1;
+        while (j >= 0 && value[j] === " ") j--;
+        const end = j + 1;
+        while (j >= 0 && /[A-Za-z]/.test(value[j])) j--;
+        stack.push({ name: value.slice(j + 1, end).toUpperCase(), arg: 0 });
+        continue;
+      }
+      if (ch === ")") {
+        stack.pop();
+        continue;
+      }
+      if (ch === "," && stack.length) stack[stack.length - 1].arg++;
+    }
+    for (let i = stack.length - 1; i >= 0; i--) if (stack[i].name) return stack[i];
+    return null;
+  }
+  function renderArg(): void {
+    const box = argPop();
+    const value = formula.value;
+    if (!value.startsWith("=")) {
+      hideArg();
+      return;
+    }
+    const caret = formula.selectionStart ?? value.length;
+    const call = openCall(value, caret);
+    const help = call ? FN_HELP.find(([name]) => name === call.name) : undefined;
+    if (!call || !help) {
+      hideArg();
+      return;
+    }
+    const inner = help[1].slice(help[1].indexOf("(") + 1, help[1].lastIndexOf(")"));
+    const args = inner ? inner.split(",").map((part) => part.trim()).filter(Boolean) : [];
+    box.replaceChildren();
+    box.append(call.name + "(");
+    if (!args.length) {
+      box.append(")");
+    } else {
+      const at = Math.min(call.arg, args.length - 1);
+      args.forEach((arg, index) => {
+        if (index) box.append(", ");
+        const span = document.createElement("span");
+        span.textContent = arg;
+        if (index === at) span.className = "on";
+        box.append(span);
+      });
+      box.append(")");
+    }
+    box.hidden = false;
+  }
   function formulaToken(): string | null {
     const value = formula.value;
     if (!value.startsWith("=")) return null;
@@ -1456,37 +1535,37 @@ function mount(id: string, share: string): void {
   function renderSuggest(): void {
     const token = formulaToken();
     const pop = suggestPop();
-    if (!token) {
-      hideSuggest();
-      return;
+    if (token) {
+      const prefix = token.toUpperCase();
+      suggestHits = FN_HELP.filter(([name]) => name.startsWith(prefix)).slice(0, 8);
+      if (suggestHits.length && !(suggestHits.length === 1 && suggestHits[0][0] === prefix)) {
+        hideArg();
+        if (suggestAt >= suggestHits.length) suggestAt = 0;
+        pop.replaceChildren();
+        suggestHits.forEach(([name, hint], index) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.setAttribute("role", "option");
+          if (index === suggestAt) button.className = "on";
+          const label = document.createElement("span");
+          label.textContent = name;
+          const note = document.createElement("span");
+          note.className = "fn-hint";
+          note.textContent = hint;
+          button.append(label, note);
+          button.addEventListener("mousedown", (ev) => {
+            ev.preventDefault();
+            suggestAt = index;
+            acceptSuggest();
+          });
+          pop.appendChild(button);
+        });
+        pop.hidden = false;
+        return;
+      }
     }
-    const prefix = token.toUpperCase();
-    suggestHits = FN_HELP.filter(([name]) => name.startsWith(prefix)).slice(0, 8);
-    if (!suggestHits.length || suggestHits.length === 1 && suggestHits[0][0] === prefix) {
-      hideSuggest();
-      return;
-    }
-    if (suggestAt >= suggestHits.length) suggestAt = 0;
-    pop.replaceChildren();
-    suggestHits.forEach(([name, hint], index) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.setAttribute("role", "option");
-      if (index === suggestAt) button.className = "on";
-      const label = document.createElement("span");
-      label.textContent = name;
-      const note = document.createElement("span");
-      note.className = "fn-hint";
-      note.textContent = hint;
-      button.append(label, note);
-      button.addEventListener("mousedown", (ev) => {
-        ev.preventDefault();
-        suggestAt = index;
-        acceptSuggest();
-      });
-      pop.appendChild(button);
-    });
-    pop.hidden = false;
+    hideSuggest();
+    renderArg();
   }
   function moveSuggest(step: number): void {
     if (!suggestHits.length) return;
@@ -1506,6 +1585,7 @@ function mount(id: string, share: string): void {
     editing = true;
     hideSuggest();
     formula.focus();
+    renderSuggest();
   }
   function pendingGrid(r: number, c: number, raw: string): GridRead {
     const base = reader();
@@ -1580,6 +1660,7 @@ function mount(id: string, share: string): void {
   }
   function commitFormula(): void {
     hideSuggest();
+    hideArg();
     if (!editing) return;
     editing = false;
     const err = document.querySelector("#valid-error") as HTMLElement | null;
@@ -1964,6 +2045,7 @@ function mount(id: string, share: string): void {
       editing = true;
       formula.value = next.text;
       formula.setSelectionRange(next.caret, next.caret);
+      renderSuggest();
     } else if (ev.key === "Enter" && suggestOpen()) {
       ev.preventDefault();
       acceptSuggest();
@@ -1975,9 +2057,10 @@ function mount(id: string, share: string): void {
       commitFormula();
       move(ev.shiftKey ? -1 : 1, 0, false);
     } else if (ev.key === "Escape") {
-      if (suggestOpen()) {
+      if (suggestOpen() || !argPop().hidden) {
         ev.preventDefault();
         hideSuggest();
+        hideArg();
         return;
       }
       const menu = document.querySelector("#cell-menu") as HTMLElement | null;
@@ -2168,6 +2251,10 @@ function mount(id: string, share: string): void {
     paintGrid();
     renderSuggest();
   });
+  formula.addEventListener("keyup", (ev) => {
+    if (ev.key === "ArrowLeft" || ev.key === "ArrowRight" || ev.key === "Home" || ev.key === "End") renderSuggest();
+  });
+  formula.addEventListener("click", () => renderSuggest());
   valid.addEventListener("change", () => {
     if (!canEdit() || valid.value === "") return;
     editing = false;

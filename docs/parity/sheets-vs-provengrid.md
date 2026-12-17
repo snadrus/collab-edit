@@ -18,7 +18,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Insert menu | 0 | 8 | 9 |
 | Format menu | 5 | 4 | 11 |
 | Data menu | 5 | 0 | 8 |
-| Tools, Extensions, Help | 3 | 1 | 6 |
+| Tools, Extensions, Help | 4 | 0 | 6 |
 | Toolbar | 4 | 6 | 3 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
 | Keyboard shortcuts (Google help 181110) | 18 | 3 | 26 |
@@ -27,7 +27,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Comments, notes, version history, sharing | 4 | 2 | 6 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **98** | **42** | **98** |
+| **Total (238 rows)** | **99** | **41** | **98** |
 
 ## File menu
 
@@ -151,7 +151,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Create a form | Missing | Not offered | L | L | collab-edit |
 | Spelling | Missing | Not offered | L | M | collab-edit |
 | Autocomplete (enable autocomplete) | Missing | No in-column autocomplete | M | M | collab-edit |
-| Formula suggestions / function help tooltip | Partial | Typing `=su` offers SUM, SUMIF, and SUMIFS with a one-line signature. No hint while filling arguments | H | M | collab-edit |
+| Formula suggestions / function help tooltip | Have | Typing `=su` offers SUM, SUMIF, and SUMIFS. Inside a call, the signature marks the argument at the caret, including a nested call | H | - | collab-edit |
 | Notification settings | Missing | Not offered | L | M | collab-edit |
 | Accessibility settings | Missing | Not offered | M | M | collab-edit |
 | Extensions > Add-ons / Apps Script / Macros | Missing | Not offered | L | L | collab-edit |
