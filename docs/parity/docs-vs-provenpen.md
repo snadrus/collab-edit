@@ -21,12 +21,12 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Extensions and Help | 1 | 1 | 2 |
 | Toolbar | 7 | 2 | 0 |
 | Context menu (right click) | 9 | 1 | 2 |
-| Keyboard shortcuts (Google help 179738) | 40 | 0 | 6 |
+| Keyboard shortcuts (Google help 179738) | 41 | 0 | 5 |
 | Comments, suggestions, mentions | 8 | 2 | 3 |
 | Version history and sharing | 6 | 2 | 3 |
 | Import and export | 3 | 1 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **160** | **26** | **44** |
+| **Total (230 rows)** | **161** | **26** | **43** |
 
 ## File menu
 
@@ -264,7 +264,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Ctrl+Alt+N/P then L, I, O, K, B, M, C, G (lists, items, links, bookmarks, comments, image, misspellings) | Missing | No navigation chords | L | M | collab-edit |
 | Ctrl+Alt+Shift+T / D table navigation chords | Missing | No handler | L | M | collab-edit |
 | Tab / Shift+Tab move between table cells | Have | editor.ts | H | - | collab-edit |
-| Ctrl+Alt+O, Ctrl+Alt+Shift+O header and footer move / edit | Missing | No handler | L | S | collab-edit |
+| Ctrl+Alt+O, Ctrl+Alt+Shift+O header and footer move / edit | Have | Ctrl+Alt+O opens the header and Ctrl+Alt+Shift+O opens the footer | L | - | collab-edit |
 | Alt+F / E / V / I / O / T / N / H open menus (Chrome) | Have | Alt+F/E/V/I/O/T/N/H open File, Edit, View, Insert, Format, Tools, Extensions, Help | M | - | collab-edit |
 | Ctrl+Shift+X context menu | Have | Ctrl+Shift+X and Shift+F10 open the context menu at the caret | L | - | collab-edit |
 | Comment card J / K / R / E / U | Have | J/K move, R reply, E edit, U resolve | L | - | collab-edit |

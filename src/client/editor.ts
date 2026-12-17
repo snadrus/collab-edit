@@ -2711,7 +2711,14 @@ export class Editor {
       this.hooks.onCommand?.("paste-plain");
       return true;
     }
-    if (meta && !e.shiftKey && key === "o") {
+    if (meta && e.altKey && key === "o") {
+      e.preventDefault();
+      const which = e.shiftKey ? "footer" : "header";
+      this.hooks.onCommand?.(which);
+      if (this.screenReader) speak(which === "header" ? "Header" : "Footer");
+      return true;
+    }
+    if (meta && !e.shiftKey && !e.altKey && key === "o") {
       e.preventDefault();
       this.hooks.onCommand?.("import");
       return true;
