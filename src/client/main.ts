@@ -526,6 +526,7 @@ function mountEditor(id: string, shareToken = ""): void {
       else if (name === "comment") chrome.openComment();
       else if (name === "wordcount") chrome.openWordCount();
       else if (name === "shortcuts") chrome.openShortcuts();
+      else if (name === "history") openHistory();
       else if (name === "saved") toast("All changes saved");
       else if (name === "paste-plain") void pastePlain();
       else if (name === "import") (document.querySelector("#import-file") as HTMLInputElement).click();

@@ -2299,7 +2299,12 @@ export class Editor {
       this.hooks.onCommand?.("find");
       return true;
     }
-    if (meta && key === "h") {
+    if (meta && e.altKey && e.shiftKey && key === "h") {
+      e.preventDefault();
+      this.hooks.onCommand?.("history");
+      return true;
+    }
+    if (meta && key === "h" && !e.altKey) {
       e.preventDefault();
       this.hooks.onCommand?.("replace");
       return true;

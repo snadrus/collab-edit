@@ -441,6 +441,7 @@ export function mountChrome(
       ["Align", "Ctrl+Shift+L E R J"],
       ["Page break", "Ctrl+Enter"],
       ["Word count", "Ctrl+Shift+C"],
+      ["Version history", "Ctrl+Alt+Shift+H"],
       ["Shortcuts", "Ctrl+/"],
     ];
     for (const [name, keys] of rows) {

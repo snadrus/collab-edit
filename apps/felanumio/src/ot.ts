@@ -1,6 +1,8 @@
 export interface CellStyle {
   b?: boolean;
   i?: boolean;
+  u?: boolean;
+  strike?: boolean;
   color?: string;
   fill?: string;
   format?: "general" | "number" | "percent" | "currency" | "date";
@@ -92,7 +94,7 @@ export interface Book {
 }
 
 export interface GridOp {
-  t: "set" | "insrow" | "delrow" | "inscol" | "delcol" | "resize" | "freeze" | "addsheet" | "rensheet" | "delsheet" | "chart" | "unchart" | "load";
+  t: "set" | "insrow" | "delrow" | "inscol" | "delcol" | "resize" | "freeze" | "addsheet" | "rensheet" | "delsheet" | "dupsheet" | "chart" | "unchart" | "load";
   sheet: string;
   mode?: "replace" | "insert" | "append" | "patch";
   book?: Book;
@@ -108,6 +110,8 @@ export interface GridOp {
   rows?: number;
   cols?: number;
   id?: string;
+  /** Snapshot copied by a dupsheet op, so the copy does not depend on later edits. */
+  copy?: Sheet;
   r1?: number;
   c1?: number;
   r2?: number;
@@ -230,6 +234,23 @@ export function applyBook(book: Book, delta: GridDelta): Book {
 }
 
 function applyOp(book: Book, op: GridOp): void {
+  if (op.t === "dupsheet" && op.id) {
+    if (book.sheets.some((sheet) => sheet.id === op.id)) return;
+    const src = op.copy || sheetOf(book, op.sheet);
+    if (!src) return;
+    const copy = structuredClone(src);
+    copy.id = op.id;
+    copy.name = (op.name || "Copy of " + src.name).slice(0, 40);
+    book.sheets.push(copy);
+    for (const chart of book.charts) {
+      if (chart.sheet !== op.sheet) continue;
+      const next = structuredClone(chart);
+      next.id = (op.id + "-" + chart.id).slice(0, 40);
+      next.sheet = op.id;
+      if (!book.charts.some((item) => item.id === next.id)) book.charts.push(next);
+    }
+    return;
+  }
   if (op.t === "addsheet") {
     if (book.sheets.some((sheet) => sheet.id === op.sheet)) return;
     book.sheets.push(emptySheet(op.sheet, (op.name || "Sheet").slice(0, 40)));
@@ -439,6 +460,11 @@ export function transformGrid(incoming: GridDelta, applied: GridDelta, incomingW
 function transformOp(applied: GridOp, ours: GridOp, weWin: boolean): GridOp[] {
   if (ours.t === "load") return mapLoad(applied, ours, weWin);
   if (applied.t === "load") return mapAgainstLoad(applied, ours, weWin);
+  if (ours.t === "dupsheet" || applied.t === "dupsheet") {
+    if (ours.t === "dupsheet" && applied.t === "dupsheet" && ours.id && ours.id === applied.id) return weWin ? [ours] : [];
+    if (applied.t === "delsheet" && ours.t === "dupsheet" && ours.id === applied.sheet) return [];
+    return [ours];
+  }
   if (applied.t === "delsheet" && ours.sheet === applied.sheet && ours.t !== "addsheet") return [];
   if (ours.t === "addsheet" || applied.t === "addsheet") {
     if (ours.t === "addsheet" && applied.t === "addsheet" && ours.sheet === applied.sheet) return weWin ? [ours] : [];

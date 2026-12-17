@@ -38,6 +38,7 @@
           <button type="button" data-act="csv">Download as CSV</button>
           <button type="button" data-act="xlsx">Download as XLSX</button>
           <button type="button" data-act="ods">Download as ODS</button>
+          <button type="button" data-act="pdf">Download as PDF</button>
           <button type="button" data-act="history">Version history</button>
           <button type="button" data-act="namever">Name current version</button>
         </div>
@@ -66,13 +67,39 @@
         <div class="menu-pop" data-pop="format" hidden>
           <button type="button" data-act="bold">Bold</button>
           <button type="button" data-act="italic">Italic</button>
+          <button type="button" data-act="underline">Underline</button>
+          <button type="button" data-act="strike">Strikethrough</button>
           <button type="button" data-act="freeze">Freeze up to here</button>
         </div>
+      </div>
+      <div class="menu"><button type="button" class="menu-btn" data-menu="view">View</button>
+        <div class="menu-pop" data-pop="view" hidden>
+          <button type="button" data-act="freeze1r">Freeze 1 row</button>
+          <button type="button" data-act="freeze1c">Freeze 1 column</button>
+        </div>
+      </div>
+      <div class="menu"><button type="button" class="menu-btn" data-menu="data">Data</button>
+        <div class="menu-pop" data-pop="data" hidden>
+          <button type="button" data-act="sort-az">Sort sheet A to Z</button>
+          <button type="button" data-act="sort-za">Sort sheet Z to A</button>
+          <button type="button" data-act="filter">Create a filter</button>
+        </div>
+      </div>
+      <div class="menu"><button type="button" class="menu-btn" data-menu="help">Help</button>
+        <div class="menu-pop" data-pop="help" hidden>
+          <button type="button" data-act="shortcuts">Keyboard shortcuts</button>
+        </div>
+      </div>
+      <div class="menu" id="menu-overflow" hidden>
+        <button type="button" class="menu-btn" id="menu-more" data-menu="more" aria-label="More menus">More</button>
+        <div class="menu-pop" data-pop="more" hidden></div>
       </div>
     </div>
     <div class="toolbar" id="toolbar">
       <button type="button" class="tool" id="bold" title="Bold"><span class="material-symbols-outlined">format_bold</span></button>
       <button type="button" class="tool" id="italic" title="Italic"><span class="material-symbols-outlined">format_italic</span></button>
+      <button type="button" class="tool" id="underline" title="Underline" aria-label="Underline"><span class="material-symbols-outlined">format_underlined</span></button>
+      <button type="button" class="tool" id="strike" title="Strikethrough" aria-label="Strikethrough"><span class="material-symbols-outlined">strikethrough_s</span></button>
       <select id="format">
         <option value="general">General</option>
         <option value="number">Number</option>
@@ -128,8 +155,10 @@
       </aside>
     </div>
     <nav id="tabs"></nav>
+    <div id="filter-pop" hidden></div>
     <div id="sheet-menu" role="menu" hidden>
       <button type="button" role="menuitem" id="sheet-rename">Rename</button>
+      <button type="button" role="menuitem" id="sheet-duplicate">Duplicate</button>
       <button type="button" role="menuitem" id="sheet-delete">Delete</button>
     </div>
     <div id="banner" hidden></div>

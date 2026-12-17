@@ -39,6 +39,12 @@ button { cursor: pointer; }
 #sheet-menu button { display: block; width: 100%; text-align: left; height: 36px; border: 0; background: transparent; border-radius: 4px; padding: 0 12px; }
 #sheet-menu button:hover:not(:disabled) { background: var(--hover); }
 #sheet-menu button:disabled { color: #9aa0a6; }
+#filter-hosts { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.filter-btn { pointer-events: auto; position: absolute; width: 18px; height: 18px; padding: 0; border: 1px solid #dadce0; background: #fff; border-radius: 2px; line-height: 16px; }
+#filter-pop { position: fixed; z-index: 45; min-width: 160px; max-width: calc(100vw - 16px); max-height: 50vh; overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); padding: 8px; }
+#filter-pop button, #filter-pop label { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; border: 0; background: transparent; text-align: left; }
+.shortcut-list { list-style: none; padding: 0; margin: 8px 0; }
+.shortcut-list li { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; }
 #banner { position: sticky; bottom: 0; background: #fef7e0; padding: 6px 12px; }
 #findbar {
   position: absolute;
@@ -127,7 +133,11 @@ button { cursor: pointer; }
   .avatars { display: flex; flex: none; }
   .share { font-size: 0; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; flex: none; }
   .share::before { content: "person_add"; font-family: "Material Symbols Outlined"; font-size: 22px; }
-  .menubar { padding: 0 4px; }
+  .menubar { padding: 0 4px; overflow-x: hidden; }
+  .menu.overflowed { width: 0; min-width: 0; margin: 0; padding: 0; overflow: visible; pointer-events: none; }
+  .menu.overflowed > .menu-btn { display: none; }
+  .menu.overflowed > .menu-pop { pointer-events: auto; }
+  #menu-overflow { margin-left: auto; flex: none; }
   .menu-btn { height: 40px; padding: 0 10px; }
   .menu-pop {
     position: fixed; left: 0; right: 0; top: auto; bottom: 0; min-width: 0; max-height: 72vh; overflow-y: auto;

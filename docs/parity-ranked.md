@@ -57,6 +57,16 @@ Closed in the parity fix pass. The table above is the audit at `2b1552e`. These 
 3. **Closed.** ProvenGrid Ctrl+F finds a cell and Ctrl+H replaces it. Escape closes the box and returns focus to the grid. On a phone, Find is in the Edit menu. `grid-find.spec.ts`.
 4. **Closed.** A ProvenGrid comment is tied to its cell and has Reply and Resolve. Mentions are still not supported. `grid-comments.spec.ts`.
 5. **Closed.** Version history can restore the previewed snapshot, and the preview banner goes away. `grid-restore.spec.ts`.
-6. **Closed.** A sheet tab menu can delete that sheet, and the last sheet cannot be deleted. Ctrl+I toggles italic, and Ctrl+B still toggles bold. Duplicate sheet, underline, and strikethrough are still open. `grid-sheet-italic.spec.ts`.
+6. **Closed.** A sheet tab menu can delete that sheet, and the last sheet cannot be deleted. Ctrl+I toggles italic, and Ctrl+B still toggles bold. `grid-sheet-italic.spec.ts`.
 
-Still open from the ranked list: sharing roles (rank 1), duplicate sheet and underline (the rest of ranks 7 and 8), View / Data / Tools / Help (rank 9), ProvenStorage items (ranks 10–12), PDF download (rank 13), heading chords (rank 14), grammar and add-ons (ranks 16 and 17). Phone layouts still use the 640px sheet and overflow. Find is reachable there from the Edit menu.
+## Second pass status
+
+Closed after the first pass, in order. The table above stays the audit at `2b1552e`.
+
+7. **Closed.** The sheet tab menu can duplicate the current sheet. The copy is named Copy of the original, includes the cells, and becomes the active sheet. The last sheet still cannot be deleted. `grid-duplicate.spec.ts`.
+8. **Closed.** Ctrl+U toggles underline. Underline and strikethrough are toolbar buttons, and Alt+Shift+5 toggles strikethrough. Ctrl+B and Ctrl+I still toggle bold and italic. `grid-format.spec.ts`.
+9. **Partial.** ProvenGrid has View, Data, and Help. Data sorts the whole sheet A to Z or Z to A by the current column, and Create a filter puts a filter on the header row (row 1 stays visible; the filter is view state and is not written into the file). View freezes the first row and the first column. Help and Ctrl+/ open the keyboard shortcuts list. Tools is still absent. `grid-data.spec.ts`.
+13. **Closed.** File > Download as PDF writes the used cells to a `.pdf`. Native saves stay `.psgrid`. `grid-pdf.spec.ts`.
+14. **Partial.** Ctrl+Alt+Shift+H opens ProvenPen version history. Ctrl+/ opens the keyboard shortcuts list, and that list includes the history chord. Heading navigation (Ctrl+Alt+N, then H) is still not bound. `pen-shortcuts.spec.ts`.
+
+Still open from the ranked list: sharing roles (rank 1), the Tools menu (the rest of rank 9), ProvenStorage items (ranks 10–12), heading navigation (the rest of rank 14), grammar and add-ons (ranks 16 and 17). Phone layouts still use the 640px sheet and overflow. The new menus fold into More menus on a phone.

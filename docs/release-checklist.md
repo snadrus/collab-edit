@@ -39,6 +39,8 @@ These are the top gaps in [parity-ranked.md](parity-ranked.md). They are not aut
 ## Later, not release blockers
 
 - [ ] Grammar, voice typing, translate, and add-ons.
-- [ ] ProvenGrid sort, filter, underline, and PDF download.
-- [ ] ProvenGrid View, Data, Tools, and Help menus.
-- [ ] Docs heading-navigation chords and Ctrl+Alt+Shift+H.
+- [x] ProvenGrid sort, filter, underline, strikethrough, and PDF download.
+- [x] ProvenGrid View, Data, and Help menus. View freezes one row and one column. Data sorts by the current column and filters from the header row. Help lists keyboard shortcuts (Ctrl+/).
+- [ ] ProvenGrid Tools menu.
+- [x] ProvenPen Ctrl+Alt+Shift+H opens version history, and Ctrl+/ lists keyboard shortcuts.
+- [ ] Docs heading-navigation chords (Ctrl+Alt+N, then H).

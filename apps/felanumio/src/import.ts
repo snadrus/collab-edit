@@ -898,6 +898,69 @@ export function sheetCsv(sheet: Sheet, display: (cell: Cell) => string): string 
   return lines.join("\n");
 }
 
+function pdfEscape(value: string): string {
+  return [...value].map((ch) => (ch.charCodeAt(0) < 128 ? ch : "?")).join("").replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+}
+
+/** A simple one-font PDF of the sheet's used cells. Native saves stay .psgrid. */
+export function sheetPdf(title: string, sheet: Sheet, display: (cell: Cell) => string): Uint8Array {
+  const lines: string[] = [];
+  if (title) lines.push(title, "");
+  lines.push(sheet.name);
+  let maxR = -1;
+  let maxC = -1;
+  for (const key of Object.keys(sheet.cells)) {
+    const [rs, cs] = key.split(",");
+    maxR = Math.max(maxR, Number(rs));
+    maxC = Math.max(maxC, Number(cs));
+  }
+  if (maxR < 0) lines.push("(empty)");
+  else {
+    for (let r = 0; r <= maxR; r++) {
+      const cols: string[] = [];
+      for (let c = 0; c <= maxC; c++) {
+        const cell = sheet.cells[cellKey(r, c)];
+        const raw = cell?.v || "";
+        cols.push(raw.startsWith("'") ? raw.slice(1) : raw.startsWith("=") ? raw : display(cell || {}));
+      }
+      lines.push(cols.join("  "));
+    }
+  }
+  const pages: string[][] = [];
+  for (let i = 0; i < Math.max(1, lines.length); i += 46) pages.push(lines.slice(i, i + 46));
+  const objects: string[] = [];
+  const kids: string[] = [];
+  objects.push("<< /Type /Catalog /Pages 2 0 R >>");
+  const fontObj = 3 + pages.length * 2;
+  for (let p = 0; p < pages.length; p++) {
+    const pageId = 3 + p * 2;
+    const contentId = pageId + 1;
+    kids.push(`${pageId} 0 R`);
+    const cmds = ["BT", "/F1 11 Tf", "14 TL", "72 740 Td"];
+    pages[p].forEach((line, idx) => {
+      const safe = pdfEscape(line);
+      cmds.push(idx === 0 ? `(${safe}) Tj` : `T* (${safe}) Tj`);
+    });
+    cmds.push("ET");
+    const stream = cmds.join("\n");
+    objects[pageId - 1] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${contentId} 0 R /Resources << /Font << /F1 ${fontObj} 0 R >> >> >>`;
+    objects[contentId - 1] = `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`;
+  }
+  objects[1] = `<< /Type /Pages /Count ${pages.length} /Kids [${kids.join(" ")}] >>`;
+  objects[fontObj - 1] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
+  let body = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  objects.forEach((obj, i) => {
+    offsets[i] = body.length;
+    body += `${i + 1} 0 obj\n${obj}\nendobj\n`;
+  });
+  const xref = body.length;
+  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const off of offsets) body += `${String(off).padStart(10, "0")} 00000 n \n`;
+  body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return new TextEncoder().encode(body);
+}
+
 function colName(index: number): string {
   let s = "";
   let n = index + 1;

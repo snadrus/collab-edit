@@ -4,7 +4,7 @@ import { hostBase, routePath, shareLink, withKeptQuery } from "../../../p2p/src/
 import { caretColor, selectionColor } from "../../../packages/core/src/presence.ts";
 import { hexAlpha } from "../../../packages/core/src/palette.ts";
 import { a1ToIndex, canonicalNumber, displayValue, evaluate, indexToCol, parseTyped, shiftFormula, type GridRead } from "./formula.ts";
-import { bookOds, bookXlsx, chartPoints, convertField, defaultImportOptions, detectSeparator, importBytes, parseDelimited, parseHtmlTable, sheetCsv, uniqueComments, type ImportOptions } from "./import.ts";
+import { bookOds, bookXlsx, chartPoints, convertField, defaultImportOptions, detectSeparator, importBytes, parseDelimited, parseHtmlTable, sheetCsv, sheetPdf, uniqueComments, type ImportOptions } from "./import.ts";
 import { type Book, type Cell, type CellStyle, type ChartMark, type GridOp, type Merge, type Sheet, cellKey } from "./ot.ts";
 import { GridClient } from "./sync.ts";
 import type { Thread } from "../../../packages/core/src/threads.ts";
@@ -216,14 +216,32 @@ function mount(id: string, share: string): void {
     submit([{ t: "set", sheet: sheet().id, r: head.r, c: head.c, style: { ...styleOf(), ...patch } }]);
   };
 
+  let filterOn = false;
+  const filterAllow = new Map<number, Set<string>>();
+  function rowPassesFilter(s: Sheet, r: number): boolean {
+    if (!filterOn || r === 0) return true;
+    for (const [col, allow] of filterAllow) {
+      const v = s.cells[cellKey(r, col)]?.v || "";
+      if (!allow.has(v)) return false;
+    }
+    return true;
+  }
+  function filterSig(): string {
+    if (!filterOn) return "";
+    const parts: string[] = [];
+    for (const [col, allow] of filterAllow) parts.push(col + "=" + [...allow].sort().join("|"));
+    return parts.join(";");
+  }
+
   function colW(s: Sheet, c: number): number {
     return s.colW[String(c)] || DEFAULT_W;
   }
   function rowH(s: Sheet, r: number): number {
+    if (filterOn && !rowPassesFilter(s, r)) return 0;
     return s.rowH[String(r)] || DEFAULT_H;
   }
   function ensurePrefix(s: Sheet): void {
-    const key = sizeVersion + ":" + s.rows + "x" + s.cols + ":" + s.freezeR + ":" + s.freezeC;
+    const key = sizeVersion + ":" + s.rows + "x" + s.cols + ":" + s.freezeR + ":" + s.freezeC + ":" + filterSig();
     if (key === prefixKey) return;
     prefixR = new Array(s.rows + 1);
     prefixC = new Array(s.cols + 1);
@@ -394,6 +412,7 @@ function mount(id: string, share: string): void {
     let py = 0;
     for (let r = r0; r < r1; r++) {
       const rh = rowH(s, r);
+      if (rh < 1) continue;
       let px = 0;
       for (let c = c0; c < c1; c++) {
         const cw = colW(s, c);
@@ -474,7 +493,7 @@ function mount(id: string, share: string): void {
       const y = rowY(s, r);
       const w = merge ? colX(s, merge.c2) + colW(s, merge.c2) - x : colW(s, c);
       const h = merge ? rowY(s, merge.r2) + rowH(s, merge.r2) - y : rowH(s, r);
-      if (x + w < 0 || y + h < 0 || x > viewW || y > viewH) return;
+      if (h < 1 || x + w < 0 || y + h < 0 || x > viewW || y > viewH) return;
       const selected = r >= sel.r1 && r <= sel.r2 && c >= sel.c1 && c <= sel.c2;
       if (selected) {
         ctx.fillStyle = selectionColor(true, selfColor);
@@ -499,6 +518,16 @@ function mount(id: string, share: string): void {
         ctx.textBaseline = "middle";
         const tx = al === "center" ? x + w / 2 : al === "right" ? x + w - 6 : x + 6;
         ctx.fillText(text, tx, y + h / 2, Math.max(8, w - 10));
+        if (cell?.style?.u || cell?.style?.strike) {
+          const width = Math.min(ctx.measureText(text).width, Math.max(8, w - 10));
+          const x0 = al === "center" ? tx - width / 2 : al === "right" ? tx - width : tx;
+          const yLine = cell.style.strike ? y + h / 2 : y + h / 2 + 6;
+          ctx.beginPath();
+          ctx.strokeStyle = ctx.fillStyle as string;
+          ctx.moveTo(x0, yLine);
+          ctx.lineTo(x0 + width, yLine);
+          ctx.stroke();
+        }
       }
     };
     const blit = (r0: number, r1: number, c0: number, c1: number) => {
@@ -634,11 +663,90 @@ function mount(id: string, share: string): void {
     valid.value = list.includes(current) ? current : "";
   }
 
+  function paintFilters(): void {
+    let host = document.querySelector("#filter-hosts") as HTMLElement | null;
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "filter-hosts";
+      stage.append(host);
+    }
+    host.replaceChildren();
+    const label = document.querySelector("[data-act=filter]");
+    if (label) label.textContent = filterOn ? "Turn off filter" : "Create a filter";
+    if (!filterOn) return;
+    const s = sheet();
+    let maxC = 0;
+    for (const key of Object.keys(s.cells)) maxC = Math.max(maxC, Number(key.split(",")[1]));
+    for (let c = 0; c <= maxC; c++) {
+      const x = colX(s, c);
+      const y = rowY(s, 0);
+      const w = colW(s, c);
+      if (x + w < 0 || x > viewW) continue;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "filter-btn";
+      btn.setAttribute("aria-label", "Filter " + indexToCol(c));
+      btn.textContent = "▾";
+      btn.style.left = x + w - 20 + "px";
+      btn.style.top = y + 3 + "px";
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        openFilter(c, btn);
+      });
+      host.append(btn);
+    }
+  }
+  function openFilter(col: number, anchor: HTMLElement): void {
+    const pop = document.querySelector("#filter-pop") as HTMLElement;
+    const s = sheet();
+    const values = new Set<string>();
+    for (const [key, cell] of Object.entries(s.cells)) {
+      const [rs, cs] = key.split(",");
+      if (Number(cs) !== col || Number(rs) === 0 || !cell.v) continue;
+      values.add(cell.v);
+    }
+    const allow = filterAllow.get(col);
+    pop.replaceChildren();
+    const all = document.createElement("button");
+    all.type = "button";
+    all.textContent = "Show all";
+    all.addEventListener("click", () => {
+      filterAllow.delete(col);
+      pop.hidden = true;
+      paint();
+    });
+    pop.append(all);
+    for (const value of [...values].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }))) {
+      const label = document.createElement("label");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = !allow || allow.has(value);
+      box.addEventListener("change", () => {
+        const next = new Set(filterAllow.get(col) || values);
+        if (box.checked) next.add(value);
+        else next.delete(value);
+        if (next.size >= values.size) filterAllow.delete(col);
+        else filterAllow.set(col, next);
+        paint();
+      });
+      label.append(box, document.createTextNode(value));
+      pop.append(label);
+    }
+    pop.hidden = false;
+    const rect = anchor.getBoundingClientRect();
+    const width = pop.offsetWidth || 180;
+    const height = pop.offsetHeight || 40;
+    pop.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) + "px";
+    let top = rect.bottom + 4;
+    if (top + height > window.innerHeight - 8) top = Math.max(8, rect.top - height - 4);
+    pop.style.top = top + "px";
+  }
   function paint(): void {
     paintGrid();
     paintTabs();
     paintChart();
     paintThreads();
+    paintFilters();
     (window as unknown as { __sheet: unknown }).__sheet = api;
   }
 
@@ -714,6 +822,27 @@ function mount(id: string, share: string): void {
     });
     root.appendChild(add);
   }
+  document.querySelector("#sheet-duplicate")!.addEventListener("click", () => {
+    const src = book().sheets.find((entry) => entry.id === sheetMenuId);
+    closeSheetMenu();
+    if (!src || !canEdit()) return;
+    const id = "s" + Math.random().toString(36).slice(2, 8);
+    const taken = new Set(book().sheets.map((entry) => entry.name));
+    let name = ("Copy of " + src.name).slice(0, 40);
+    if (taken.has(name)) {
+      let n = 2;
+      while (taken.has((name + " " + n).slice(0, 40))) n += 1;
+      name = (name + " " + n).slice(0, 40);
+    }
+    submit([{ t: "dupsheet", sheet: src.id, id, name, copy: structuredClone(src) }]);
+    const index = book().sheets.findIndex((entry) => entry.id === id);
+    if (index >= 0) {
+      sheetIndex = index;
+      anchor = { r: 0, c: 0 };
+      head = anchor;
+      paint();
+    }
+  });
   document.querySelector("#sheet-rename")!.addEventListener("click", () => {
     const item = book().sheets.find((entry) => entry.id === sheetMenuId);
     closeSheetMenu();
@@ -1388,6 +1517,14 @@ function mount(id: string, share: string): void {
       ev.preventDefault();
       if (editing) commitFormula();
       setStyle({ i: !styleOf().i });
+    } else if (ev.key === "u" && (ev.metaKey || ev.ctrlKey) && !ev.altKey && !ev.shiftKey) {
+      ev.preventDefault();
+      if (editing) commitFormula();
+      setStyle({ u: !styleOf().u });
+    } else if (ev.altKey && ev.shiftKey && !ev.ctrlKey && !ev.metaKey && ev.code === "Digit5") {
+      ev.preventDefault();
+      if (editing) commitFormula();
+      setStyle({ strike: !styleOf().strike });
     }
   });
   formula.addEventListener("input", () => {
@@ -1402,6 +1539,8 @@ function mount(id: string, share: string): void {
 
   document.querySelector("#bold")!.addEventListener("click", () => setStyle({ b: !styleOf().b }));
   document.querySelector("#italic")!.addEventListener("click", () => setStyle({ i: !styleOf().i }));
+  document.querySelector("#underline")!.addEventListener("click", () => setStyle({ u: !styleOf().u }));
+  document.querySelector("#strike")!.addEventListener("click", () => setStyle({ strike: !styleOf().strike }));
   document.querySelector("#format")!.addEventListener("change", (ev) => setStyle({ format: (ev.target as HTMLSelectElement).value as CellStyle["format"] }));
   document.querySelector("#align")!.addEventListener("change", (ev) => setStyle({ align: (ev.target as HTMLSelectElement).value as CellStyle["align"] }));
   document.querySelector("#color")!.addEventListener("change", (ev) => setStyle({ color: (ev.target as HTMLInputElement).value }));
@@ -1567,13 +1706,21 @@ function mount(id: string, share: string): void {
       void loadFile(file, options);
     });
   }
-  function download(kind: "csv" | "xlsx" | "ods"): void {
+  function download(kind: "csv" | "xlsx" | "ods" | "pdf"): void {
     const base = (title.value || "sheet").replace(/[^\w.-]+/g, "_");
     if (kind === "csv") {
       const csv = sheetCsv(sheet(), (cell) => displayValue(evaluate(reader(), sheet().name, cell.v || ""), cell.style?.format || "general", cell.style?.numFmt));
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
       a.download = base + ".csv";
+      a.click();
+      return;
+    }
+    if (kind === "pdf") {
+      const bytes = sheetPdf(title.value, sheet(), (cell) => displayValue(evaluate(reader(), sheet().name, cell.v || ""), cell.style?.format || "general", cell.style?.numFmt));
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+      a.download = base + ".pdf";
       a.click();
       return;
     }
@@ -1691,8 +1838,88 @@ function mount(id: string, share: string): void {
     } else if (ev.key === "Escape" && !findbar.hidden) {
       ev.preventDefault();
       closeFind();
+    } else if (meta && !ev.altKey && !ev.shiftKey && (key === "/" || ev.code === "Slash")) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openGridShortcuts();
     }
   }, true);
+
+  function openGridShortcuts(): void {
+    const card = document.querySelector("#dialog-card") as HTMLElement;
+    const rows = [
+      ["Bold", "Ctrl+B"],
+      ["Italic", "Ctrl+I"],
+      ["Underline", "Ctrl+U"],
+      ["Strikethrough", "Alt+Shift+5"],
+      ["Find", "Ctrl+F"],
+      ["Find and replace", "Ctrl+H"],
+      ["Undo", "Ctrl+Z"],
+      ["Redo", "Ctrl+Y"],
+      ["Keyboard shortcuts", "Ctrl+/"],
+    ];
+    card.replaceChildren();
+    const heading = document.createElement("h2");
+    heading.textContent = "Keyboard shortcuts";
+    const list = document.createElement("ul");
+    list.className = "shortcut-list";
+    for (const [name, keys] of rows) {
+      const li = document.createElement("li");
+      const label = document.createElement("span");
+      label.textContent = name;
+      const kbd = document.createElement("span");
+      kbd.textContent = keys;
+      li.append(label, kbd);
+      list.append(li);
+    }
+    const close = document.createElement("button");
+    close.type = "button";
+    close.id = "dlg-close";
+    close.textContent = "Close";
+    close.addEventListener("click", () => {
+      (document.querySelector("#dialog") as HTMLElement).hidden = true;
+    });
+    card.append(heading, list, close);
+    (document.querySelector("#dialog") as HTMLElement).hidden = false;
+  }
+  function sortSheet(dir: "az" | "za"): void {
+    if (!canEdit()) return;
+    const s = sheet();
+    const col = head.c;
+    let maxR = -1;
+    let maxC = col;
+    for (const key of Object.keys(s.cells)) {
+      const [rs, cs] = key.split(",");
+      maxR = Math.max(maxR, Number(rs));
+      maxC = Math.max(maxC, Number(cs));
+    }
+    if (maxR < 1) return;
+    const order: number[] = [];
+    for (let r = 0; r <= maxR; r++) order.push(r);
+    const value = (r: number) => s.cells[cellKey(r, col)]?.v || "";
+    order.sort((a, b) => {
+      const av = value(a);
+      const bv = value(b);
+      if (!av && !bv) return a - b;
+      if (!av) return 1;
+      if (!bv) return -1;
+      const cmp = av.localeCompare(bv, undefined, { numeric: true, sensitivity: "base" });
+      return dir === "az" ? cmp : -cmp;
+    });
+    const ops: GridOp[] = [];
+    for (let nr = 0; nr <= maxR; nr++) {
+      const source = order[nr];
+      if (source === nr) continue;
+      for (let c = 0; c <= maxC; c++) {
+        const cell = s.cells[cellKey(source, c)];
+        const cur = s.cells[cellKey(nr, c)];
+        const same = (cell?.v || "") === (cur?.v || "") && JSON.stringify(cell?.style || null) === JSON.stringify(cur?.style || null);
+        if (same) continue;
+        ops.push({ t: "set", sheet: s.id, r: nr, c, v: cell?.v || "", style: cell?.style ? { ...cell.style } : null });
+      }
+    }
+    if (ops.length) submit(ops);
+  }
 
   const actions: Record<string, () => void> = {
     insrow: () => submit([{ t: "insrow", sheet: sheet().id, index: head.r, n: 1 }]),
@@ -1701,7 +1928,20 @@ function mount(id: string, share: string): void {
     delcol: () => submit([{ t: "delcol", sheet: sheet().id, index: head.c, n: 1 }]),
     bold: () => setStyle({ b: !styleOf().b }),
     italic: () => setStyle({ i: !styleOf().i }),
+    underline: () => setStyle({ u: !styleOf().u }),
+    strike: () => setStyle({ strike: !styleOf().strike }),
     freeze: () => submit([{ t: "freeze", sheet: sheet().id, rows: head.r, cols: head.c }]),
+    freeze1r: () => submit([{ t: "freeze", sheet: sheet().id, rows: 1, cols: sheet().freezeC }]),
+    freeze1c: () => submit([{ t: "freeze", sheet: sheet().id, rows: sheet().freezeR, cols: 1 }]),
+    "sort-az": () => sortSheet("az"),
+    "sort-za": () => sortSheet("za"),
+    filter: () => {
+      filterOn = !filterOn;
+      if (!filterOn) filterAllow.clear();
+      (document.querySelector("#filter-pop") as HTMLElement).hidden = true;
+      paint();
+    },
+    shortcuts: () => openGridShortcuts(),
     undo: () => undoRedo(false),
     redo: () => undoRedo(true),
     copy: () => {
@@ -1737,6 +1977,7 @@ function mount(id: string, share: string): void {
     csv: () => download("csv"),
     xlsx: () => download("xlsx"),
     ods: () => download("ods"),
+    pdf: () => download("pdf"),
     comment: () => {
       composer = { kind: "new", cell: indexToCol(head.c) + (head.r + 1), draft: "" };
       focusComposer = true;
@@ -1860,12 +2101,53 @@ function mount(id: string, share: string): void {
     if (tbMorePop?.hidden === false) closeMenus();
     else openToolbarMore();
   });
+  const menuOverflow = document.querySelector("#menu-overflow") as HTMLElement | null;
+  const menuMorePop = menubar.querySelector<HTMLElement>("[data-pop='more']");
+  const layoutMenuOverflow = () => {
+    if (!menuOverflow || !menuMorePop) return;
+    const menus = [...menubar.querySelectorAll<HTMLElement>(":scope > .menu:not(#menu-overflow)")];
+    for (const menu of menus) menu.classList.remove("overflowed");
+    menuOverflow.hidden = true;
+    menuMorePop.replaceChildren();
+    if (!phoneUi() || menubar.clientWidth <= 0) return;
+    const fits = () => menubar.scrollWidth <= menubar.clientWidth + 1;
+    if (fits()) return;
+    menuOverflow.hidden = false;
+    for (let i = menus.length - 1; i >= 0 && !fits(); i--) menus[i].classList.add("overflowed");
+    for (const menu of menus) {
+      if (!menu.classList.contains("overflowed")) continue;
+      const src = menu.querySelector<HTMLElement>(".menu-btn");
+      if (!src?.dataset.menu) continue;
+      const item = document.createElement("button");
+      item.type = "button";
+      item.dataset.openMenu = src.dataset.menu;
+      item.textContent = (src.textContent || src.dataset.menu).trim();
+      menuMorePop.append(item);
+    }
+    if (!menuMorePop.childElementCount) menuOverflow.hidden = true;
+  };
   layoutToolbarOverflow();
-  window.addEventListener("resize", layoutToolbarOverflow);
-  void document.fonts?.ready.then(layoutToolbarOverflow);
+  layoutMenuOverflow();
+  window.addEventListener("resize", () => {
+    layoutToolbarOverflow();
+    layoutMenuOverflow();
+  });
+  void document.fonts?.ready.then(() => {
+    layoutToolbarOverflow();
+    layoutMenuOverflow();
+  });
   menubar.addEventListener("click", (ev) => {
     const target = ev.target as HTMLElement;
     if (target === menuScrim) return closeMenus();
+    const jump = target.closest("[data-open-menu]") as HTMLElement | null;
+    if (jump?.dataset.openMenu) {
+      const pop = menubar.querySelector<HTMLElement>(`[data-pop="${jump.dataset.openMenu}"]`);
+      if (!pop) return;
+      closeMenus();
+      pop.hidden = false;
+      document.body.classList.add("menu-open");
+      return;
+    }
     const menu = target.closest(".menu-btn") as HTMLElement | null;
     if (menu) {
       const pop = menu.parentElement?.querySelector(".menu-pop") as HTMLElement;
@@ -1882,6 +2164,10 @@ function mount(id: string, share: string): void {
   });
   document.addEventListener("pointerdown", (ev) => {
     if (document.body.classList.contains("menu-open") && !(ev.target as HTMLElement).closest("#menubar, #toolbar-more-pop, #toolbar-overflow")) closeMenus();
+    const pop = document.querySelector("#filter-pop") as HTMLElement | null;
+    if (!pop || pop.hidden) return;
+    if ((ev.target as HTMLElement).closest("#filter-pop, .filter-btn")) return;
+    pop.hidden = true;
   });
 
   // Phones: comments, charts and versions live in a bottom sheet behind the toolbar's Comments button.
@@ -1942,9 +2228,10 @@ function mount(id: string, share: string): void {
     scrollX = stage.scrollLeft;
     scrollY = stage.scrollTop;
     if (raf) return;
-    raf = requestAnimationFrame(() => {
+      raf = requestAnimationFrame(() => {
       raf = 0;
       paintGrid();
+      paintFilters();
     });
   });
 
