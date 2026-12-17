@@ -21,12 +21,12 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Extensions and Help | 1 | 1 | 2 |
 | Toolbar | 7 | 2 | 0 |
 | Context menu (right click) | 9 | 1 | 2 |
-| Keyboard shortcuts (Google help 179738) | 41 | 0 | 5 |
+| Keyboard shortcuts (Google help 179738) | 42 | 0 | 4 |
 | Comments, suggestions, mentions | 8 | 2 | 3 |
 | Version history and sharing | 6 | 2 | 3 |
 | Import and export | 3 | 1 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **166** | **23** | **41** |
+| **Total (230 rows)** | **167** | **23** | **40** |
 
 ## File menu
 
@@ -268,7 +268,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Alt+F / E / V / I / O / T / N / H open menus (Chrome) | Have | Alt+F/E/V/I/O/T/N/H open File, Edit, View, Insert, Format, Tools, Extensions, Help | M | - | collab-edit |
 | Ctrl+Shift+X context menu | Have | Ctrl+Shift+X and Shift+F10 open the context menu at the caret | L | - | collab-edit |
 | Comment card J / K / R / E / U | Have | J/K move, R reply, E edit, U resolve | L | - | collab-edit |
-| Ctrl+Alt+Y image alt text | Missing | Context menu only | L | S | collab-edit |
+| Ctrl+Alt+Y image alt text | Have | Ctrl+Alt+Y opens Alt text for the image at the caret. The context menu still offers it | L | - | collab-edit |
 
 ## Comments, suggestions, mentions
 

@@ -2204,6 +2204,17 @@ export class Editor {
     this.insertEmbed({ embed: "img", src, alt, iw: Math.round(w), ih: Math.round(h) });
   }
 
+  /** Image under the caret, or just before it when the caret sits after the embed. */
+  imageIndex(): number | null {
+    const lo = Math.min(this.anchor, this.head);
+    const hi = Math.max(this.anchor, this.head);
+    for (let i = lo; i <= hi && i < this.doc.text.length; i++) {
+      if (this.doc.styles[i]?.embed === "img") return i;
+    }
+    if (lo > 0 && this.doc.styles[lo - 1]?.embed === "img") return lo - 1;
+    return null;
+  }
+
   insertCitation(author: string, year: string, title: string): void {
     this.insertEmbed({ embed: "cite", label: citeLabel(author, year, title) });
   }
@@ -2709,6 +2720,11 @@ export class Editor {
       if (!link) return false;
       e.preventDefault();
       this.followLink(link);
+      return true;
+    }
+    if (meta && e.altKey && !e.shiftKey && key === "y") {
+      e.preventDefault();
+      this.hooks.onCommand?.("alt");
       return true;
     }
     if (meta && e.shiftKey && !e.altKey && (code === "KeyY" || key === "y")) {

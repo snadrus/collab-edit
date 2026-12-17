@@ -555,6 +555,7 @@ function mountEditor(id: string, shareToken = ""): void {
       else if (name === "compact") document.body.classList.toggle("compact");
       else if (name === "header") openMargin("header");
       else if (name === "footer") openMargin("footer");
+      else if (name === "alt") openAltAtCaret();
     },
     onAt: (query) => chrome.syncAt(query),
     atKey: (e) => chrome.atKey(e),
@@ -2336,11 +2337,21 @@ function mountEditor(id: string, shareToken = ""): void {
     });
   }
 
+  function openAltAtCaret(): void {
+    const index = editor.imageIndex();
+    if (index == null) {
+      toast("Select an image");
+      return;
+    }
+    openAlt(index);
+  }
+
   function openAlt(index: number): void {
     const wrap = document.createElement("div");
     wrap.className = "setup";
     wrap.innerHTML = `<label>Description <input id="alt-text" value="${escapeAttr(editor.styleAt(index).alt || "")}"></label><button type="button" id="alt-apply">Apply</button>`;
     openDialog("Alt text", wrap);
+    if (editor.screenReader) speak("Alt text");
     wrap.querySelector("#alt-apply")!.addEventListener("click", () => {
       editor.setAltText(index, (wrap.querySelector("#alt-text") as HTMLInputElement).value);
       closeDialog();
