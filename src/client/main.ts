@@ -536,6 +536,7 @@ function mountEditor(id: string, shareToken = ""): void {
       chrome?.refresh();
       syncCommentBubble();
       placeSelBar();
+      syncEquationBar();
     },
     onPaint: () => {
       rulerIndentPx = editor.leftIndent() * 36;
@@ -1390,6 +1391,31 @@ function mountEditor(id: string, shareToken = ""): void {
     wrap.append(btn);
     openDialog("Share", wrap);
   }
+
+  function equationIndex(): number | null {
+    for (const i of [editor.head, editor.head - 1]) {
+      if (i >= 0 && editor.styleAt(i).embed === "eq") return i;
+    }
+    return null;
+  }
+
+  function syncEquationBar(): void {
+    const bar = document.querySelector("#eq-tools") as HTMLElement;
+    const index = equationIndex();
+    bar.hidden = index == null;
+    if (index != null) bar.dataset.index = String(index);
+  }
+
+  document.querySelectorAll("#eq-tools [data-snip]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const index = equationIndex();
+      if (index == null) return;
+      const snip = (btn as HTMLElement).dataset.snip || "";
+      editor.setEquation(index, (editor.styleAt(index).label || "") + snip);
+      if (editor.screenReader) speak("Equation");
+      editor.focus();
+    });
+  });
 
   function openEquation(index?: number): void {
     const wrap = document.createElement("div");

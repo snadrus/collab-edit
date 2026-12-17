@@ -14,7 +14,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 |---|---:|---:|---:|
 | File menu | 16 | 6 | 6 |
 | Edit menu | 7 | 0 | 0 |
-| View menu | 9 | 0 | 1 |
+| View menu | 9 | 1 | 0 |
 | Insert menu | 25 | 1 | 4 |
 | Format menu | 26 | 1 | 5 |
 | Tools menu | 6 | 4 | 4 |
@@ -26,7 +26,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Version history and sharing | 8 | 1 | 2 |
 | Import and export | 3 | 1 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **179** | **23** | **28** |
+| **Total (230 rows)** | **179** | **24** | **27** |
 
 ## File menu
 
@@ -81,7 +81,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Show print layout / Pageless | Have | View > Pageless | M | - | collab-edit |
 | Show ruler | Have | View > Show ruler | L | - | collab-edit |
 | Show tabs & outlines | Have | View > Show tabs & outlines | M | - | collab-edit |
-| Show equation toolbar | Missing | Equations are edited in a dialog; no persistent toolbar | L | S | collab-edit |
+| Show equation toolbar | Partial | Selecting an equation shows a bar for fraction, square root, pi, and sum. It is not the full symbol set, and it is not a separate View toggle | L | S | collab-edit |
 | Show non-printing characters | Have | View > Show non-printing characters | L | - | collab-edit |
 | Full screen | Have | View > Full screen | L | - | collab-edit |
 | Hide the menus (compact mode) | Have | View > Hide the menus | L | - | collab-edit |
