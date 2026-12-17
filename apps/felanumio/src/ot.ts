@@ -133,6 +133,10 @@ export interface ChartMark {
   kind?: "bar" | "line" | "pie" | "placeholder";
   title?: string;
   note?: string;
+  /** Bar and line ink. Pie uses it for the first slice. */
+  color?: string;
+  xTitle?: string;
+  yTitle?: string;
   series?: ChartSeries[];
 }
 
@@ -168,6 +172,10 @@ export interface GridOp {
   kind?: ChartMark["kind"];
   title?: string;
   note?: string | null;
+  color?: string;
+  xTitle?: string;
+  yTitle?: string;
+  series?: ChartSeries[];
   link?: string | null;
   merges?: Merge[];
   validations?: Validation[];
@@ -355,6 +363,10 @@ function applyOp(book: Book, op: GridOp): void {
       kind: op.kind,
       title: op.title,
       note: op.note || undefined,
+      color: op.color || undefined,
+      xTitle: op.xTitle || undefined,
+      yTitle: op.yTitle || undefined,
+      series: op.series?.map((item) => ({ ...item })),
     };
     const at = book.charts.findIndex((chart) => chart.id === op.id);
     if (at >= 0) book.charts[at] = mark;

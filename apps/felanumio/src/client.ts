@@ -5,7 +5,7 @@ import { caretColor, selectionColor } from "../../../packages/core/src/presence.
 import { hexAlpha } from "../../../packages/core/src/palette.ts";
 import { a1ToIndex, canonicalNumber, cycleRefAt, displayValue, evaluate, formatSerial, indexToCol, nowSerial, parseTyped, shiftFormula, shiftFormulaStructure, todaySerial, type GridRead } from "./formula.ts";
 import { bookOds, bookXlsx, chartPoints, convertField, defaultImportOptions, detectSeparator, importBytes, parseDelimited, parseHtmlTable, sheetCsv, sheetPdf, sheetPrintHtml, sheetTsv, uniqueComments, type ImportOptions } from "./import.ts";
-import { type Book, type Cell, type CellStyle, type CfRule, type ChartMark, type FilterView, type GridOp, type Merge, type Sheet, type Validation, cellKey } from "./ot.ts";
+import { type Book, type Cell, type CellStyle, type CfRule, type ChartMark, type ChartSeries, type FilterView, type GridOp, type Merge, type Sheet, type Validation, cellKey } from "./ot.ts";
 import { GridClient } from "./sync.ts";
 import type { Thread } from "../../../packages/core/src/threads.ts";
 
@@ -1205,8 +1205,14 @@ function mount(id: string, share: string): void {
     const chart = charts[charts.length - 1];
     const heading = box.querySelector("h3");
     if (heading) heading.textContent = chart.kind === "placeholder" ? chart.note || "Chart" : chart.title || "Chart";
-    const ctx = (document.querySelector("#chart") as HTMLCanvasElement).getContext("2d");
+    const axes = box.querySelector("#chart-axes");
+    if (axes) axes.textContent = [chart.yTitle, chart.xTitle].filter(Boolean).join(" · ");
+    const canvas = document.querySelector("#chart") as HTMLCanvasElement;
+    const ctx = canvas.getContext("2d");
     if (!ctx) return;
+    const ink = chart.color || "#0f9d58";
+    canvas.dataset.color = ink;
+    canvas.dataset.kind = chart.kind || "bar";
     ctx.clearRect(0, 0, 280, 160);
     if (chart.kind === "placeholder") {
       ctx.fillStyle = "#444746";
@@ -1215,12 +1221,12 @@ function mount(id: string, share: string): void {
       return;
     }
     const values = chartPoints(book(), chart);
-    (document.querySelector("#chart") as HTMLCanvasElement).dataset.labels = values.map((item) => item.name).join("|");
+    canvas.dataset.labels = values.map((item) => item.name).join("|");
     const max = Math.max(1, ...values.map((item) => Math.abs(item.n)));
     const slice = values.slice(0, 8);
     if (chart.kind === "pie") {
       const total = slice.reduce((sum, item) => sum + Math.abs(item.n), 0) || 1;
-      const colors = ["#0f9d58", "#4285f4", "#f4b400", "#db4437", "#ab47bc", "#00acc1"];
+      const colors = [ink, "#4285f4", "#f4b400", "#db4437", "#ab47bc", "#00acc1"];
       let angle = -Math.PI / 2;
       slice.forEach((item, n) => {
         const sweep = (Math.abs(item.n) / total) * Math.PI * 2;
@@ -1241,7 +1247,7 @@ function mount(id: string, share: string): void {
         if (n === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       });
-      ctx.strokeStyle = "#0f9d58";
+      ctx.strokeStyle = ink;
       ctx.lineWidth = 2;
       ctx.stroke();
       ctx.lineWidth = 1;
@@ -1249,7 +1255,7 @@ function mount(id: string, share: string): void {
     }
     slice.forEach((item, n) => {
       const h = (Math.abs(item.n) / max) * 110;
-      ctx.fillStyle = "#0f9d58";
+      ctx.fillStyle = ink;
       ctx.fillRect(16 + n * 32, 140 - h, 22, h);
       ctx.fillStyle = "#444746";
       ctx.font = "10px Roboto";
@@ -4077,6 +4083,78 @@ function mount(id: string, share: string): void {
     (document.querySelector("#view-dialog") as HTMLElement).hidden = false;
     (document.querySelector("#view-name") as HTMLInputElement).focus();
   }
+  function parseChartRange(text: string): { r1: number; c1: number; r2: number; c2: number } | null {
+    const match = text.trim().match(/^([A-Za-z]+\d+)(?::([A-Za-z]+\d+))?$/);
+    if (!match) return null;
+    const a = a1ToIndex(match[1]);
+    const b = a1ToIndex(match[2] || match[1]);
+    if (!a || !b) return null;
+    return { r1: Math.min(a.r, b.r), c1: Math.min(a.c, b.c), r2: Math.max(a.r, b.r), c2: Math.max(a.c, b.c) };
+  }
+  function chartRangeText(chart: ChartMark): string {
+    const a = indexToCol(chart.c1) + (chart.r1 + 1);
+    const b = indexToCol(chart.c2) + (chart.r2 + 1);
+    return a === b ? a : `${a}:${b}`;
+  }
+  function activeChart(): ChartMark | undefined {
+    return book().charts.filter((chart) => chart.sheet === sheet().id).at(-1);
+  }
+  function openChartEditor(): void {
+    const chart = activeChart();
+    if (!chart) return;
+    (document.querySelector("#chart-title") as HTMLInputElement).value = chart.title || "";
+    (document.querySelector("#chart-kind") as HTMLSelectElement).value = chart.kind === "line" || chart.kind === "pie" ? chart.kind : "bar";
+    (document.querySelector("#chart-range") as HTMLInputElement).value = chartRangeText(chart);
+    (document.querySelector("#chart-labels") as HTMLInputElement).checked = !!chart.series?.length;
+    (document.querySelector("#chart-series") as HTMLInputElement).value = chart.series?.[0]?.name || "";
+    (document.querySelector("#chart-x") as HTMLInputElement).value = chart.xTitle || "";
+    (document.querySelector("#chart-y") as HTMLInputElement).value = chart.yTitle || "";
+    (document.querySelector("#chart-color") as HTMLInputElement).value = chart.color || "#0f9d58";
+    (document.querySelector("#chart-dialog") as HTMLElement).hidden = false;
+    (document.querySelector("#chart-title") as HTMLInputElement).focus();
+  }
+  function saveChartEditor(): void {
+    const chart = activeChart();
+    const range = parseChartRange((document.querySelector("#chart-range") as HTMLInputElement).value);
+    if (!chart || !range) return;
+    const kind = (document.querySelector("#chart-kind") as HTMLSelectElement).value as ChartMark["kind"];
+    const title = (document.querySelector("#chart-title") as HTMLInputElement).value.trim();
+    const seriesName = (document.querySelector("#chart-series") as HTMLInputElement).value.trim();
+    const labels = (document.querySelector("#chart-labels") as HTMLInputElement).checked && range.c2 > range.c1;
+    let series: ChartSeries[] | undefined;
+    if (labels) {
+      const header = sheet().cells[cellKey(range.r1, range.c1 + 1)]?.v || "";
+      const headerIsText = !!header && !header.startsWith("=") && Number.isNaN(Number(header));
+      const r1 = headerIsText ? range.r1 + 1 : range.r1;
+      series = [{
+        name: seriesName || (headerIsText ? header : "Series"),
+        sheet: sheet().name,
+        r1,
+        c1: range.c1 + 1,
+        r2: range.r2,
+        c2: range.c1 + 1,
+        catSheet: sheet().name,
+        catR1: r1,
+        catC1: range.c1,
+        catR2: range.r2,
+        catC2: range.c1,
+      }];
+    }
+    submit([{
+      t: "chart",
+      id: chart.id,
+      sheet: sheet().id,
+      ...range,
+      kind,
+      title,
+      color: (document.querySelector("#chart-color") as HTMLInputElement).value,
+      xTitle: (document.querySelector("#chart-x") as HTMLInputElement).value.trim(),
+      yTitle: (document.querySelector("#chart-y") as HTMLInputElement).value.trim(),
+      series,
+    }]);
+    (document.querySelector("#chart-dialog") as HTMLElement).hidden = true;
+    formula.focus();
+  }
   const actions: Record<string, () => void> = {
     insrow: () => { const span = rowSpan(); structure("insrow", span.index, span.n); },
     insrowbelow: () => { const span = rowSpan(); structure("insrow", span.index + span.n, span.n); },
@@ -4281,6 +4359,12 @@ function mount(id: string, share: string): void {
     formula.focus();
   });
   document.querySelector("#chart-tool")!.addEventListener("click", () => actions.chart());
+  document.querySelector("#chart-edit")!.addEventListener("click", () => openChartEditor());
+  document.querySelector("#chart-save")!.addEventListener("click", () => saveChartEditor());
+  document.querySelector("#chart-cancel")!.addEventListener("click", () => {
+    (document.querySelector("#chart-dialog") as HTMLElement).hidden = true;
+    formula.focus();
+  });
   document.querySelector("#merge-tool")!.addEventListener("click", () => toggleMerge());
 
   document.addEventListener("fullscreenchange", () => {

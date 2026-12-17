@@ -264,7 +264,9 @@
         <button type="button" id="side-close" class="tool" title="Close" aria-label="Close comments"><span class="material-symbols-outlined">close</span></button>
         <section id="chartbox" hidden>
           <h3>Chart</h3>
+          <p id="chart-axes"></p>
           <canvas id="chart" width="280" height="160"></canvas>
+          <button type="button" id="chart-edit">Edit chart</button>
         </section>
         <section id="notes">
           <h3>Comments</h3>
@@ -288,6 +290,21 @@
         <button type="button" id="view-close">Close</button>
       </div>
       <div id="view-list"></div>
+    </div>
+    <div id="chart-dialog" class="sheet-dialog" role="dialog" aria-label="Chart editor" hidden>
+      <p>Chart editor</p>
+      <label>Title <input id="chart-title" type="text"></label>
+      <label>Type <select id="chart-kind" aria-label="Chart type"><option value="bar">Bar</option><option value="line">Line</option><option value="pie">Pie</option></select></label>
+      <label>Data range <input id="chart-range" type="text" aria-label="Data range"></label>
+      <label class="row">Labels in the first column <input id="chart-labels" type="checkbox"></label>
+      <label>Series name <input id="chart-series" type="text" aria-label="Series name"></label>
+      <label>Horizontal axis <input id="chart-x" type="text" aria-label="Horizontal axis"></label>
+      <label>Vertical axis <input id="chart-y" type="text" aria-label="Vertical axis"></label>
+      <label>Series color <input id="chart-color" type="color" value="#0f9d58" aria-label="Series color"></label>
+      <div class="dialog-actions">
+        <button type="button" id="chart-save">Save</button>
+        <button type="button" id="chart-cancel">Close</button>
+      </div>
     </div>
     <div id="note-pop" role="tooltip" hidden></div>
     <div id="cell-dialog" role="dialog" aria-modal="true" aria-labelledby="cell-dialog-title" hidden>

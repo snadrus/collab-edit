@@ -23,11 +23,11 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Context menu (right click on cells, row/column headers, tabs) | 5 | 2 | 1 |
 | Keyboard shortcuts (Google help 181110) | 42 | 1 | 4 |
 | Functions (Google Sheets function list) | 24 | 2 | 4 |
-| Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 13 | 2 | 4 |
+| Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 14 | 2 | 3 |
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **151** | **35** | **52** |
+| **Total (238 rows)** | **152** | **35** | **51** |
 
 ## File menu
 
@@ -87,7 +87,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Rows above / below | Partial | Row above only | H | S | collab-edit |
 | Columns left / right | Partial | Column left only | H | S | collab-edit |
 | Sheet (Shift+F11) | Have | Insert > Sheet, Shift+F11, and the + tab add a sheet and switch to it | M | - | collab-edit |
-| Chart | Partial | Insert > Chart makes a bar chart in the side panel (client.ts paintChart 676) | M | L | collab-edit |
+| Chart | Partial | Insert > Chart makes a bar chart in the side panel. Edit chart sets the title, type, range, series, axes, and color | M | L | collab-edit |
 | Pivot table | Missing | Not offered | M | L | collab-edit |
 | Image (in cell / over cells) | Missing | Not offered | L | M | collab-edit |
 | Drawing | Missing | Not offered | L | M | collab-edit |
@@ -297,7 +297,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Merge / unmerge (create) | Missing | No UI or op to create merges | M | M | collab-edit |
 | Charts: bar / line / pie rendering | Have | paintChart (client.ts:676) | M | - | collab-edit |
 | Charts: column, area, scatter, combo, histogram, table, gauge, geo | Missing | Not offered | L | M | collab-edit |
-| Charts: chart editor (data range, series, axis, titles, colors) | Missing | No editor; Insert > Chart makes a bar chart | M | L | collab-edit |
+| Charts: chart editor (data range, series, axis, titles, colors) | Have | Edit chart sets the title, bar/line/pie type, data range, series name with labels in the first column, axis titles, and series color | M | - | collab-edit |
 | Charts: floating over the grid, move and resize, multiple charts | Partial | One chart at a time in the side panel | M | L | collab-edit |
 | Pivot tables (create, rows, columns, values, filters) | Missing | Not offered | M | L | collab-edit |
 
