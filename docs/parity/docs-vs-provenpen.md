@@ -81,7 +81,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Show print layout / Pageless | Have | View > Pageless | M | - | collab-edit |
 | Show ruler | Have | View > Show ruler | L | - | collab-edit |
 | Show tabs & outlines | Have | View > Show tabs & outlines | M | - | collab-edit |
-| Show equation toolbar | Partial | Selecting an equation shows a bar for fraction, square root, pi, and sum. It is not the full symbol set, and it is not a separate View toggle | L | S | collab-edit |
+| Show equation toolbar | Partial | Selecting an equation shows a wrapping bar for fractions, roots, superscript and subscript, Greek letters, operators, arrows, and inequalities. It is not the full symbol set, and it is not a separate View toggle | L | S | collab-edit |
 | Show non-printing characters | Have | View > Show non-printing characters | L | - | collab-edit |
 | Full screen | Have | View > Full screen | L | - | collab-edit |
 | Hide the menus (compact mode) | Have | View > Hide the menus | L | - | collab-edit |

@@ -413,7 +413,7 @@ function mountEditor(id: string, shareToken = ""): void {
       if (target) editor.replaceDocument(target);
       closeHistory();
     },
-    exportFelarumi: () => toFelarumi(title.value, editor.doc, editor.threads),
+    exportFelarumi: () => toFelarumi(title.value, editor.doc, editor.threads, currentPage()),
     importFelarumi: (raw: string) => importBundle(fromFelarumi(raw)),
     exportDocx: async () => bytesToBase64(await toDocx(editor.doc)),
     importDocx: async (b64: string) => editor.replaceDocument(await fromDocx(base64ToBytes(b64))),
@@ -754,7 +754,7 @@ function mountEditor(id: string, shareToken = ""): void {
         .then((r) => r.json())
         .then((body: { id: string }) => window.open(docUrl(body.id), "_blank", "noopener"));
     },
-    "download-felarumi": () => saveFile(safeName(title.value, ".pspen"), new Blob([toFelarumi(title.value, editor.doc, editor.threads)], { type: "application/json" })),
+    "download-felarumi": () => saveFile(safeName(title.value, ".pspen"), new Blob([toFelarumi(title.value, editor.doc, editor.threads, currentPage())], { type: "application/json" })),
     "download-docx": () => void toDocx(editor.doc).then((buf) => saveFile(safeName(title.value, ".docx"), new Blob([buf as BlobPart]))),
     "download-odt": () => void toOdt(editor.doc).then((buf) => saveFile(safeName(title.value, ".odt"), new Blob([buf as BlobPart]))),
     "download-html": () => saveFile(safeName(title.value, ".html"), new Blob([toHtml(editor.doc, title.value)], { type: "text/html" })),
@@ -1019,8 +1019,13 @@ function mountEditor(id: string, shareToken = ""): void {
     URL.revokeObjectURL(a.href);
   }
 
-  function importBundle(parsed: { doc: import("../shared/doc.ts").Doc; threads: Thread[] }): void {
+  function importBundle(parsed: { doc: import("../shared/doc.ts").Doc; threads: Thread[]; page?: import("../shared/page.ts").PageSpec }): void {
     editor.replaceDocument(parsed.doc);
+    if (parsed.page) {
+      usePage(parsed.page);
+      editor.render();
+      sendPage();
+    }
     for (const thread of parsed.threads) {
       chrome.upsert(thread);
       send({ t: "thread", id: thread.id, text: thread.text, quote: thread.quote });
@@ -3022,9 +3027,18 @@ function mountEditor(id: string, shareToken = ""): void {
     addCtx(menu, "Link", () => chrome.openLink());
     addCtx(menu, "Clear formatting", () => editor.clearFormatting());
     menu.hidden = false;
-    const width = 240;
-    menu.style.left = Math.max(8, Math.min(x, window.innerWidth - width - 8)) + "px";
-    menu.style.top = Math.max(8, Math.min(y, window.innerHeight - 280)) + "px";
+    menu.style.maxHeight = "";
+    menu.style.overflowY = "";
+    const pad = 8;
+    const width = Math.max(240, menu.offsetWidth);
+    const maxH = Math.max(120, window.innerHeight - pad * 2);
+    if (menu.offsetHeight > maxH) {
+      menu.style.maxHeight = maxH + "px";
+      menu.style.overflowY = "auto";
+    }
+    const height = menu.offsetHeight;
+    menu.style.left = Math.max(pad, Math.min(x, window.innerWidth - width - pad)) + "px";
+    menu.style.top = Math.max(pad, Math.min(y, window.innerHeight - height - pad)) + "px";
   }
 
   function addCtx(menu: HTMLElement, label: string, run: () => void): void {
@@ -3345,6 +3359,23 @@ function bindMenus(editor: Editor, actions: Record<string, () => void>): void {
     items.forEach((el, i) => el.classList.toggle("menu-active", i === menuCursor));
     items[menuCursor]?.scrollIntoView({ block: "nearest" });
   };
+  const placeSub = (wrap: Element | null) => {
+    if (!wrap || phoneUi()) return;
+    const pop = wrap.querySelector<HTMLElement>(":scope > .menu-pop.sub");
+    const label = wrap.querySelector<HTMLElement>(":scope > .sub-label");
+    if (!pop || !label) return;
+    const rect = label.getBoundingClientRect();
+    pop.style.position = "fixed";
+    pop.style.zIndex = "30";
+    const height = pop.offsetHeight || 40;
+    const width = Math.max(220, pop.offsetWidth);
+    const top = Math.max(8, Math.min(rect.top, window.innerHeight - height - 8));
+    let left = rect.right - 4;
+    if (left + width > window.innerWidth - 8) left = Math.max(8, rect.left - width + 4);
+    pop.style.top = top + "px";
+    pop.style.left = left + "px";
+  };
+  bar.addEventListener("mouseover", (ev) => placeSub((ev.target as HTMLElement).closest(".menu-sub")));
   const openMenu = (name: string) => {
     const pop = bar.querySelector<HTMLElement>(`[data-pop="${name}"]`);
     const menuBtn = bar.querySelector<HTMLElement>(`.menu-btn[data-menu="${name}"]`);
@@ -3489,6 +3520,7 @@ function bindMenus(editor: Editor, actions: Record<string, () => void>): void {
       ev.preventDefault();
       ev.stopPropagation();
       wrap.classList.add("open");
+      placeSub(wrap);
       menuCursor = 0;
       paintMenuCursor(menuItems(pop));
     } else if (ev.key === "ArrowLeft") {
@@ -3507,7 +3539,9 @@ function bindMenus(editor: Editor, actions: Record<string, () => void>): void {
       ev.stopPropagation();
       const current = items[menuCursor];
       if (current.classList.contains("sub-label")) {
-        current.closest(".menu-sub")?.classList.add("open");
+        const wrap = current.closest(".menu-sub");
+        wrap?.classList.add("open");
+        placeSub(wrap);
         menuCursor = 0;
         paintMenuCursor(menuItems(pop));
       } else current.click();

@@ -63,6 +63,19 @@ test("felarumi export keeps chips, marks, and comments", () => {
   assert.equal(back.threads[0].replies[0].text, "On it");
   assert.equal(back.doc.styles[0].cmt, "cmtthread1");
   assert.equal(back.doc.styles[4].iso, "2026-10-30");
+  assert.equal(back.page, undefined);
+  const withPage = fromFelarumi(toFelarumi("Notes", doc, [], {
+    w: 816, h: 1056, ml: 96, mr: 96, mt: 96, mb: 96,
+    paper: "letter", orient: "portrait", pageless: true, textWidth: "narrow",
+    differentFirst: false, differentOddEven: true,
+    header: "Odd", footer: "", headerFirst: "", footerFirst: "",
+    headerEven: "Even", footerEven: "Even foot", watermark: "",
+  }));
+  assert.equal(withPage.page?.textWidth, "narrow");
+  assert.equal(withPage.page?.pageless, true);
+  assert.equal(withPage.page?.differentOddEven, true);
+  assert.equal(withPage.page?.headerEven, "Even");
+  assert.equal(withPage.page?.footerEven, "Even foot");
 });
 
 test("docx export and import keep plain text and bold", async () => {

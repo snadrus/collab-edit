@@ -170,6 +170,10 @@ button { cursor: pointer; }
   border-radius: 8px;
   box-shadow: var(--shadow);
 }
+.menu-pop:not(.sub) {
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+}
 .menu-pop button, .menu-sub > .sub-label { display: flex; align-items: center; width: 100%; text-align: left; height: 32px; padding: 0 16px; font-size: 14px; border: 0; background: transparent; }
 .menu-sub { position: relative; }
 .menu-sub > .sub-label { justify-content: space-between; }
@@ -529,11 +533,14 @@ body.outline-open #tabs { display: none !important; }
   position: fixed;
   z-index: 60;
   min-width: 220px;
+  max-width: calc(100vw - 16px);
   padding: 6px 0;
   background: white;
   border-radius: 8px;
   box-shadow: var(--shadow);
+  overflow-y: auto;
 }
+#eq-tools { max-width: 100%; }
 .setup { display: grid; gap: 8px; }
 .setup label { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
 .setup input, .setup select { width: 120px; }
