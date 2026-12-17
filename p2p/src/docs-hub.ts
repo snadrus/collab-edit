@@ -119,6 +119,7 @@ export class DocSession {
     else if (t === "threaddelete") this.onThreadDelete(conn, msg);
     else if (t === "reply") this.onReply(conn, msg);
     else if (t === "resolve") this.onResolve(conn, msg);
+    else if (t === "assign") this.onAssign(conn, msg);
   }
 
   onThread(conn: DocConn, msg: Record<string, unknown>): void {
@@ -184,6 +185,17 @@ export class DocSession {
     const thread = id ? this.threads.get(id) : undefined;
     if (!thread || typeof msg.resolved !== "boolean") return;
     thread.resolved = msg.resolved;
+    this.publishThread(thread);
+  }
+
+  onAssign(conn: DocConn, msg: Record<string, unknown>): void {
+    const id = validId(msg.id);
+    const thread = id ? this.threads.get(id) : undefined;
+    if (!thread || typeof msg.assignee !== "string") return;
+    void conn;
+    const name = msg.assignee.trim().slice(0, 40);
+    if (name) thread.assignee = name;
+    else delete thread.assignee;
     this.publishThread(thread);
   }
 

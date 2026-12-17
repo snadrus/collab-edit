@@ -303,7 +303,9 @@ body.compact .menubar, body.compact .toolbar { display: none; }
 }
 .note.resolved { opacity: 0.7; }
 .note-quote { color: var(--muted); font-size: 12px; border-left: 3px solid var(--line); padding-left: 8px; margin-bottom: 6px; }
-.note-head, .note-actions, .reply-box { display: flex; gap: 8px; align-items: center; }
+.note-head, .note-actions, .reply-box, .note-assign { display: flex; gap: 8px; align-items: center; }
+.note-assign input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 4px; font: inherit; padding: 6px; }
+.note-assigned { margin: 4px 0; font-size: 12px; }
 .note-actions { position: relative; flex-wrap: wrap; }
 .note-menu-pop {
   position: absolute;

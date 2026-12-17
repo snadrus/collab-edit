@@ -16,6 +16,8 @@ export interface Thread {
   quote: string;
   resolved: boolean;
   replies: Reply[];
+  /** Person this comment is assigned to. Absent when nobody is assigned. */
+  assignee?: string;
 }
 
 const ID_RE = /^[A-Za-z0-9_-]{6,40}$/;
@@ -64,5 +66,6 @@ export function sanitizeThread(input: unknown): Thread | null {
     quote: clip(raw.quote, 240),
     resolved: raw.resolved === true,
     replies,
+    ...(clip(raw.assignee, 40) ? { assignee: clip(raw.assignee, 40) } : {}),
   };
 }

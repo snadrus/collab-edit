@@ -22,11 +22,11 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Toolbar | 6 | 3 | 0 |
 | Context menu (right click) | 9 | 1 | 2 |
 | Keyboard shortcuts (Google help 179738) | 39 | 0 | 7 |
-| Comments, suggestions, mentions | 7 | 2 | 4 |
+| Comments, suggestions, mentions | 8 | 2 | 3 |
 | Version history and sharing | 5 | 3 | 3 |
 | Import and export | 2 | 2 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **152** | **29** | **49** |
+| **Total (230 rows)** | **153** | **29** | **48** |
 
 ## File menu
 
@@ -279,7 +279,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Resolve / reopen | Partial | Present; on p2p only the owner resolves (p2p/src/docs-hub.ts:22) | M | S | collab-edit |
 | Edit / delete own comment | Have | Card menu Edit and Delete, author only | M | - | collab-edit |
 | @mention people in comments | Have | chrome.ts ProvenPerson suggestions | M | - | collab-edit |
-| Assign comment (action item) | Missing | Not offered | M | M | collab-edit |
+| Assign comment (action item) | Have | Assign on a comment card names a person, and the card shows "Assigned to". Clearing the name removes it | M | - | collab-edit |
 | Emoji reactions on comments | Missing | Not offered | L | S | collab-edit |
 | Comment history / show all comments panel | Have | Side list of open comments, plus Show resolved to bring resolved comments back | M | - | collab-edit |
 | Notifications for comments and mentions | Missing | No email or push notifications | M | L | collab-edit |

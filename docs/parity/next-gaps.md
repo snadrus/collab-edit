@@ -154,5 +154,5 @@ These are not batched yet:
 - Table properties and cell merge in Pen (right-click can add or remove a row or column; merge is still missing)
 - Pen grammar check
 - Document tabs
-- Comment assignment and notifications
+- Comment assignment — done. A comment card can assign a person. Notifications are still missing. `p2p/e2e/pen-assign-comment.spec.ts`
 - Service-worker offline first load for both apps
