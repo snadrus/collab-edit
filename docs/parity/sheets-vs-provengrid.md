@@ -20,14 +20,14 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Data menu | 7 | 0 | 6 |
 | Tools, Extensions, Help | 5 | 0 | 5 |
 | Toolbar | 9 | 3 | 1 |
-| Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
+| Context menu (right click on cells, row/column headers, tabs) | 5 | 2 | 1 |
 | Keyboard shortcuts (Google help 181110) | 21 | 4 | 22 |
 | Functions (Google Sheets function list) | 24 | 2 | 4 |
 | Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 12 | 2 | 6 |
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **120** | **37** | **81** |
+| **Total (238 rows)** | **125** | **38** | **75** |
 
 ## File menu
 
@@ -181,12 +181,12 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 
 | Google Sheets feature | Status | Notes | Impact | Effort | Owner |
 |---|---|---|---|---|---|
-| Cell context menu exists | Missing | No contextmenu listener in client.ts | H | M | collab-edit |
-| Cut / Copy / Paste / Paste special | Missing | No context menu | H | S | collab-edit |
-| Insert row above / below, column left / right | Missing | No context menu | H | S | collab-edit |
-| Delete row / column / cells | Missing | No context menu | H | S | collab-edit |
-| Comment / Insert note / Insert link | Missing | No context menu | M | S | collab-edit |
-| Sort range / randomize / conditional formatting / data validation | Missing | No context menu | M | M | collab-edit |
+| Cell context menu exists | Have | Right-click on a cell opens the cell menu. On a phone it is a bottom sheet | H | - | collab-edit |
+| Cut / Copy / Paste / Paste special | Have | The cell menu cuts, copies, pastes, and pastes values or format only | H | - | collab-edit |
+| Insert row above / below, column left / right | Have | The cell menu inserts a row above or below and a column to the left or right | H | - | collab-edit |
+| Delete row / column / cells | Partial | The cell menu deletes the selected row or column. Shifting the remaining cells is still a separate command | H | S | collab-edit |
+| Comment / Insert note / Insert link | Have | The cell menu adds a comment, a note, or a link on the active cell | M | - | collab-edit |
+| Sort range / randomize / conditional formatting / data validation | Have | The cell menu sorts the range, randomizes it, and opens conditional formatting and data validation | M | - | collab-edit |
 | Row/column header: hide, resize, freeze, group | Missing | No context menu | M | M | collab-edit |
 | Sheet tab: delete, duplicate, copy to, rename, change color, hide, protect, move left/right | Partial | Rename, delete, duplicate, and hide are on the sheet menu. Copy to, color, protect, and move are missing | M | M | collab-edit |
 
