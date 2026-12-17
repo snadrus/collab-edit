@@ -3,7 +3,7 @@ import { type Doc, type Heading, bulletGlyph, chipLabel, dropOptions, paragraphS
 import { CELL, EMBED, ROW, isBreak } from "../shared/delta.ts";
 import { type EqNode, parseEquation } from "../shared/equation.ts";
 import { COLLAB_PALETTE, hexAlpha } from "../shared/palette.ts";
-import { textColumns } from "../shared/section.ts";
+import { DEFAULT_COL_GAP, columnGap, textColumns } from "../shared/section.ts";
 import { parseChart, parseStrokes } from "../shared/tools.ts";
 
 import { type PageSpec, normalizePage, DEFAULT_PAGE, fillPage } from "../shared/page.ts";
@@ -179,6 +179,8 @@ export interface Gutter {
   x: number;
   y0: number;
   y1: number;
+  /** False hides the rule. Absent draws it. */
+  line?: boolean;
 }
 
 export interface Footnote {
@@ -412,7 +414,8 @@ export function layoutDoc(doc: Doc, ctx: CanvasRenderingContext2D): Layout {
   let colTop = MT;
   let colLimit = PAGE_H - MB;
   const colBottoms: number[] = [];
-  const COL_GAP = 18;
+  let colGap = DEFAULT_COL_GAP;
+  let colLine = true;
 
   const notesOf: number[][] = [];
   const noteList = (p: number) => {
@@ -439,11 +442,13 @@ export function layoutDoc(doc: Doc, ctx: CanvasRenderingContext2D): Layout {
     colLimit = colTop + Math.min(pageInner, Math.max(36, want));
   };
   const origin = (indent: number) => {
-    const gap = colCount > 1 ? COL_GAP : 0;
+    const gap = colCount > 1 ? colGap : 0;
     const band = (contentWidth() - gap * (colCount - 1)) / colCount;
     return { x: ML + col * (band + gap) + indent, inner: Math.max(40, band - indent) };
   };
-  const retarget = (next: number) => {
+  const retarget = (next: number, style?: { cg?: number; nl?: true }) => {
+    colGap = columnGap(style?.cg);
+    colLine = style?.nl !== true;
     if (next === colCount) return;
     if (col !== 0 || y > colTop + 1) {
       y = bandBottom();
@@ -456,9 +461,13 @@ export function layoutDoc(doc: Doc, ctx: CanvasRenderingContext2D): Layout {
   };
   const noteGutter = (y0: number, h: number) => {
     if (colCount < 2) return;
-    const gap = COL_GAP;
+    const gap = colGap;
     const band = (contentWidth() - gap * (colCount - 1)) / colCount;
-    for (let c = 1; c < colCount; c++) gutters.push({ page, x: ML + c * (band + gap) - gap / 2, y0, y1: y0 + h });
+    for (let c = 1; c < colCount; c++) {
+      const gutter: Gutter = { page, x: ML + c * (band + gap) - gap / 2, y0, y1: y0 + h };
+      if (!colLine) gutter.line = false;
+      gutters.push(gutter);
+    }
   };
 
   const newPage = () => {
@@ -520,7 +529,7 @@ export function layoutDoc(doc: Doc, ctx: CanvasRenderingContext2D): Layout {
     const sample = fontString(doc, i < breakAt ? i : breakAt);
     const mul = para.lh && para.lh > 0 ? para.lh : 1.15;
     const lineH = blockHeight(doc, i, breakAt, Math.max(18, Math.round(sample.size * mul * 1.2)));
-    if (hardCh !== ROW) retarget(textColumns(para));
+    if (hardCh !== ROW) retarget(textColumns(para), para);
     else if (col !== 0 || y > colTop + 1) {
       y = bandBottom();
       col = 0;
@@ -1241,7 +1250,7 @@ export function drawPage(
   ctx.strokeStyle = "#dadce0";
   ctx.lineWidth = 1;
   for (const gutter of layout.gutters || []) {
-    if (gutter.page !== page) continue;
+    if (gutter.page !== page || gutter.line === false) continue;
     ctx.beginPath();
     ctx.moveTo(gutter.x, gutter.y0);
     ctx.lineTo(gutter.x, gutter.y1);
