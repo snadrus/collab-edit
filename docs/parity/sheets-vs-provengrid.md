@@ -1,0 +1,343 @@
+# Google Sheets vs ProvenGrid: feature-by-feature parity
+
+Exhaustive walk of Google Sheets menus, toolbar, context menus, keyboard shortcuts, collaboration, versions, sharing, import/export, offline, mobile web and accessibility, checked against ProvenGrid (apps/felanumio/src/client.ts, ot.ts, formula.ts, import.ts; apps/felanumio/public/index.html).
+
+Audited 2026-12-17 against p2p a30a78f (live COLLAB_REF 2b1552e) and filecoin-folders main 124d20d. Google shortcut source: https://support.google.com/docs/answer/181110.
+
+Legend: **Status** Have / Partial / Missing. **Impact** H/M/L = how much a Google user would notice. **Effort** S (under 1h), M (1-4h), L (more than 4h or needs design); `-` when we already have it. **Owner** collab-edit or filecoin-folders/Gelato.
+
+Items marked "in progress (top six)" are being built now (see docs/parity-ranked.md). Per-person sharing roles are a separate design and are not queued.
+
+## Summary
+
+| Section | Have | Partial | Missing |
+|---|---:|---:|---:|
+| File menu | 6 | 6 | 9 |
+| Edit menu | 3 | 2 | 3 |
+| View menu | 0 | 2 | 4 |
+| Insert menu | 0 | 8 | 9 |
+| Format menu | 4 | 4 | 12 |
+| Data menu | 0 | 1 | 12 |
+| Tools, Extensions, Help | 0 | 0 | 10 |
+| Toolbar | 2 | 6 | 5 |
+| Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
+| Keyboard shortcuts (Google help 181110) | 10 | 2 | 35 |
+| Functions (Google Sheets function list) | 8 | 1 | 21 |
+| Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 3 | 5 | 11 |
+| Comments, notes, version history, sharing | 4 | 2 | 6 |
+| Import and export | 4 | 0 | 2 |
+| Offline, mobile web, accessibility | 2 | 1 | 5 |
+| **Total (238 rows)** | **46** | **41** | **151** |
+
+## File menu
+
+| Google Sheets feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| New spreadsheet | Have | Created from ProvenStorage New menu and the p2p home | H | - | collab-edit |
+| Open | Partial | File > Open opens a local file; browsing other books is in ProvenStorage | M | S | filecoin-folders/Gelato |
+| Import (csv, tsv, xlsx, ods; insert/replace sheet options) | Partial | File > Import and drag-drop (import.ts); replaces the book, no "insert new sheet" or "append" options | H | M | collab-edit |
+| Make a copy | Missing | No File > Make a copy | M | S | collab-edit |
+| Share > Share with others | Partial | Copies shareLink(location.href) (client.ts ~1609); per-person roles are a separate design | H | L | collab-edit |
+| Share > Publish to web | Missing | Not offered | L | M | filecoin-folders/Gelato |
+| Email (email file / collaborators) | Missing | Not offered | L | M | collab-edit |
+| Download .xlsx | Have | File > Download as XLSX | H | - | collab-edit |
+| Download .ods | Have | File > Download as ODS | M | - | collab-edit |
+| Download .csv (current sheet) | Have | File > Download as CSV | H | - | collab-edit |
+| Download .tsv | Missing | Not offered | L | S | collab-edit |
+| Download .pdf | Missing | No PDF or print path | M | M | collab-edit |
+| Download .html (zipped) | Missing | Not offered | L | S | collab-edit |
+| Rename | Have | Title field | H | - | collab-edit |
+| Move / Add shortcut / Move to trash | Partial | Done in ProvenStorage item menu | M | M | filecoin-folders/Gelato |
+| Version history > Name current version | Have | File > Name current version | M | - | collab-edit |
+| Version history > See version history | Partial | List and preview with "Previewing version N" banner; restore in progress (top six) | H | - | collab-edit |
+| Make available offline | Partial | p2p IndexedDB (p2p/src/idb.ts); no explicit toggle | M | M | collab-edit |
+| Details | Missing | Not offered | L | S | collab-edit |
+| Settings (locale, time zone, calculation, iterative calc) | Missing | Not offered; locale fixed | M | M | collab-edit |
+| Print (Ctrl+P, print settings, gridlines, repeat frozen rows) | Missing | Not offered | M | M | collab-edit |
+
+## Edit menu
+
+| Google Sheets feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Undo / Redo | Have | Edit menu, Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z | H | - | collab-edit |
+| Cut | Partial | Copy works; no cut handler clears the source cells | H | S | collab-edit |
+| Copy | Have | TSV + HTML with data-tregrid-origin/raw | H | - | collab-edit |
+| Paste | Have | TSV and HTML table paste; formula refs shift | H | - | collab-edit |
+| Paste special > Values only / Format only / Formula only / Transposed | Missing | Not offered | M | M | collab-edit |
+| Move (row/column up/down/left/right) | Missing | Not offered | L | M | collab-edit |
+| Delete > Values / Row / Column / Cells and shift | Partial | Delete/Backspace clears range; Insert menu has Delete row / Delete column; no shift-cells | M | S | collab-edit |
+| Find and replace | Missing | In progress (top six) | H | - | collab-edit |
+
+## View menu
+
+| Google Sheets feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Show > Gridlines / Formula bar / Formulas (Ctrl+`) / Protected ranges | Partial | Gridlines and formula bar always on; no toggles; no show-formulas | L | S | collab-edit |
+| Freeze > No rows / 1 row / 2 rows / Up to row N (and columns) | Partial | Format > Freeze up to here; no presets or unfreeze item | M | S | collab-edit |
+| Group / ungroup rows and columns | Missing | Not offered | L | L | collab-edit |
+| Hidden sheets | Missing | Sheets cannot be hidden | L | S | collab-edit |
+| Zoom | Missing | No zoom control | M | S | collab-edit |
+| Full screen | Missing | Not offered | L | S | collab-edit |
+
+## Insert menu
+
+| Google Sheets feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Cells and shift right / down | Missing | Not offered | L | M | collab-edit |
+| Rows above / below | Partial | Row above only | H | S | collab-edit |
+| Columns left / right | Partial | Column left only | H | S | collab-edit |
+| Sheet (Shift+F11) | Partial | + tab adds a sheet; no Insert menu item or shortcut | M | S | collab-edit |
+| Chart | Partial | Insert > Chart makes a bar chart in the side panel (client.ts paintChart 676) | M | L | collab-edit |
+| Pivot table | Missing | Not offered | M | L | collab-edit |
+| Image (in cell / over cells) | Missing | Not offered | L | M | collab-edit |
+| Drawing | Missing | Not offered | L | M | collab-edit |
+| Function (menu of functions) | Missing | Not offered | L | S | collab-edit |
+| Link (Ctrl+K) | Partial | Imported links render blue and open (client.ts:1013); no way to add one | M | S | collab-edit |
+| Checkbox | Missing | Not offered | M | M | collab-edit |
+| Dropdown | Partial | Imported list validations render as a select (client.ts ~610-634); no UI to create | M | M | collab-edit |
+| Smart chips (people, file, date, place, finance) | Missing | Not offered | L | M | collab-edit |
+| Comment (Ctrl+Alt+M) | Partial | Insert > Comment uses window.prompt (client.ts:1435); reply/resolve in progress | H | - | collab-edit |
+| Note (Shift+F2) | Partial | Imported xlsx notes show in the panel; no way to add one | L | S | collab-edit |
+| Tables (convert to table) | Missing | Not offered | L | L | collab-edit |
+| Timeline / dropdown chips / building blocks | Missing | Not offered | L | L | collab-edit |
+
+## Format menu
+
+| Google Sheets feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Theme | Missing | Not offered | L | M | collab-edit |
+| Number > Automatic / Number / Percent / Currency / Date | Have | Toolbar number format (ot.ts CellStyle.format) | H | - | collab-edit |
+| Number > Scientific / Accounting / Financial / Time / Date time / Duration | Missing | Not offered | M | S | collab-edit |
+| Number > Custom number format / custom date and time / custom currency | Missing | Not offered | M | M | collab-edit |
+| Increase / decrease decimal places | Missing | Not offered | M | S | collab-edit |
+| Text > Bold / Italic | Have | Format menu, toolbar; Ctrl+B (Ctrl+I in progress) | H | - | collab-edit |
+| Text > Underline / Strikethrough | Missing | CellStyle has no u or s fields (ot.ts) | M | S | collab-edit |
+| Font family / font size | Missing | One font, one size | M | M | collab-edit |
+| Text color / fill color | Have | Toolbar color pickers | H | - | collab-edit |
+| Alignment > Horizontal left / center / right | Have | Toolbar align | H | - | collab-edit |
+| Alignment > Vertical top / middle / bottom | Missing | Not offered | L | S | collab-edit |
+| Wrapping > Overflow / Wrap / Clip | Missing | Text overflows only | M | M | collab-edit |
+| Rotation | Missing | Not offered | L | M | collab-edit |
+| Borders (all, inner, outer, each side, style, color) | Partial | One border toggle (CellStyle.border); no sides, styles or colors | M | M | collab-edit |
+| Merge cells > Merge all / horizontally / vertically / unmerge | Partial | Imported merges render (mergeOf); no UI to merge or unmerge | M | M | collab-edit |
+| Conditional formatting | Partial | CfRule cell (gt/lt/eq/gte/lte) and color scale render (client.ts ~292-319); rules come only from xlsx import, no editor | H | M | collab-edit |
+| Alternating colors | Missing | Not offered | L | S | collab-edit |
+| Clear formatting (Ctrl+\) | Missing | Not offered | M | S | collab-edit |
+| Paint format | Missing | Not offered | M | S | collab-edit |
+| Row height / column width (drag and dialog) | Partial | Drag resize (op "resize", client.ts:1065-1087); no "resize rows" dialog or fit to data | M | S | collab-edit |
+
+## Data menu
+
+| Google Sheets feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Sort sheet A-Z / Z-A | Missing | Not offered | H | M | collab-edit |
+| Sort range (advanced, header row, multiple columns) | Missing | Not offered | H | M | collab-edit |
+| Create a filter / filter views | Missing | Not offered | H | L | collab-edit |
+| Slicer | Missing | Not offered | L | L | collab-edit |
+| Protect sheets and ranges | Missing | Not offered | M | L | collab-edit |
+| Named ranges | Missing | Not offered | M | M | collab-edit |
+| Named functions | Missing | Not offered | L | L | collab-edit |
+| Randomize range | Missing | Not offered | L | S | collab-edit |
+| Column stats | Missing | Not offered | L | M | collab-edit |
+| Data validation (list, list from range, number, text, date, checkbox, custom formula; reject or warn) | Partial | Imported list-of-items validations render and pick (client.ts ~610-634); no editor, no other criteria | H | M | collab-edit |
+| Data cleanup (remove duplicates, trim whitespace, suggestions) | Missing | Not offered | M | S | collab-edit |
+| Split text to columns | Missing | Not offered | M | S | collab-edit |
+| Data extraction / data connectors | Missing | Not offered | L | L | collab-edit |
+
+## Tools, Extensions, Help
+
+| Google Sheets feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Create a form | Missing | Not offered | L | L | collab-edit |
+| Spelling | Missing | Not offered | L | M | collab-edit |
+| Autocomplete (enable autocomplete) | Missing | No in-column autocomplete | M | M | collab-edit |
+| Formula suggestions / function help tooltip | Missing | No function autocomplete or argument hints | H | M | collab-edit |
+| Notification settings | Missing | Not offered | L | M | collab-edit |
+| Accessibility settings | Missing | Not offered | M | M | collab-edit |
+| Extensions > Add-ons / Apps Script / Macros | Missing | Not offered | L | L | collab-edit |
+| Help > Search the menus (Alt+/) | Missing | Not offered | M | S | collab-edit |
+| Help > Function list | Missing | Not offered | M | S | collab-edit |
+| Help > Keyboard shortcuts (Ctrl+/) | Missing | Not offered | M | S | collab-edit |
+
+## Toolbar
+
+| Google Sheets feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Search the menus | Missing | Not offered | L | S | collab-edit |
+| Undo / Redo / Print / Paint format | Partial | Undo/redo via keys and Edit menu; no toolbar buttons for print or paint format | M | S | collab-edit |
+| Zoom | Missing | Not offered | M | S | collab-edit |
+| Currency / percent / decimal -/+ / more formats (123) | Partial | One number-format select; no decimal buttons | M | S | collab-edit |
+| Font / size | Missing | Not offered | M | M | collab-edit |
+| Bold / Italic | Have | Toolbar | H | - | collab-edit |
+| Strikethrough / text color | Partial | Text color yes; no strikethrough | M | S | collab-edit |
+| Fill color / borders / merge | Partial | Fill and a border toggle; no merge button | M | M | collab-edit |
+| Horizontal align / vertical align / wrapping / rotation | Partial | Horizontal align only | M | M | collab-edit |
+| Insert link / comment / chart | Partial | Comments panel toggle and Insert menu; no link button | M | S | collab-edit |
+| Filter / filter views | Missing | Not offered | H | L | collab-edit |
+| Functions (sigma) | Missing | Not offered | L | S | collab-edit |
+| Phone toolbar overflow | Have | ... overflow on phones | M | - | collab-edit |
+
+## Context menu (right click on cells, row/column headers, tabs)
+
+| Google Sheets feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Cell context menu exists | Missing | No contextmenu listener in client.ts | H | M | collab-edit |
+| Cut / Copy / Paste / Paste special | Missing | No context menu | H | S | collab-edit |
+| Insert row above / below, column left / right | Missing | No context menu | H | S | collab-edit |
+| Delete row / column / cells | Missing | No context menu | H | S | collab-edit |
+| Comment / Insert note / Insert link | Missing | No context menu | M | S | collab-edit |
+| Sort range / randomize / conditional formatting / data validation | Missing | No context menu | M | M | collab-edit |
+| Row/column header: hide, resize, freeze, group | Missing | No context menu | M | M | collab-edit |
+| Sheet tab: delete, duplicate, copy to, rename, change color, hide, protect, move left/right | Partial | Rename by double-click (prompt); delete sheet in progress; others missing | M | M | collab-edit |
+
+## Keyboard shortcuts (Google help 181110)
+
+| Google Sheets feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Arrow keys / Tab / Shift+Tab / Enter / Shift+Enter move | Have | client.ts ~1157 | H | - | collab-edit |
+| Shift+arrows extend selection | Have | client.ts | H | - | collab-edit |
+| Ctrl+arrows jump to data edge, Ctrl+Shift+arrows extend | Have | client.ts:1176 | H | - | collab-edit |
+| Ctrl+Home / Ctrl+End | Have | client.ts:1172 | M | - | collab-edit |
+| Home / End (row start / end) | Missing | Not handled outside the editor | L | S | collab-edit |
+| PageUp / PageDown | Missing | Not handled | L | S | collab-edit |
+| Ctrl+A select all | Missing | Not handled | H | S | collab-edit |
+| Ctrl+Space select column / Shift+Space select row | Missing | Not handled | M | S | collab-edit |
+| Ctrl+Backspace show active cell | Missing | Not handled | L | S | collab-edit |
+| Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z | Have | client.ts:1165 | H | - | collab-edit |
+| Ctrl+C / Ctrl+V | Have | Native clipboard events | H | - | collab-edit |
+| Ctrl+X cut | Partial | No cut handler clears the source | H | S | collab-edit |
+| Ctrl+Shift+V paste values only | Missing | Not handled | M | S | collab-edit |
+| Ctrl+Alt+V paste format only | Missing | Not handled | L | S | collab-edit |
+| Delete / Backspace clear range | Have | client.ts | H | - | collab-edit |
+| F2 edit active cell | Missing | Double-click only | H | S | collab-edit |
+| Escape cancel edit | Have | client.ts | H | - | collab-edit |
+| Type to replace cell | Have | client.ts | H | - | collab-edit |
+| Ctrl+Enter fill range with entry | Missing | Not handled | M | S | collab-edit |
+| Ctrl+D fill down / Ctrl+R fill right | Missing | Not handled (fill handle drag exists) | M | S | collab-edit |
+| Alt+Enter / Ctrl+Enter newline in cell | Missing | No multi-line cells | M | M | collab-edit |
+| Ctrl+B bold | Have | client.ts | H | - | collab-edit |
+| Ctrl+I italic | Missing | In progress (top six) | H | - | collab-edit |
+| Ctrl+U underline | Missing | No underline style | M | S | collab-edit |
+| Alt+Shift+5 strikethrough | Missing | No strike style | L | S | collab-edit |
+| Ctrl+Shift+E / L / R align | Missing | Not handled | M | S | collab-edit |
+| Alt+Shift+1-7 borders | Missing | Not handled | L | S | collab-edit |
+| Ctrl+Shift+1-6 number formats | Missing | Not handled | M | S | collab-edit |
+| Ctrl+\ clear formatting | Missing | Not handled | M | S | collab-edit |
+| Ctrl+; insert date / Ctrl+Shift+; insert time / Ctrl+Alt+Shift+; date time | Missing | Not handled | M | S | collab-edit |
+| Ctrl+K insert link | Missing | Not handled | M | S | collab-edit |
+| Ctrl+Alt+M insert comment / Shift+F2 insert note | Missing | Not handled | M | S | collab-edit |
+| Ctrl+Alt+= insert rows/columns / Ctrl+Alt+- delete | Missing | Not handled | M | S | collab-edit |
+| Ctrl+Alt+9 / 0 hide row / column, Ctrl+Shift+9 / 0 unhide | Missing | No hidden rows/columns | L | M | collab-edit |
+| Alt+Shift+Right / Left group rows/columns | Missing | Not handled | L | L | collab-edit |
+| Shift+F11 insert sheet | Missing | Not handled | M | S | collab-edit |
+| Ctrl+Shift+PageDown / PageUp next / previous sheet | Missing | Not handled | M | S | collab-edit |
+| Ctrl+F find / Ctrl+H replace | Missing | In progress (top six) | H | - | collab-edit |
+| Ctrl+/ show shortcuts | Missing | Not handled | M | S | collab-edit |
+| Alt+/ search menus | Missing | Not handled | M | S | collab-edit |
+| Ctrl+P print / Ctrl+O open / Ctrl+S save | Partial | Ctrl+S saves on p2p (p2p/src/boot.ts:1234); no print or open | M | S | collab-edit |
+| Ctrl+` show formulas | Missing | Not handled | L | S | collab-edit |
+| F4 toggle absolute/relative refs while editing | Missing | Not handled | M | S | collab-edit |
+| Ctrl+Shift+Enter array formula | Missing | No array formulas | L | L | collab-edit |
+| Ctrl+Alt+Shift+H version history | Missing | Not handled | L | S | collab-edit |
+| Ctrl+Shift+F compact mode | Missing | Not offered | L | S | collab-edit |
+| Alt+F / E / V / I / O / D / T / H open menus | Missing | No menu access keys | M | S | collab-edit |
+
+## Functions (Google Sheets function list)
+
+| Google Sheets feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Math basics: SUM, PRODUCT, ABS, INT, MOD, POWER, SQRT, ROUND | Have | formula.ts registry (41 names) | H | - | collab-edit |
+| ROUNDUP, ROUNDDOWN, CEILING, FLOOR, TRUNC, SIGN, EXP, LN, LOG, PI | Missing | Not in formula.ts | M | S | collab-edit |
+| RAND, RANDBETWEEN | Missing | Not in formula.ts | L | S | collab-edit |
+| SUMPRODUCT, SUMSQ | Missing | Not in formula.ts | M | S | collab-edit |
+| Statistics basics: AVERAGE, COUNT, COUNTA, MAX, MIN, MEDIAN | Have | formula.ts | H | - | collab-edit |
+| Conditional aggregates: COUNTIF, SUMIF | Have | formula.ts | H | - | collab-edit |
+| SUMIFS, COUNTIFS, AVERAGEIF, AVERAGEIFS, MAXIFS, MINIFS | Missing | Not in formula.ts | H | S | collab-edit |
+| COUNTBLANK, COUNTUNIQUE | Missing | Not in formula.ts | M | S | collab-edit |
+| STDEV, STDEVP, VAR, VARP, MODE, LARGE, SMALL, RANK, PERCENTILE, QUARTILE | Missing | Not in formula.ts | M | S | collab-edit |
+| Logical: IF, AND, OR, NOT, TRUE, FALSE, IFERROR | Have | formula.ts | H | - | collab-edit |
+| IFS, SWITCH, IFNA, XOR | Missing | Not in formula.ts | H | S | collab-edit |
+| Info: ISBLANK, ISNUMBER, ISTEXT, ISERROR, ISNA, ISLOGICAL, NA | Missing | Not in formula.ts | M | S | collab-edit |
+| Lookup: VLOOKUP, INDEX, MATCH | Have | formula.ts | H | - | collab-edit |
+| XLOOKUP, HLOOKUP, LOOKUP, XMATCH, CHOOSE | Missing | Not in formula.ts | H | M | collab-edit |
+| ROW, COLUMN, ROWS, COLUMNS, OFFSET, INDIRECT, ADDRESS | Missing | Not in formula.ts | M | M | collab-edit |
+| Text basics: CONCAT, CONCATENATE, LEFT, RIGHT, MID, LEN, LOWER, UPPER, TRIM, TEXT | Have | formula.ts | H | - | collab-edit |
+| PROPER, SUBSTITUTE, REPLACE, FIND, SEARCH, REPT, EXACT, VALUE, CHAR, CODE | Missing | Not in formula.ts | H | S | collab-edit |
+| TEXTJOIN, JOIN, SPLIT | Missing | Not in formula.ts (SPLIT needs spill) | H | M | collab-edit |
+| REGEXMATCH, REGEXEXTRACT, REGEXREPLACE | Missing | Not in formula.ts | M | S | collab-edit |
+| Date basics: DATE, TODAY, NOW | Have | formula.ts | H | - | collab-edit |
+| YEAR, MONTH, DAY, WEEKDAY, HOUR, MINUTE, SECOND, TIME, DATEVALUE | Missing | Not in formula.ts | H | S | collab-edit |
+| EDATE, EOMONTH, DATEDIF, NETWORKDAYS, WORKDAY, WEEKNUM, DAYS | Missing | Not in formula.ts | M | S | collab-edit |
+| Array / dynamic: FILTER, SORT, UNIQUE, SEQUENCE, ARRAYFORMULA, TRANSPOSE, FLATTEN | Missing | No spill ranges in the engine | H | L | collab-edit |
+| QUERY | Missing | Not in formula.ts | M | L | collab-edit |
+| LET, LAMBDA, MAP, REDUCE, BYROW | Missing | Not in formula.ts | L | L | collab-edit |
+| Finance: PMT, FV, PV, NPV, IRR, RATE | Missing | Not in formula.ts | M | S | collab-edit |
+| Web / Google: IMPORTRANGE, IMPORTHTML, IMPORTXML, GOOGLEFINANCE, GOOGLETRANSLATE | Missing | Not in formula.ts; IMPORTRANGE could map to another ProvenGrid book | L | L | collab-edit |
+| HYPERLINK, IMAGE, SPARKLINE | Missing | Not in formula.ts | M | M | collab-edit |
+| Cross-sheet references (Sheet2!A1) | Have | formula.ts | H | - | collab-edit |
+| Error values (#REF!, #DIV/0!, #N/A, #NAME?, #VALUE!) | Partial | Basic error strings; no error tooltip on the cell | M | S | collab-edit |
+
+## Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot
+
+| Google Sheets feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Conditional formatting: single color, greater/less/equal | Partial | CfRule kind "cell" renders; import only | H | M | collab-edit |
+| Conditional formatting: text contains / is empty / date / custom formula | Missing | Only numeric comparisons in CfRule.op | M | M | collab-edit |
+| Conditional formatting: color scale | Partial | CfRule kind "scale" renders; import only | M | S | collab-edit |
+| Conditional formatting: rules sidebar (add, edit, delete, order) | Missing | No UI | H | M | collab-edit |
+| Data validation: dropdown list | Partial | Render and pick; import only | H | M | collab-edit |
+| Data validation: list from range, number, date, text, checkbox, custom formula | Missing | Not in Validation model | M | M | collab-edit |
+| Data validation: invalid-data warning / reject | Missing | Not offered | M | S | collab-edit |
+| Basic filter (header dropdowns, filter by value / condition) | Missing | Not offered | H | L | collab-edit |
+| Filter views (per-user) | Missing | Not offered | M | L | collab-edit |
+| Sort range A-Z / Z-A | Missing | Not offered | H | M | collab-edit |
+| Freeze rows / columns | Have | Format > Freeze up to here; freezeR/freezeC render (ot.ts) | H | - | collab-edit |
+| Unfreeze | Partial | Freeze at A1 to clear; no explicit item | L | S | collab-edit |
+| Merge cells (render) | Have | mergeOf in client.ts; imported from xlsx | M | - | collab-edit |
+| Merge / unmerge (create) | Missing | No UI or op to create merges | M | M | collab-edit |
+| Charts: bar / line / pie rendering | Have | paintChart (client.ts:676) | M | - | collab-edit |
+| Charts: column, area, scatter, combo, histogram, table, gauge, geo | Missing | Not offered | L | M | collab-edit |
+| Charts: chart editor (data range, series, axis, titles, colors) | Missing | No editor; Insert > Chart makes a bar chart | M | L | collab-edit |
+| Charts: floating over the grid, move and resize, multiple charts | Partial | One chart at a time in the side panel | M | L | collab-edit |
+| Pivot tables (create, rows, columns, values, filters) | Missing | Not offered | M | L | collab-edit |
+
+## Comments, notes, version history, sharing
+
+| Google Sheets feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Add comment on a cell | Partial | window.prompt (client.ts:1435) | H | - | collab-edit |
+| Reply / resolve / reopen | Missing | In progress (top six) | H | - | collab-edit |
+| @mention in comments | Missing | Not offered | M | M | collab-edit |
+| Comment indicator triangle on cell | Missing | No corner marker drawn on the canvas; side list only (paintThreads, client.ts:736) | M | S | collab-edit |
+| Notes on cells (hover to show) | Partial | Imported notes listed; no hover | L | S | collab-edit |
+| Version list / preview | Have | History panel and preview banner | H | - | collab-edit |
+| Restore version | Missing | In progress (top six) | H | - | collab-edit |
+| Named versions | Have | File > Name current version | M | - | collab-edit |
+| Cell edit history (right click > show edit history) | Missing | Not offered | L | M | collab-edit |
+| Share link copy | Have | client.ts ~1609 | H | - | collab-edit |
+| Viewer / Commenter / Editor roles | Missing | Excluded: separate per-person roles design | H | L | collab-edit |
+| Presence (avatars, colored selection of others) | Have | Remote selections and avatars (self chip #56) | H | - | collab-edit |
+
+## Import and export
+
+| Google Sheets feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Import .xlsx (values, formulas, styles, merges, validations, CF rules, notes, freeze, links, charts) | Have | import.ts | H | - | collab-edit |
+| Import .ods | Have | import.ts | M | - | collab-edit |
+| Import .csv / .tsv | Have | import.ts | H | - | collab-edit |
+| Import options (replace sheet, append, insert new sheet, separator) | Missing | Always replaces | M | M | collab-edit |
+| Export .xlsx / .ods / .csv | Have | File > Download | H | - | collab-edit |
+| Export .pdf / .tsv / .html | Missing | Not offered | M | M | collab-edit |
+
+## Offline, mobile web, accessibility
+
+| Google Sheets feature | Status | Notes | Impact | Effort | Owner |
+|---|---|---|---|---|---|
+| Edit offline, sync on reconnect | Partial | p2p IndexedDB; no service worker for first load | M | M | collab-edit |
+| Mobile web: tap to select, edit with keyboard | Have | Touch tap selection, keyboard-aware cell lift (client.ts ~865-886) | H | - | collab-edit |
+| Mobile web: menus | Have | Bottom-sheet menus, toolbar overflow | M | - | collab-edit |
+| Mobile web: drag to select a range / fill handle by touch | Missing | Touch pointer is treated as tap or scroll (client.ts:1023-1099); no range drag | M | M | collab-edit |
+| Mobile web: pinch zoom | Missing | No zoom | L | M | collab-edit |
+| Screen reader: grid role, cell announcements | Missing | Canvas grid; about 6 aria attributes in the HTML and 4 in client.ts; no grid role | H | L | collab-edit |
+| Live region for active cell address and value | Missing | No aria-live | H | M | collab-edit |
+| Keyboard-only use of menus | Missing | Click only; no access keys or arrow navigation | M | S | collab-edit |
