@@ -527,6 +527,7 @@ function mountEditor(id: string, shareToken = ""): void {
       else if (name === "wordcount") chrome.openWordCount();
       else if (name === "shortcuts") chrome.openShortcuts();
       else if (name === "history") openHistory();
+      else if (name === "lookup") openLookup();
       else if (name === "saved") toast("All changes saved");
       else if (name === "paste-plain") void pastePlain();
       else if (name === "import") (document.querySelector("#import-file") as HTMLInputElement).click();
@@ -753,6 +754,8 @@ function mountEditor(id: string, shareToken = ""): void {
     spelling: () => openSpelling(),
     dictionary: () => openDictionary(),
     lookup: () => openLookup(),
+    "accept-all": () => editor.acceptAllSuggestions(),
+    "reject-all": () => editor.rejectAllSuggestions(),
     compare: () => openCompare(),
     watermark: () => openWatermark(),
     chart: () => openChart(),
@@ -1052,6 +1055,8 @@ function mountEditor(id: string, shareToken = ""): void {
         refreshChrome();
       } else if (msg.t === "thread") {
         chrome.upsert(msg.thread as Thread);
+      } else if (msg.t === "threadgone") {
+        chrome.remove(String(msg.id || ""));
       } else if (msg.t === "history") {
         renderHistory((msg.versions as VersionRow[]) || []);
       } else if (msg.t === "preview") {

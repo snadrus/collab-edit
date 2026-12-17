@@ -282,6 +282,10 @@ export class Store {
       .run(docId, thread.id, JSON.stringify(thread));
   }
 
+  deleteThread(docId: string, id: string): void {
+    this.db.prepare("DELETE FROM threads WHERE doc_id = ? AND id = ?").run(docId, id);
+  }
+
   private shareRow(id: string): { access: string; share: string } | undefined {
     return this.db.prepare("SELECT access, share FROM docs WHERE id = ?").get(id) as { access: string; share: string } | undefined;
   }

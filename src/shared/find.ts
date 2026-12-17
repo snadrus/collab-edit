@@ -13,13 +13,13 @@ export function regexOk(query: string): boolean {
   }
 }
 
-/** Literal search is case-insensitive. Regex uses the pattern as written. */
-export function findRanges(text: string, query: string, regex: boolean): FindHit[] {
+/** Literal search is case-insensitive unless matchCase is set. Regex uses the pattern as written. */
+export function findRanges(text: string, query: string, regex: boolean, matchCase = false): FindHit[] {
   if (!query) return [];
   const out: FindHit[] = [];
   if (!regex) {
-    const hay = text.toLowerCase();
-    const needle = query.toLowerCase();
+    const hay = matchCase ? text : text.toLowerCase();
+    const needle = matchCase ? query : query.toLowerCase();
     let from = 0;
     while (from < hay.length && out.length < 500) {
       const at = hay.indexOf(needle, from);

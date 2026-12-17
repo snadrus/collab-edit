@@ -106,6 +106,7 @@ export class Editor {
   findQuery = "";
   findIndex = 0;
   findRegex = false;
+  findCase = false;
   findError = false;
   findMatches: { start: number; end: number }[] = [];
   role: Role = "edit";
@@ -1527,6 +1528,41 @@ export class Editor {
     this.deleteRange(this.head, this.head + 1);
   }
 
+  /** Ctrl+Backspace / Ctrl+Delete (Alt on Mac). A trailing space stays when the caret is at the end of a word. */
+  private deleteWord(direction: -1 | 1): void {
+    if (!this.canEdit()) return;
+    const text = this.doc.text;
+    const limit = Math.max(0, text.length - 1);
+    if (this.anchor !== this.head) {
+      this.deleteRange(Math.min(this.anchor, this.head), Math.max(this.anchor, this.head));
+      return;
+    }
+    const space = (ch: string | undefined) => ch === " " || ch === "\t";
+    const word = (ch: string | undefined) => !!ch && !isBreak(ch) && !space(ch);
+    if (direction < 0) {
+      const end = Math.min(this.head, limit);
+      if (end <= 0) return;
+      let start = end;
+      if (space(text[start - 1])) {
+        while (start > 0 && space(text[start - 1])) start--;
+      }
+      while (start > 0 && word(text[start - 1])) start--;
+      if (start === end && start > 0) start--;
+      if (start < end) this.deleteRange(start, end);
+      return;
+    }
+    const start = Math.min(this.head, limit);
+    if (start >= limit) return;
+    let end = start;
+    if (space(text[end])) {
+      while (end < limit && space(text[end])) end++;
+    }
+    while (end < limit && word(text[end])) end++;
+    while (end < limit && space(text[end])) end++;
+    if (start === end && end < limit) end++;
+    if (start < end) this.deleteRange(start, end);
+  }
+
   private deleteRange(start: number, end: number): void {
     if (!this.canEdit()) return;
     if (this.mode === "suggest") {
@@ -1855,6 +1891,21 @@ export class Editor {
     this.render();
   }
 
+  /** Drop a comment card. clearMarks also removes its highlight from the document. */
+  removeThread(id: string, clearMarks = false): void {
+    this.threads = this.threads.filter((t) => t.id !== id);
+    if (!clearMarks) {
+      this.render();
+      return;
+    }
+    const indices: number[] = [];
+    for (let i = 0; i < this.doc.text.length; i++) {
+      if (this.doc.styles[i]?.cmt === id) indices.push(i);
+    }
+    if (indices.length && this.canEdit()) this.localDelta(this.patchIndices(indices, { cmt: null }), this.head);
+    else this.render();
+  }
+
   addCommentMark(id: string): string | null {
     const lo = Math.min(this.anchor, this.head);
     const hi = Math.max(this.anchor, this.head);
@@ -2152,7 +2203,7 @@ export class Editor {
     this.findQuery = query;
     this.findError = this.findRegex && !!query && !regexOk(query);
     const limit = Math.max(0, this.doc.text.length - 1);
-    this.findMatches = findRanges(this.doc.text, query, this.findRegex).filter((hit) => hit.start < limit);
+    this.findMatches = findRanges(this.doc.text, query, this.findRegex, this.findCase).filter((hit) => hit.start < limit);
     this.findIndex = this.findMatches.length ? ((index % this.findMatches.length) + this.findMatches.length) % this.findMatches.length : 0;
     const m = this.findMatches[this.findIndex];
     // Select the hit without focusing the editor, so typing keeps going into the find box.
@@ -2444,7 +2495,33 @@ export class Editor {
       this.toggleMark("strike");
       return true;
     }
-    if (meta && code === "Enter") {
+    const wordKey = e.key === "Backspace" || e.key === "Delete";
+    const wordMod = (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) || (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey);
+    if (wordKey && wordMod) {
+      e.preventDefault();
+      this.deleteWord(e.key === "Backspace" ? -1 : 1);
+      return true;
+    }
+    if (meta && e.altKey && !e.shiftKey && code === "Enter") {
+      e.preventDefault();
+      const para = paragraphStyle(this.doc, this.head);
+      if (para.list === "check") this.toggleCheck(this.head);
+      else this.toggleList("check");
+      return true;
+    }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && code === "Enter") {
+      const link = this.currentLink();
+      if (!link) return false;
+      e.preventDefault();
+      this.followLink(link);
+      return true;
+    }
+    if (meta && e.shiftKey && !e.altKey && (code === "KeyY" || key === "y")) {
+      e.preventDefault();
+      this.hooks.onCommand?.("lookup");
+      return true;
+    }
+    if (meta && !e.altKey && code === "Enter") {
       e.preventDefault();
       this.insertPageBreak();
       return true;
@@ -2750,6 +2827,18 @@ export class Editor {
     if (this.role !== "edit") return;
     const delta = rejectDelta(this.doc, id);
     if (delta) this.localDelta(delta, this.head);
+  }
+
+  acceptAllSuggestions(): void {
+    if (this.role !== "edit") return;
+    const ids = [...new Set(this.suggestionCards().map((card) => card.id))];
+    for (const id of ids) this.acceptSuggestion(id);
+  }
+
+  rejectAllSuggestions(): void {
+    if (this.role !== "edit") return;
+    const ids = [...new Set(this.suggestionCards().map((card) => card.id))];
+    for (const id of ids) this.rejectSuggestion(id);
   }
 
   insertFootnote(text: string): void {

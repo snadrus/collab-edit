@@ -74,7 +74,7 @@ Done. Ctrl+X cuts a range in one undoable step, Ctrl+A / Ctrl+Space / Shift+Spac
 3. **Conditional formatting sidebar (single color).** Add Format > Conditional formatting to add, edit and delete CfRule kind "cell" rules (gt/lt/eq/gte/lte) and color scales.
    - Acceptance (e2e): add the rule "A1:A5 greater than 3, fill green". Cells with 4 and 5 are green. Delete the rule, and the fill is gone. The rule exports to xlsx `<conditionalFormatting>`.
 
-## Batch 6: Pen editing keys and comment actions (about 2.5h)
+## Batch 6: Pen editing keys and comment actions (about 2.5h) — done
 
 1. **Ctrl+Backspace / Ctrl+Delete delete a word** (Alt on Mac), and Ctrl+Alt+Enter inserts a checklist item or toggles it.
    - Acceptance (e2e): type `hello world`, press Ctrl+Backspace, and the text is `hello `. In a checklist item, Ctrl+Alt+Enter toggles checked.

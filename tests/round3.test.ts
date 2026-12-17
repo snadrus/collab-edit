@@ -44,6 +44,8 @@ test("regex find and replacement groups", () => {
   assert.deepEqual(findRanges(text, "H.llo", true), [{ start: 0, end: 5 }]);
   assert.deepEqual(findRanges(text, "[", true), []);
   assert.equal(findRanges(text, "hello", false)[0].end, 5);
+  assert.deepEqual(findRanges("Foo foo", "foo", false, true), [{ start: 4, end: 7 }]);
+  assert.equal(findRanges("Foo foo", "foo", false).length, 2);
   assert.equal(applyReplacement("Hello world", "(\\w+) (\\w+)", "$2 $1", true), "world Hello");
   assert.equal(applyReplacement("Hello", "x", "y", false), "y");
 });

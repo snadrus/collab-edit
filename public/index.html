@@ -187,6 +187,13 @@
           <button type="button" data-act="spelling">Spelling</button>
           <button type="button" data-act="dictionary">Personal dictionary</button>
           <button type="button" data-act="lookup">Dictionary</button>
+          <div class="menu-sub">
+            <button type="button" class="sub-label">Review suggested edits</button>
+            <div class="menu-pop sub">
+              <button type="button" data-act="accept-all">Accept all</button>
+              <button type="button" data-act="reject-all">Reject all</button>
+            </div>
+          </div>
           <button type="button" data-act="compare">Compare versions</button>
           <button type="button" data-act="wordcount">Word count</button>
           <button type="button" data-act="preferences">Preferences</button>
@@ -300,6 +307,7 @@
     <div id="findbar" hidden>
       <input id="find-q" aria-label="Find" placeholder="Find">
       <label class="find-opt"><input id="find-regex" type="checkbox">Regex</label>
+      <label class="find-opt"><input id="find-case" type="checkbox">Match case</label>
       <span id="find-count"></span>
       <button type="button" id="find-prev" class="icon" title="Previous"><span class="material-symbols-outlined">keyboard_arrow_up</span></button>
       <button type="button" id="find-next" class="icon" title="Next"><span class="material-symbols-outlined">keyboard_arrow_down</span></button>

@@ -193,6 +193,8 @@ export class Hub {
     else if (t === "title") this.onTitle(room, conn, msg);
     else if (t === "name") this.onName(room, conn, msg);
     else if (t === "thread") this.onThread(room, conn, msg);
+    else if (t === "threadedit") this.onThreadEdit(room, conn, msg);
+    else if (t === "threaddelete") this.onThreadDelete(room, conn, msg);
     else if (t === "reply") this.onReply(room, conn, msg);
     else if (t === "resolve") this.onResolve(room, conn, msg);
     else if (t === "history") this.onHistory(room, conn);
@@ -309,6 +311,24 @@ export class Hub {
     if (!clean) return;
     room.threads.set(id, clean);
     this.publishThread(room, clean);
+  }
+
+  onThreadEdit(room: Room, conn: Conn, msg: Record<string, unknown>): void {
+    const id = validId(msg.id);
+    const text = typeof msg.text === "string" ? msg.text.trim().slice(0, 2000) : "";
+    const thread = id ? room.threads.get(id) : undefined;
+    if (!thread || !text || thread.sid !== conn.sid) return;
+    thread.text = text;
+    this.publishThread(room, thread);
+  }
+
+  onThreadDelete(room: Room, conn: Conn, msg: Record<string, unknown>): void {
+    const id = validId(msg.id);
+    const thread = id ? room.threads.get(id) : undefined;
+    if (!id || !thread || thread.sid !== conn.sid) return;
+    room.threads.delete(id);
+    this.store.deleteThread(room.id, id);
+    this.broadcast(room, { t: "threadgone", id }, null);
   }
 
   onReply(room: Room, conn: Conn, msg: Record<string, unknown>): void {
