@@ -642,14 +642,35 @@ function mount(id: string, share: string): void {
     (window as unknown as { __sheet: unknown }).__sheet = api;
   }
 
+  let sheetMenuId = "";
+  function closeSheetMenu(): void {
+    (document.querySelector("#sheet-menu") as HTMLElement).hidden = true;
+    sheetMenuId = "";
+  }
+  function openSheetMenu(id: string, anchor: HTMLElement): void {
+    sheetMenuId = id;
+    const menu = document.querySelector("#sheet-menu") as HTMLElement;
+    const del = document.querySelector("#sheet-delete") as HTMLButtonElement;
+    del.disabled = book().sheets.length <= 1;
+    menu.hidden = false;
+    const rect = anchor.getBoundingClientRect();
+    const width = menu.offsetWidth;
+    const height = menu.offsetHeight;
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+    let top = rect.top - height - 4;
+    if (top < 8) top = Math.min(rect.bottom + 4, window.innerHeight - height - 8);
+    menu.style.left = left + "px";
+    menu.style.top = top + "px";
+  }
   function paintTabs(): void {
+    closeSheetMenu();
     const root = document.querySelector("#tabs") as HTMLElement;
-    root.innerHTML = "";
+    root.replaceChildren();
     book().sheets.forEach((item, index) => {
       const btn = document.createElement("button");
       btn.type = "button";
+      btn.className = index === sheetIndex ? "sheet on" : "sheet";
       btn.textContent = item.name;
-      if (index === sheetIndex) btn.className = "on";
       btn.addEventListener("click", () => {
         sheetIndex = index;
         anchor = { r: 0, c: 0 };
@@ -660,11 +681,31 @@ function mount(id: string, share: string): void {
         const name = window.prompt("Rename sheet", item.name);
         if (name && canEdit()) submit([{ t: "rensheet", sheet: item.id, name }]);
       });
+      btn.addEventListener("contextmenu", (ev) => {
+        ev.preventDefault();
+        sheetIndex = index;
+        paint();
+        const tab = [...root.querySelectorAll("button.sheet")][index] as HTMLElement | undefined;
+        if (tab) openSheetMenu(item.id, tab);
+      });
       root.appendChild(btn);
+      if (index === sheetIndex) {
+        const menuBtn = document.createElement("button");
+        menuBtn.type = "button";
+        menuBtn.className = "sheet-menu";
+        menuBtn.setAttribute("aria-label", "Sheet menu");
+        menuBtn.textContent = "▾";
+        menuBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          openSheetMenu(item.id, menuBtn);
+        });
+        root.appendChild(menuBtn);
+      }
     });
     const add = document.createElement("button");
     add.type = "button";
     add.textContent = "+";
+    add.setAttribute("aria-label", "Add sheet");
     add.addEventListener("click", () => {
       const sheetId = "s" + Math.random().toString(36).slice(2, 8);
       submit([{ t: "addsheet", sheet: sheetId, name: "Sheet" + (book().sheets.length + 1) }]);
@@ -673,6 +714,30 @@ function mount(id: string, share: string): void {
     });
     root.appendChild(add);
   }
+  document.querySelector("#sheet-rename")!.addEventListener("click", () => {
+    const item = book().sheets.find((entry) => entry.id === sheetMenuId);
+    closeSheetMenu();
+    if (!item || !canEdit()) return;
+    const name = window.prompt("Rename sheet", item.name);
+    if (name) submit([{ t: "rensheet", sheet: item.id, name }]);
+  });
+  document.querySelector("#sheet-delete")!.addEventListener("click", () => {
+    if (!sheetMenuId || book().sheets.length <= 1 || !canEdit()) return;
+    const id = sheetMenuId;
+    closeSheetMenu();
+    submit([{ t: "delsheet", sheet: id }]);
+    sheetIndex = Math.min(sheetIndex, book().sheets.length - 1);
+    paint();
+  });
+  document.addEventListener("pointerdown", (ev) => {
+    const menu = document.querySelector("#sheet-menu") as HTMLElement;
+    if (!menu || menu.hidden) return;
+    if ((ev.target as HTMLElement).closest("#sheet-menu, .sheet-menu")) return;
+    closeSheetMenu();
+  });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && !(document.querySelector("#sheet-menu") as HTMLElement).hidden) closeSheetMenu();
+  });
 
   function paintChart(): void {
     const box = document.querySelector("#chartbox") as HTMLElement;
@@ -1316,9 +1381,13 @@ function mount(id: string, share: string): void {
     } else if (!editing && ev.key.startsWith("Arrow")) {
       ev.preventDefault();
       move(ev.key === "ArrowDown" ? 1 : ev.key === "ArrowUp" ? -1 : 0, ev.key === "ArrowRight" ? 1 : ev.key === "ArrowLeft" ? -1 : 0, ev.shiftKey);
-    } else if (ev.key === "b" && (ev.metaKey || ev.ctrlKey)) {
+    } else if (ev.key === "b" && (ev.metaKey || ev.ctrlKey) && !ev.altKey && !ev.shiftKey) {
       ev.preventDefault();
       setStyle({ b: !styleOf().b });
+    } else if (ev.key === "i" && (ev.metaKey || ev.ctrlKey) && !ev.altKey && !ev.shiftKey) {
+      ev.preventDefault();
+      if (editing) commitFormula();
+      setStyle({ i: !styleOf().i });
     }
   });
   formula.addEventListener("input", () => {
