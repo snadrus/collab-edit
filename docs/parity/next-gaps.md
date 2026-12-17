@@ -150,7 +150,7 @@ These are not batched yet:
 - Protected and named ranges
 - Font family and size in Grid
 - Pen image wrap modes
-- Table properties and cell merge in Pen
+- Table properties and cell merge in Pen (right-click can add or remove a row or column; merge is still missing)
 - Pen grammar check
 - Document tabs
 - Comment assignment and notifications
