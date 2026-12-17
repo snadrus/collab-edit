@@ -76,6 +76,7 @@
           <button type="button" data-act="note">Note</button>
           <button type="button" data-act="checkbox">Checkbox</button>
           <button type="button" data-act="chart">Chart</button>
+          <button type="button" data-act="pivot">Pivot table</button>
         </div>
       </div>
       <div class="menu"><button type="button" class="menu-btn" data-menu="format">Format</button>
@@ -315,6 +316,16 @@
         <button type="button" id="protect-close">Close</button>
       </div>
       <div id="protect-list"></div>
+    </div>
+    <div id="pivot-dialog" class="sheet-dialog" role="dialog" aria-label="Pivot table" hidden>
+      <p>Pivot table</p>
+      <label>Rows <select id="pivot-row" aria-label="Row field"></select></label>
+      <label>Values <select id="pivot-value" aria-label="Value field"></select></label>
+      <p>Values are summed. The result is a new sheet.</p>
+      <div class="dialog-actions">
+        <button type="button" id="pivot-create">Create</button>
+        <button type="button" id="pivot-close">Close</button>
+      </div>
     </div>
     <div id="note-pop" role="tooltip" hidden></div>
     <div id="cell-dialog" role="dialog" aria-modal="true" aria-labelledby="cell-dialog-title" hidden>

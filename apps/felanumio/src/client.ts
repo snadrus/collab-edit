@@ -203,6 +203,10 @@ function mount(id: string, share: string): void {
         out.unshift({ t: "protect", sheet: op.sheet, protects: (target?.protects || []).map((item) => ({ ...item })) });
         continue;
       }
+      if (op.t === "addsheet") {
+        out.unshift({ t: "delsheet", sheet: op.sheet });
+        continue;
+      }
       if (op.t === "resize" && op.index != null) {
         const target = book().sheets.find((item) => item.id === op.sheet);
         const prev = op.axis === "col" ? target?.colW[String(op.index)] : target?.rowH[String(op.index)];
@@ -4216,6 +4220,84 @@ function mount(id: string, share: string): void {
     (document.querySelector("#protect-dialog") as HTMLElement).hidden = false;
     (document.querySelector("#protect-range") as HTMLInputElement).focus();
   }
+  function pivotLabel(r: number, c: number): string {
+    const raw = sheet().cells[cellKey(r, c)]?.v || "";
+    if (raw.startsWith("'")) return raw.slice(1);
+    if (!raw.startsWith("=")) return raw;
+    const value = evaluate(reader(), sheet().name, raw, [], { r, c });
+    return value.t === "n" ? String(value.n) : value.t === "s" ? value.s : value.t === "b" ? String(value.b) : "";
+  }
+  function pivotNumber(r: number, c: number): number | null {
+    const raw = sheet().cells[cellKey(r, c)]?.v || "";
+    if (!raw || raw.startsWith("'")) return null;
+    if (raw.startsWith("=")) {
+      const value = evaluate(reader(), sheet().name, raw, [], { r, c });
+      return value.t === "n" ? value.n : null;
+    }
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+  }
+  function openPivot(): void {
+    const box = bounds();
+    const rowSel = document.querySelector("#pivot-row") as HTMLSelectElement;
+    const valueSel = document.querySelector("#pivot-value") as HTMLSelectElement;
+    rowSel.replaceChildren();
+    valueSel.replaceChildren();
+    for (let c = box.c1; c <= box.c2; c++) {
+      const header = pivotLabel(box.r1, c) || indexToCol(c);
+      const option = document.createElement("option");
+      option.value = String(c);
+      option.textContent = header;
+      rowSel.append(option);
+      valueSel.append(option.cloneNode(true));
+    }
+    if (valueSel.options.length > 1) valueSel.selectedIndex = 1;
+    (document.querySelector("#pivot-dialog") as HTMLElement).hidden = false;
+    rowSel.focus();
+  }
+  function createPivot(): void {
+    const box = bounds();
+    const rowC = Number((document.querySelector("#pivot-row") as HTMLSelectElement).value);
+    const valueC = Number((document.querySelector("#pivot-value") as HTMLSelectElement).value);
+    if (!Number.isInteger(rowC) || !Number.isInteger(valueC)) return;
+    const groups = new Map<string, number>();
+    const order: string[] = [];
+    for (let r = box.r1 + 1; r <= box.r2; r++) {
+      const label = pivotLabel(r, rowC);
+      if (!label) continue;
+      if (!groups.has(label)) {
+        groups.set(label, 0);
+        order.push(label);
+      }
+      const n = pivotNumber(r, valueC);
+      if (n != null) groups.set(label, (groups.get(label) || 0) + n);
+    }
+    const id = "s" + Math.random().toString(36).slice(2, 8);
+    let name = "Pivot";
+    let n = 2;
+    while (book().sheets.some((item) => item.name === name)) name = "Pivot " + n++;
+    const rowHeader = pivotLabel(box.r1, rowC) || "Row";
+    const valueHeader = pivotLabel(box.r1, valueC) || "Value";
+    const ops: GridOp[] = [
+      { t: "addsheet", sheet: id, name },
+      { t: "set", sheet: id, r: 0, c: 0, v: rowHeader },
+      { t: "set", sheet: id, r: 0, c: 1, v: "SUM of " + valueHeader },
+    ];
+    order.forEach((label, i) => {
+      ops.push({ t: "set", sheet: id, r: i + 1, c: 0, v: label });
+      ops.push({ t: "set", sheet: id, r: i + 1, c: 1, v: String(groups.get(label)) });
+    });
+    submit(ops);
+    const index = book().sheets.findIndex((item) => item.id === id);
+    if (index >= 0) {
+      sheetIndex = index;
+      anchor = { r: 0, c: 0 };
+      head = anchor;
+      paint();
+    }
+    (document.querySelector("#pivot-dialog") as HTMLElement).hidden = true;
+    formula.focus();
+  }
   const actions: Record<string, () => void> = {
     insrow: () => { const span = rowSpan(); structure("insrow", span.index, span.n); },
     insrowbelow: () => { const span = rowSpan(); structure("insrow", span.index + span.n, span.n); },
@@ -4322,6 +4404,7 @@ function mount(id: string, share: string): void {
     filter: () => toggleFilter(),
     "filter-views": () => openFilterViews(),
     protect: () => openProtect(),
+    pivot: () => openPivot(),
     shortcuts: () => openGridShortcuts(),
     undo: () => undoRedo(false),
     redo: () => undoRedo(true),
@@ -4422,6 +4505,11 @@ function mount(id: string, share: string): void {
     const item: Protection = { id: "p" + Math.random().toString(36).slice(2, 8), ...range };
     submit([{ t: "protect", sheet: sheet().id, protects: [...(sheet().protects || []), item] }]);
     renderProtections();
+  });
+  document.querySelector("#pivot-create")!.addEventListener("click", () => createPivot());
+  document.querySelector("#pivot-close")!.addEventListener("click", () => {
+    (document.querySelector("#pivot-dialog") as HTMLElement).hidden = true;
+    formula.focus();
   });
   document.querySelector("#protect-close")!.addEventListener("click", () => {
     (document.querySelector("#protect-dialog") as HTMLElement).hidden = true;
