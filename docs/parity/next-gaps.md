@@ -95,7 +95,7 @@ Done. Data > Sort range A to Z / Z to A sorts the selection by the active column
 
 ## Batch 7: Help, menu search and keyboard menus for Grid (about 2h)
 
-Done. Help has keyboard shortcuts (Ctrl+/ lists the bound keys, including Ctrl+B), Search the menus (Alt+/), and a function list. View can show or hide gridlines and formulas (Ctrl+`). Arrow keys move through the open Grid menu and through ProvenPen menus (Right/Left open and close a submenu, Enter runs the item, Escape closes). Ctrl+Shift+PageDown/PageUp switch sheets and Shift+F11 inserts one. `p2p/e2e/grid-help-menus.spec.ts`, `p2p/e2e/pen-menu-keys.spec.ts`.
+Done. Help has keyboard shortcuts (Ctrl+/ lists the bound keys, including Ctrl+B), Search the menus (Alt+/), and a function list. View can show or hide gridlines and formulas (Ctrl+`). Arrow keys move through the open Grid menu and through ProvenPen menus (Right/Left open and close a submenu, Enter runs the item, Escape closes). Alt+F/E/V/I/O/T/N/H open the ProvenPen menus. Ctrl+Shift+PageDown/PageUp switch sheets and Shift+F11 inserts one. `p2p/e2e/grid-help-menus.spec.ts`, `p2p/e2e/pen-menu-keys.spec.ts`, `p2p/e2e/pen-menu-access.spec.ts`.
 
 1. **Add a Grid Help menu** with Keyboard shortcuts (Ctrl+/), Search the menus (Alt+/) and Function list. The shortcuts dialog lists every bound key.
    - Acceptance (e2e): Ctrl+/ opens a dialog containing "Ctrl+B". Alt+/ then typing `freeze` and pressing Enter runs Freeze up to here.

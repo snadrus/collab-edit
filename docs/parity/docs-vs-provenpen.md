@@ -21,12 +21,12 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Extensions and Help | 1 | 1 | 2 |
 | Toolbar | 6 | 3 | 0 |
 | Context menu (right click) | 7 | 0 | 5 |
-| Keyboard shortcuts (Google help 179738) | 34 | 2 | 10 |
+| Keyboard shortcuts (Google help 179738) | 35 | 2 | 9 |
 | Comments, suggestions, mentions | 6 | 3 | 4 |
 | Version history and sharing | 5 | 3 | 3 |
 | Import and export | 2 | 2 | 1 |
 | Offline, mobile web, accessibility | 6 | 3 | 0 |
-| **Total (230 rows)** | **139** | **33** | **58** |
+| **Total (230 rows)** | **140** | **33** | **57** |
 
 ## File menu
 
@@ -265,7 +265,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Ctrl+Alt+Shift+T / D table navigation chords | Missing | No handler | L | M | collab-edit |
 | Tab / Shift+Tab move between table cells | Have | editor.ts | H | - | collab-edit |
 | Ctrl+Alt+O, Ctrl+Alt+Shift+O header and footer move / edit | Missing | No handler | L | S | collab-edit |
-| Alt+F / E / V / I / O / T / N / H open menus (Chrome) | Missing | No menu access keys | M | S | collab-edit |
+| Alt+F / E / V / I / O / T / N / H open menus (Chrome) | Have | Alt+F/E/V/I/O/T/N/H open File, Edit, View, Insert, Format, Tools, Extensions, Help | M | - | collab-edit |
 | Ctrl+Shift+X context menu | Partial | Shift+F10 works; Ctrl+Shift+X not bound | L | S | collab-edit |
 | Comment card J / K / R / E / U | Have | J/K move, R reply, E edit, U resolve | L | - | collab-edit |
 | Ctrl+Alt+Y image alt text | Missing | Context menu only | L | S | collab-edit |

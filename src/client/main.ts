@@ -3042,6 +3042,23 @@ function bindMenus(editor: Editor, actions: Record<string, () => void>): void {
       }
     }
   }, true);
+  const menuAccess: Record<string, string> = {
+    f: "file", e: "edit", v: "view", i: "insert", o: "format", t: "tools", n: "extensions", h: "help",
+  };
+  document.addEventListener("keydown", (ev) => {
+    if (!ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+    const name = menuAccess[ev.key.toLowerCase()];
+    if (!name) return;
+    const dialog = document.querySelector<HTMLElement>("#dialog");
+    if (dialog && !dialog.hidden) return;
+    const target = ev.target as HTMLElement | null;
+    if (target && target.id !== "input" && target.closest("input, textarea, [contenteditable='true']")) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    openMenu(name);
+    menuCursor = -1;
+    for (const el of bar.querySelectorAll(".menu-active")) el.classList.remove("menu-active");
+  }, true);
   const relayout = () => {
     layoutOverflow();
     layoutToolbarOverflow();
