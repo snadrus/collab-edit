@@ -16,7 +16,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Edit menu | 7 | 0 | 0 |
 | View menu | 8 | 0 | 2 |
 | Insert menu | 25 | 1 | 4 |
-| Format menu | 25 | 1 | 6 |
+| Format menu | 26 | 1 | 5 |
 | Tools menu | 6 | 4 | 4 |
 | Extensions and Help | 1 | 2 | 1 |
 | Toolbar | 7 | 2 | 0 |
@@ -26,7 +26,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Version history and sharing | 8 | 1 | 2 |
 | Import and export | 3 | 1 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **177** | **23** | **30** |
+| **Total (230 rows)** | **178** | **23** | **29** |
 
 ## File menu
 
@@ -152,7 +152,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Image > Crop / Image options (recolor, transparency) | Missing | Resize and rotate handles only | L | M | collab-edit |
 | Image > Size & rotation | Have | Resize handles, Rotate 90 in context menu | M | - | collab-edit |
 | Image > Alt text | Have | Context menu > Alt text | M | - | collab-edit |
-| Image > Replace / reset | Missing | Not offered | L | S | collab-edit |
+| Image > Replace / reset | Have | Right-click an image to replace its address, or to reset rotation, text wrapping, and the size from when it was inserted | L | - | collab-edit |
 | Image wrap (inline / wrap text / break text / behind / in front) | Partial | Right-click an image for Inline, Wrap text, or Break text. Behind text and in front of text are not offered | M | M | collab-edit |
 | Borders & lines (paragraph borders and shading) | Missing | Not offered | L | M | collab-edit |
 | Clear formatting | Have | Format menu, Ctrl+\ | M | - | collab-edit |

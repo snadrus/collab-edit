@@ -50,6 +50,9 @@ export interface CharStyle {
   src?: string;
   iw?: number;
   ih?: number;
+  /** Width and height at insert, so Reset image can restore them. */
+  ow?: number;
+  oh?: number;
   alt?: string;
   /** Image rotation in degrees. */
   rot?: number;
