@@ -22,12 +22,12 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Toolbar | 3 | 6 | 4 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
 | Keyboard shortcuts (Google help 181110) | 17 | 3 | 27 |
-| Functions (Google Sheets function list) | 18 | 5 | 7 |
+| Functions (Google Sheets function list) | 19 | 4 | 7 |
 | Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 10 | 4 | 6 |
 | Comments, notes, version history, sharing | 4 | 2 | 6 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **81** | **49** | **108** |
+| **Total (238 rows)** | **82** | **48** | **108** |
 
 ## File menu
 
@@ -267,7 +267,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | REGEXMATCH, REGEXEXTRACT, REGEXREPLACE | Have | formula.ts (JavaScript regular expressions) | M | - | collab-edit |
 | Date basics: DATE, TODAY, NOW | Have | formula.ts | H | - | collab-edit |
 | YEAR, MONTH, DAY, WEEKDAY, HOUR, MINUTE, SECOND, TIME, DATEVALUE | Have | formula.ts | H | - | collab-edit |
-| EDATE, EOMONTH, DATEDIF, NETWORKDAYS, WORKDAY, WEEKNUM, DAYS | Partial | EDATE, EOMONTH and DAYS are in formula.ts. DATEDIF, NETWORKDAYS, WORKDAY and WEEKNUM are not | M | S | collab-edit |
+| EDATE, EOMONTH, DATEDIF, NETWORKDAYS, WORKDAY, WEEKNUM, DAYS | Have | formula.ts. WEEKNUM supports Sunday and Monday week starts | M | - | collab-edit |
 | Array / dynamic: FILTER, SORT, UNIQUE, SEQUENCE, ARRAYFORMULA, TRANSPOSE, FLATTEN | Missing | No spill ranges in the engine | H | L | collab-edit |
 | QUERY | Missing | Not in formula.ts | M | L | collab-edit |
 | LET, LAMBDA, MAP, REDUCE, BYROW | Missing | Not in formula.ts | L | L | collab-edit |

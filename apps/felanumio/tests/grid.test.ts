@@ -276,6 +276,22 @@ test("reference and lookup position functions", () => {
   assert.equal(show("=XMATCH(2.5,A1:A4,-1)"), "3");
 });
 
+test("date difference and workday functions", () => {
+  const show = (raw: string) => displayValue(evaluate(read(emptyBook()), "Sheet1", raw));
+  assert.equal(show('=DATEDIF(DATE(2020,1,15),DATE(2023,4,10),"Y")'), "3");
+  assert.equal(show('=DATEDIF(DATE(2020,1,15),DATE(2023,4,10),"M")'), "38");
+  assert.equal(show('=DATEDIF(DATE(2020,1,15),DATE(2023,4,10),"YM")'), "2");
+  assert.equal(show('=DATEDIF(DATE(2020,1,15),DATE(2023,4,10),"MD")'), "26");
+  assert.equal(show('=DATEDIF(DATE(2026,1,10),DATE(2026,1,1),"D")'), "#NUM!");
+  assert.equal(show("=WEEKNUM(DATE(2026,1,1))"), "1");
+  assert.equal(show("=WEEKNUM(DATE(2026,1,4))"), "2");
+  assert.equal(show("=WEEKNUM(DATE(2026,1,4),2)"), "1");
+  assert.equal(show("=NETWORKDAYS(DATE(2026,1,2),DATE(2026,1,5))"), "2");
+  assert.equal(show("=NETWORKDAYS(DATE(2026,1,5),DATE(2026,1,2))"), "-2");
+  assert.equal(show("=WORKDAY(DATE(2026,1,2),1)"), "2026-01-05");
+  assert.equal(show("=WORKDAY(DATE(2026,1,2),1,DATE(2026,1,5))"), "2026-01-06");
+});
+
 test("new function names round-trip through xlsx", () => {
   let book = emptyBook();
   const formulas = [

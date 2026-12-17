@@ -646,6 +646,56 @@ function weekdayNumber(serial: number, type: number): Value {
   return { t: "e", e: "#NUM!" };
 }
 
+function weekNumber(serial: number, type: number): Value {
+  if (type !== 1 && type !== 2) return { t: "e", e: "#NUM!" };
+  const part = serialParts(serial);
+  const jan1 = serialParts(dateSerial(part.y, 1, 1));
+  const weekStart = type === 2 ? 1 : 0;
+  const offset = (jan1.dow - weekStart + 7) % 7;
+  const dayOfYear = Math.floor(serial + 1e-8) - Math.floor(dateSerial(part.y, 1, 1) + 1e-8);
+  return { t: "n", n: Math.floor((dayOfYear + offset) / 7) + 1 };
+}
+
+function dateDiff(start: number, end: number, unit: string): Value {
+  if (end < start) return { t: "e", e: "#NUM!" };
+  const s = serialParts(start);
+  const e = serialParts(end);
+  const kind = unit.toUpperCase();
+  if (kind === "D") return { t: "n", n: Math.floor(end) - Math.floor(start) };
+  if (kind === "Y") {
+    let years = e.y - s.y;
+    if (e.m < s.m || (e.m === s.m && e.day < s.day)) years--;
+    return { t: "n", n: years };
+  }
+  if (kind === "M") {
+    let months = (e.y - s.y) * 12 + (e.m - s.m);
+    if (e.day < s.day) months--;
+    return { t: "n", n: months };
+  }
+  if (kind === "MD") {
+    let days = e.day - s.day;
+    if (days < 0) days += new Date(Date.UTC(e.y, e.m - 1, 0)).getUTCDate();
+    return { t: "n", n: days };
+  }
+  if (kind === "YM") {
+    let months = e.m - s.m;
+    if (e.day < s.day) months--;
+    if (months < 0) months += 12;
+    return { t: "n", n: months };
+  }
+  if (kind === "YD") {
+    let endSerial = dateSerial(s.y, e.m, e.day);
+    if (endSerial < Math.floor(start)) endSerial = dateSerial(s.y + 1, e.m, e.day);
+    return { t: "n", n: endSerial - Math.floor(start) };
+  }
+  return { t: "e", e: "#NUM!" };
+}
+
+function isWeekendSerial(serial: number): boolean {
+  const dow = serialParts(serial).dow;
+  return dow === 0 || dow === 6;
+}
+
 /** ROUNDUP is away from zero; ROUNDDOWN and TRUNC are toward zero. */
 function roundDigits(n: number, digits: number, mode: "up" | "down"): number {
   const factor = 10 ** Math.trunc(digits);
@@ -1631,6 +1681,87 @@ export function evaluate(grid: GridRead, sheet: string, raw: string, stack: stri
         if (mode === -1 && n >= keyNum) return { t: "n", n: i + 1 };
       }
       return found < 0 ? { t: "e", e: "#N/A" } : { t: "n", n: found + 1 };
+    }
+    const holidayDays = (from: number): Set<number> | Value => {
+      const days = new Set<number>();
+      for (const arg of args.slice(from)) {
+        for (const cell of cellsOf(arg, seen)) {
+          if (cell.t === "e") return cell;
+          const n = num(cell);
+          if (n != null) days.add(Math.floor(n));
+        }
+      }
+      return days;
+    };
+    if (name === "DATEDIF") {
+      if (args.length < 3) return { t: "e", e: "#VALUE!" };
+      const start = evalExpr(args[0], seen);
+      if (start.t === "e") return start;
+      const end = evalExpr(args[1], seen);
+      if (end.t === "e") return end;
+      const unit = evalExpr(args[2], seen);
+      if (unit.t === "e") return unit;
+      const a = num(start);
+      const b = num(end);
+      if (a == null || b == null) return { t: "e", e: "#VALUE!" };
+      return dateDiff(a, b, text(unit));
+    }
+    if (name === "WEEKNUM") {
+      if (!args[0]) return { t: "e", e: "#VALUE!" };
+      const raw = evalExpr(args[0], seen);
+      if (raw.t === "e") return raw;
+      const serial = num(raw);
+      if (serial == null) return { t: "e", e: "#VALUE!" };
+      let type = 1;
+      if (args[1]) {
+        const flag = evalExpr(args[1], seen);
+        if (flag.t === "e") return flag;
+        const parsed = num(flag);
+        if (parsed == null) return { t: "e", e: "#VALUE!" };
+        type = Math.trunc(parsed);
+      }
+      return weekNumber(serial, type);
+    }
+    if (name === "NETWORKDAYS") {
+      if (!args[0] || !args[1]) return { t: "e", e: "#VALUE!" };
+      const start = evalExpr(args[0], seen);
+      if (start.t === "e") return start;
+      const end = evalExpr(args[1], seen);
+      if (end.t === "e") return end;
+      const a = num(start);
+      const b = num(end);
+      if (a == null || b == null) return { t: "e", e: "#VALUE!" };
+      const holidays = holidayDays(2);
+      if (!(holidays instanceof Set)) return holidays;
+      const sign = b < a ? -1 : 1;
+      let count = 0;
+      for (let day = Math.floor(Math.min(a, b)); day <= Math.floor(Math.max(a, b)); day++) {
+        if (isWeekendSerial(day) || holidays.has(day)) continue;
+        count++;
+      }
+      return { t: "n", n: count * sign };
+    }
+    if (name === "WORKDAY") {
+      if (!args[0] || !args[1]) return { t: "e", e: "#VALUE!" };
+      const start = evalExpr(args[0], seen);
+      if (start.t === "e") return start;
+      const daysRaw = evalExpr(args[1], seen);
+      if (daysRaw.t === "e") return daysRaw;
+      const origin = num(start);
+      const days = num(daysRaw);
+      if (origin == null || days == null) return { t: "e", e: "#VALUE!" };
+      const holidays = holidayDays(2);
+      if (!(holidays instanceof Set)) return holidays;
+      let left = Math.trunc(days);
+      let cursor = Math.floor(origin);
+      if (left === 0) return isWeekendSerial(cursor) || holidays.has(cursor) ? { t: "e", e: "#NUM!" } : { t: "n", n: cursor, d: "date" };
+      const step = left > 0 ? 1 : -1;
+      while (left !== 0) {
+        cursor += step;
+        if (isWeekendSerial(cursor) || holidays.has(cursor)) continue;
+        left -= step;
+      }
+      return { t: "n", n: cursor, d: "date" };
     }
     return { t: "e", e: "#NAME?" };
   };

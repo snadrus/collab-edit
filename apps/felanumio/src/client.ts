@@ -1376,6 +1376,10 @@ function mount(id: string, share: string): void {
     ["COLUMN", "COLUMN()"],
     ["XMATCH", "XMATCH(key, range)"],
     ["LOOKUP", "LOOKUP(key, range, result)"],
+    ["DATEDIF", "DATEDIF(start, end, unit)"],
+    ["WEEKNUM", "WEEKNUM(date)"],
+    ["NETWORKDAYS", "NETWORKDAYS(start, end)"],
+    ["WORKDAY", "WORKDAY(start, days)"],
   ];
   let suggestAt = 0;
   let suggestHits: [string, string][] = [];
