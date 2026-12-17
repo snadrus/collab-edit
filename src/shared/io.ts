@@ -443,6 +443,148 @@ const ODT_STYLES = `<?xml version="1.0" encoding="UTF-8"?>
 const ODT_MANIFEST = `<?xml version="1.0" encoding="UTF-8"?>
 <manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/></manifest:manifest>`;
 
+interface OdtMarks {
+  bold: Set<string>;
+  italic: Set<string>;
+  underline: Set<string>;
+  strike: Set<string>;
+}
+
+function odtMarks(xml: string): OdtMarks {
+  const bold = new Set<string>();
+  const italic = new Set<string>();
+  const underline = new Set<string>();
+  const strike = new Set<string>();
+  const parents = new Map<string, string>();
+  for (const block of xml.match(/<style:style\b[^>]*>[\s\S]*?<\/style:style>/g) || []) {
+    const name = /style:name="([^"]+)"/.exec(block)?.[1];
+    if (!name) continue;
+    const parent = /style:parent-style-name="([^"]+)"/.exec(block)?.[1];
+    if (parent) parents.set(name, parent);
+    if (/font-weight="(?:bold|700)"/.test(block)) bold.add(name);
+    if (/font-style="italic"/.test(block)) italic.add(name);
+    if (/text-underline-style="(?!none)[^"]+"/.test(block)) underline.add(name);
+    if (/text-line-through-style="(?!none)[^"]+"/.test(block)) strike.add(name);
+  }
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const [name, parent] of parents) {
+      if (bold.has(parent) && !bold.has(name)) {
+        bold.add(name);
+        changed = true;
+      }
+      if (italic.has(parent) && !italic.has(name)) {
+        italic.add(name);
+        changed = true;
+      }
+      if (underline.has(parent) && !underline.has(name)) {
+        underline.add(name);
+        changed = true;
+      }
+      if (strike.has(parent) && !strike.has(name)) {
+        strike.add(name);
+        changed = true;
+      }
+    }
+  }
+  return { bold, italic, underline, strike };
+}
+
+function mergeMarks(a: OdtMarks, b: OdtMarks): OdtMarks {
+  return {
+    bold: new Set([...a.bold, ...b.bold]),
+    italic: new Set([...a.italic, ...b.italic]),
+    underline: new Set([...a.underline, ...b.underline]),
+    strike: new Set([...a.strike, ...b.strike]),
+  };
+}
+
+function marksOf(names: string[], marks: OdtMarks): Attrs {
+  const a: Attrs = {};
+  for (const name of names) {
+    if (marks.bold.has(name)) a.b = true;
+    if (marks.italic.has(name)) a.i = true;
+    if (marks.underline.has(name)) a.u = true;
+    if (marks.strike.has(name)) a.strike = true;
+  }
+  return a;
+}
+
+/** Text inside one paragraph, including nested spans. */
+function odtRuns(inner: string, marks: OdtMarks): Run[] {
+  const runs: Run[] = [];
+  let buf = "";
+  let names: string[] = [];
+  const flush = () => {
+    if (!buf) return;
+    const a = marksOf(names, marks);
+    runs.push(Object.keys(a).length ? { text: buf, a } : { text: buf });
+    buf = "";
+  };
+  const re = /<text:span\b([^>]*)>|<\/text:span>|<text:s\b([^>]*)\/?>|<text:tab\b[^>]*\/?>|<text:line-break\b[^>]*\/?>|<[^>]+>|([^<]+)/g;
+  for (const m of inner.matchAll(re)) {
+    if (m[0].startsWith("<text:span") && !m[0].startsWith("</")) {
+      flush();
+      const style = /text:style-name="([^"]*)"/.exec(m[1] || "")?.[1] || "";
+      names = style ? [...names, style] : [...names, ""];
+    } else if (m[0].startsWith("</text:span>")) {
+      flush();
+      names = names.slice(0, -1);
+    } else if (m[0].startsWith("<text:s")) {
+      const n = Number(/text:c="(\d+)"/.exec(m[2] || "")?.[1] || "1");
+      buf += " ".repeat(Number.isFinite(n) && n > 0 ? Math.min(n, 80) : 1);
+    } else if (m[0].startsWith("<text:tab")) buf += "\t";
+    else if (m[0].startsWith("<text:line-break")) buf += "\n";
+    else if (m[3]) buf += decodeXml(m[3]);
+  }
+  flush();
+  return runs;
+}
+
+function headingOfOdt(tag: string, attrs: string): Attrs["h"] {
+  if (tag !== "h") {
+    const style = /text:style-name="([^"]+)"/.exec(attrs)?.[1] || "";
+    const named = /Heading[_\s]?(?:20_)?(\d)/.exec(style)?.[1];
+    if (named === "1") return "h1";
+    if (named === "2") return "h2";
+    if (named === "3") return "h3";
+    if (named === "4") return "h4";
+    if (named === "5") return "h5";
+    if (named === "6") return "h6";
+    return "normal";
+  }
+  const level = /text:outline-level="(\d)"/.exec(attrs)?.[1] || "1";
+  if (level === "2") return "h2";
+  if (level === "3") return "h3";
+  if (level === "4") return "h4";
+  if (level === "5") return "h5";
+  if (level === "6") return "h6";
+  return "h1";
+}
+
+/** Read an OpenDocument text file. Paragraphs, headings, and bold/italic/underline/strike spans are kept. */
+export async function fromOdt(data: Uint8Array): Promise<Doc> {
+  const files = await unzip(data);
+  const xmlBytes = files.get("content.xml");
+  if (!xmlBytes) throw new Error("odt is missing content.xml");
+  const content = dec.decode(xmlBytes);
+  const stylesXml = files.get("styles.xml");
+  const marks = mergeMarks(odtMarks(content), stylesXml ? odtMarks(dec.decode(stylesXml)) : odtMarks(""));
+  const body = content.split(/<office:text\b[^>]*>/)[1]?.split(/<\/office:text>/)[0] ?? "";
+  const paras: Para[] = [];
+  for (const m of body.matchAll(/<text:(p|h)\b([^>]*)>([\s\S]*?)<\/text:\1>/g)) {
+    const para: Attrs = { h: headingOfOdt(m[1], m[2] || ""), align: "left" };
+    const runs = odtRuns(m[3] || "", marks);
+    if (runs.length || para.h !== "normal") paras.push({ para, runs });
+  }
+  if (!paras.length) {
+    const plain = decodeXml(body.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+    if (plain) paras.push({ para: { h: "normal", align: "left" }, runs: [{ text: plain }] });
+  }
+  return buildDoc(paras);
+}
+
 export async function toOdt(doc: Doc): Promise<Uint8Array> {
   const u = (s: string) => enc.encode(s);
   return zipFiles([

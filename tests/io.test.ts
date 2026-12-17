@@ -6,7 +6,8 @@ import test from "node:test";
 import { ClientSync, ServerDoc } from "../src/shared/engine.ts";
 import { EMBED } from "../src/shared/delta.ts";
 import { applyDoc, docEqual, emptyDoc, plainText, restoreDoc, type Doc } from "../src/shared/doc.ts";
-import { fromDocx, fromFelarumi, fromMarkdown, toDocx, toFelarumi, toMarkdown, toPdf, toText } from "../src/shared/io.ts";
+import { fromDocx, fromFelarumi, fromMarkdown, fromOdt, toDocx, toFelarumi, toMarkdown, toOdt, toPdf, toText } from "../src/shared/io.ts";
+import { zipFiles } from "../src/shared/zip.ts";
 import { insertedRanges, replaceDelta } from "../src/shared/replace.ts";
 import { type Thread } from "../src/shared/threads.ts";
 import { Store } from "../src/server/store.ts";
@@ -70,6 +71,29 @@ test("docx export and import keep plain text and bold", async () => {
   assert.equal(plainText(back), "Hello");
   assert.equal(back.styles[0].b, true);
   assert.equal(back.styles[4].b, true);
+});
+
+test("odt export and import keep paragraphs and bold", async () => {
+  const doc = docWith([
+    { t: "i", s: "OpenDocument", a: { b: true } },
+    { t: "i", s: " import works" },
+  ]);
+  const back = await fromOdt(await toOdt(doc));
+  assert.equal(plainText(back), "OpenDocument import works");
+  assert.equal(back.styles[0].b, true);
+  assert.equal(back.styles[12].b, undefined);
+  const enc = new TextEncoder();
+  const content = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"><office:automatic-styles><style:style style:name="T1" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style></office:automatic-styles><office:body><office:text><text:p><text:span text:style-name="T1">OpenDocument</text:span> import works</text:p></office:text></office:body></office:document-content>`;
+  const automatic = await fromOdt(await zipFiles([
+    { name: "mimetype", data: enc.encode("application/vnd.oasis.opendocument.text"), store: true },
+    { name: "content.xml", data: enc.encode(content) },
+  ]));
+  assert.equal(plainText(automatic), "OpenDocument import works");
+  assert.equal(automatic.styles[0].b, true);
+  assert.equal(automatic.styles[11].b, true);
+  assert.equal(automatic.styles[12].b, undefined);
+  assert.equal(automatic.text.includes("<?xml"), false);
 });
 
 test("markdown and plain text stay readable", () => {

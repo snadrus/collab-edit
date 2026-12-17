@@ -23,6 +23,7 @@ import {
   bytesToBase64,
   fromDocx,
   fromFelarumi,
+  fromOdt,
   fromHtml,
   fromMarkdown,
   fromPlain,
@@ -1186,6 +1187,7 @@ function mountEditor(id: string, shareToken = ""): void {
     const name = file.name.toLowerCase();
     if (name.endsWith(".pspen") || name.endsWith(".trepen") || name.endsWith(".fipen") || name.endsWith(".felarumi") || name.endsWith(".json")) importBundle(fromFelarumi(await file.text()));
     else if (name.endsWith(".docx")) editor.replaceDocument(await fromDocx(new Uint8Array(await file.arrayBuffer())));
+    else if (name.endsWith(".odt")) editor.replaceDocument(await fromOdt(new Uint8Array(await file.arrayBuffer())));
     else if (name.endsWith(".md") || name.endsWith(".markdown")) editor.replaceDocument(fromMarkdown(await file.text()));
     else if (name.endsWith(".html") || name.endsWith(".htm")) editor.replaceDocument(fromHtml(await file.text()));
     else editor.replaceDocument(fromPlain(await file.text()));
