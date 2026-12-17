@@ -14,7 +14,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 |---|---:|---:|---:|
 | File menu | 10 | 6 | 5 |
 | Edit menu | 4 | 2 | 2 |
-| View menu | 1 | 2 | 3 |
+| View menu | 2 | 2 | 2 |
 | Insert menu | 1 | 7 | 9 |
 | Format menu | 9 | 4 | 7 |
 | Data menu | 6 | 0 | 7 |
@@ -27,7 +27,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **109** | **40** | **89** |
+| **Total (238 rows)** | **110** | **40** | **88** |
 
 ## File menu
 
@@ -75,7 +75,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Show > Gridlines / Formula bar / Formulas (Ctrl+`) / Protected ranges | Partial | View toggles gridlines and formulas (Ctrl+`). The formula bar stays on. No protected ranges | L | S | collab-edit |
 | Freeze > No rows / 1 row / 2 rows / Up to row N (and columns) | Partial | Format > Freeze up to here; no presets or unfreeze item | M | S | collab-edit |
 | Group / ungroup rows and columns | Missing | Not offered | L | L | collab-edit |
-| Hidden sheets | Missing | Sheets cannot be hidden | L | S | collab-edit |
+| Hidden sheets | Have | The sheet menu hides a sheet, and View > Unhide sheet brings it back with its cells | L | - | collab-edit |
 | Zoom | Have | View menu sets 50%, 100%, or 150%. Cells, headers, and text scale, and a click still hits the same cell | M | - | collab-edit |
 | Full screen | Missing | Not offered | L | S | collab-edit |
 
@@ -188,7 +188,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Comment / Insert note / Insert link | Missing | No context menu | M | S | collab-edit |
 | Sort range / randomize / conditional formatting / data validation | Missing | No context menu | M | M | collab-edit |
 | Row/column header: hide, resize, freeze, group | Missing | No context menu | M | M | collab-edit |
-| Sheet tab: delete, duplicate, copy to, rename, change color, hide, protect, move left/right | Partial | Rename by double-click (prompt); delete sheet in progress; others missing | M | M | collab-edit |
+| Sheet tab: delete, duplicate, copy to, rename, change color, hide, protect, move left/right | Partial | Rename, delete, duplicate, and hide are on the sheet menu. Copy to, color, protect, and move are missing | M | M | collab-edit |
 
 ## Keyboard shortcuts (Google help 181110)
 

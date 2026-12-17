@@ -670,3 +670,17 @@ test("a named range sums, a one-cell name returns the cell, and a row insert mov
   assert.equal(show(book, "=SUM(Total)"), "5");
   assert.equal(show(book, "=Price"), "2");
 });
+
+test("a sheet can hide unless it is the last visible one", () => {
+  let book = emptyBook();
+  const first = book.sheets[0].id;
+  book = applyBook(book, { ops: [{ t: "addsheet", sheet: "s2", name: "Sheet2" }] });
+  book = put(book, "Sheet2", 0, 0, "away");
+  book = applyBook(book, { ops: [{ t: "hidesheet", sheet: "s2", hidden: true }] });
+  assert.equal(book.sheets.find((sheet) => sheet.id === "s2")?.hidden, true);
+  assert.equal(book.sheets.find((sheet) => sheet.id === "s2")?.cells[cellKey(0, 0)]?.v, "away");
+  book = applyBook(book, { ops: [{ t: "hidesheet", sheet: first, hidden: true }] });
+  assert.equal(book.sheets.find((sheet) => sheet.id === first)?.hidden, undefined);
+  book = applyBook(book, { ops: [{ t: "hidesheet", sheet: "s2", hidden: false }] });
+  assert.equal(book.sheets.find((sheet) => sheet.id === "s2")?.hidden, undefined);
+});

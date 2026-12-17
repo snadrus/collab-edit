@@ -95,6 +95,8 @@ export interface Sheet {
   rules?: CfRule[];
   /** Sheet-scoped names. A formula can use the name in place of the range. */
   names?: NamedRange[];
+  /** Hidden sheets stay in the book and drop out of the tab bar. */
+  hidden?: boolean;
 }
 
 export interface ChartSeries {
@@ -130,7 +132,7 @@ export interface Book {
 }
 
 export interface GridOp {
-  t: "set" | "insrow" | "delrow" | "inscol" | "delcol" | "resize" | "freeze" | "merge" | "valid" | "cfrule" | "names" | "addsheet" | "rensheet" | "delsheet" | "dupsheet" | "chart" | "unchart" | "load";
+  t: "set" | "insrow" | "delrow" | "inscol" | "delcol" | "resize" | "freeze" | "merge" | "valid" | "cfrule" | "names" | "addsheet" | "rensheet" | "delsheet" | "dupsheet" | "hidesheet" | "chart" | "unchart" | "load";
   sheet: string;
   mode?: "replace" | "insert" | "append" | "patch";
   book?: Book;
@@ -143,6 +145,7 @@ export interface GridOp {
   index?: number;
   size?: number;
   name?: string;
+  hidden?: boolean;
   rows?: number;
   cols?: number;
   id?: string;
@@ -284,6 +287,7 @@ function applyOp(book: Book, op: GridOp): void {
     const copy = structuredClone(src);
     copy.id = op.id;
     copy.name = (op.name || "Copy of " + src.name).slice(0, 40);
+    delete copy.hidden;
     book.sheets.push(copy);
     for (const chart of book.charts) {
       if (chart.sheet !== op.sheet) continue;
@@ -308,6 +312,15 @@ function applyOp(book: Book, op: GridOp): void {
   if (op.t === "rensheet") {
     const sheet = sheetOf(book, op.sheet);
     if (sheet && op.name) sheet.name = op.name.slice(0, 40);
+    return;
+  }
+  if (op.t === "hidesheet") {
+    const sheet = sheetOf(book, op.sheet);
+    if (!sheet) return;
+    if (op.hidden) {
+      if (book.sheets.filter((item) => item.id !== sheet.id && !item.hidden).length < 1) return;
+      sheet.hidden = true;
+    } else delete sheet.hidden;
     return;
   }
   if (op.t === "unchart") {
@@ -540,6 +553,7 @@ function transformOp(applied: GridOp, ours: GridOp, weWin: boolean): GridOp[] {
     return [ours];
   }
   if (ours.t === "rensheet" && applied.t === "rensheet" && ours.sheet === applied.sheet) return weWin ? [ours] : [];
+  if (ours.t === "hidesheet" && applied.t === "hidesheet" && ours.sheet === applied.sheet) return weWin ? [ours] : [];
   if (ours.t === "chart" && applied.t === "chart" && ours.id && ours.id === applied.id) return weWin ? [ours] : [];
   if (ours.t === "unchart" && applied.t === "unchart" && ours.id === applied.id) return [];
   if (ours.t === "chart" && applied.t === "unchart" && ours.id === applied.id) return [];

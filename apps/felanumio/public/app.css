@@ -80,6 +80,8 @@ button { cursor: pointer; }
 }
 #cf-list, #name-list { list-style: none; padding: 0; margin: 8px 0; }
 #name-list li { display: flex; justify-content: space-between; gap: 8px; align-items: center; min-height: 36px; }
+#unhide-list { display: flex; flex-direction: column; gap: 8px; }
+#unhide-list button { width: 100%; }
 #name-error { margin: 0; color: #b3261e; }
 #cf-list li { display: flex; justify-content: space-between; gap: 8px; align-items: center; min-height: 36px; }
 .menu-check { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; }

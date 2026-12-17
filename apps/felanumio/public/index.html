@@ -120,6 +120,7 @@
           <button type="button" data-act="zoom50">Zoom 50%</button>
           <button type="button" data-act="zoom100">Zoom 100%</button>
           <button type="button" data-act="zoom150">Zoom 150%</button>
+          <button type="button" data-act="unhide">Unhide sheet</button>
         </div>
       </div>
       <div class="menu"><button type="button" class="menu-btn" data-menu="data">Data</button>
@@ -276,9 +277,17 @@
       <button type="button" role="menuitem" data-act="delcol">Delete column</button>
       <button type="button" role="menuitem" data-act="comment">Comment</button>
     </div>
+    <div id="unhide-dialog" class="sheet-dialog" role="dialog" aria-label="Unhide sheet" hidden>
+      <p>Unhide sheet</p>
+      <div id="unhide-list"></div>
+      <div class="dialog-actions">
+        <button type="button" id="unhide-cancel">Cancel</button>
+      </div>
+    </div>
     <div id="sheet-menu" role="menu" hidden>
       <button type="button" role="menuitem" id="sheet-rename">Rename</button>
       <button type="button" role="menuitem" id="sheet-duplicate">Duplicate</button>
+      <button type="button" role="menuitem" id="sheet-hide">Hide</button>
       <button type="button" role="menuitem" id="sheet-delete">Delete</button>
     </div>
     <div id="cleanup-dialog" class="sheet-dialog" role="dialog" aria-label="Cleanup suggestions" hidden>

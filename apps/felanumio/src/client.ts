@@ -193,6 +193,11 @@ function mount(id: string, share: string): void {
         out.unshift({ t: "names", sheet: op.sheet, names: (target?.names || []).map((item) => ({ ...item })) });
         continue;
       }
+      if (op.t === "hidesheet") {
+        const target = book().sheets.find((item) => item.id === op.sheet);
+        out.unshift({ t: "hidesheet", sheet: op.sheet, hidden: !!target?.hidden });
+        continue;
+      }
       if (op.t === "valid" || op.t === "cfrule") {
         const target = book().sheets.find((item) => item.id === op.sheet);
         if (op.t === "valid") out.unshift({ t: "valid", sheet: op.sheet, validations: (target?.validations || []).map((rule) => ({ ...rule, list: [...rule.list] })) });
@@ -1029,7 +1034,17 @@ function mount(id: string, share: string): void {
     announced = text;
     live.textContent = text;
   }
+  function ensureVisibleSheet(): void {
+    const sheets = book().sheets;
+    if (!sheets[sheetIndex]?.hidden) return;
+    const next = sheets.findIndex((item) => !item.hidden);
+    if (next < 0) return;
+    sheetIndex = next;
+    anchor = { r: 0, c: 0 };
+    head = { ...anchor };
+  }
   function paint(): void {
+    ensureVisibleSheet();
     paintGrid();
     paintTabs();
     paintChart();
@@ -1050,6 +1065,8 @@ function mount(id: string, share: string): void {
     const menu = document.querySelector("#sheet-menu") as HTMLElement;
     const del = document.querySelector("#sheet-delete") as HTMLButtonElement;
     del.disabled = book().sheets.length <= 1;
+    const hide = document.querySelector("#sheet-hide") as HTMLButtonElement;
+    hide.disabled = book().sheets.filter((item) => !item.hidden).length <= 1;
     menu.hidden = false;
     const rect = anchor.getBoundingClientRect();
     const width = menu.offsetWidth;
@@ -1065,6 +1082,7 @@ function mount(id: string, share: string): void {
     const root = document.querySelector("#tabs") as HTMLElement;
     root.replaceChildren();
     book().sheets.forEach((item, index) => {
+      if (item.hidden) return;
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = index === sheetIndex ? "sheet on" : "sheet";
@@ -1119,7 +1137,9 @@ function mount(id: string, share: string): void {
       while (taken.has((name + " " + n).slice(0, 40))) n += 1;
       name = (name + " " + n).slice(0, 40);
     }
-    submit([{ t: "dupsheet", sheet: src.id, id, name, copy: structuredClone(src) }]);
+    const copy = structuredClone(src);
+    delete copy.hidden;
+    submit([{ t: "dupsheet", sheet: src.id, id, name, copy }]);
     const index = book().sheets.findIndex((entry) => entry.id === id);
     if (index >= 0) {
       sheetIndex = index;
@@ -1134,6 +1154,17 @@ function mount(id: string, share: string): void {
     if (!item || !canEdit()) return;
     const name = window.prompt("Rename sheet", item.name);
     if (name) submit([{ t: "rensheet", sheet: item.id, name }]);
+  });
+  document.querySelector("#sheet-hide")!.addEventListener("click", () => {
+    const id = sheetMenuId;
+    closeSheetMenu();
+    if (!id || !canEdit()) return;
+    if (book().sheets.filter((item) => !item.hidden).length <= 1) return;
+    submit([{ t: "hidesheet", sheet: id, hidden: true }]);
+  });
+  document.querySelector("#unhide-cancel")!.addEventListener("click", () => {
+    (document.querySelector("#unhide-dialog") as HTMLElement).hidden = true;
+    formula.focus();
   });
   document.querySelector("#sheet-delete")!.addEventListener("click", () => {
     if (!sheetMenuId || book().sheets.length <= 1 || !canEdit()) return;
@@ -3802,6 +3833,7 @@ function mount(id: string, share: string): void {
     zoom50: () => setZoom(0.5),
     zoom100: () => setZoom(1),
     zoom150: () => setZoom(1.5),
+    unhide: () => openUnhide(),
     "menu-search": () => openMenuSearch(),
     functions: () => openFunctionList(),
     cf: () => {
@@ -3975,6 +4007,7 @@ function mount(id: string, share: string): void {
     for (const el of document.querySelectorAll<HTMLElement>(".menu-pop")) el.hidden = true;
     for (const el of document.querySelectorAll<HTMLElement>(".menu-active")) el.classList.remove("menu-active");
     menuCursor = -1;
+    document.body.classList.remove("menu-open");
     closeToolbarMore();
     closeCellMenu();
   };
@@ -3986,11 +4019,41 @@ function mount(id: string, share: string): void {
     paint();
   }
   function stepSheet(dir: number): void {
-    const count = book().sheets.length;
-    sheetIndex = Math.min(count - 1, Math.max(0, sheetIndex + dir));
+    const sheets = book().sheets;
+    const step = dir < 0 ? -1 : 1;
+    let index = sheetIndex + step;
+    while (index >= 0 && index < sheets.length && sheets[index]?.hidden) index += step;
+    if (index < 0 || index >= sheets.length || index === sheetIndex) return;
+    sheetIndex = index;
     anchor = { r: 0, c: 0 };
     head = { ...anchor };
     paint();
+  }
+  function unhideSheet(id: string): void {
+    if (!canEdit()) return;
+    submit([{ t: "hidesheet", sheet: id, hidden: false }]);
+    const index = book().sheets.findIndex((item) => item.id === id);
+    if (index >= 0) {
+      sheetIndex = index;
+      anchor = { r: 0, c: 0 };
+      head = { ...anchor };
+      paint();
+    }
+    (document.querySelector("#unhide-dialog") as HTMLElement).hidden = true;
+  }
+  function openUnhide(): void {
+    const list = document.querySelector("#unhide-list") as HTMLElement;
+    list.replaceChildren();
+    const hidden = book().sheets.filter((item) => item.hidden);
+    if (!hidden.length) return;
+    for (const item of hidden) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = item.name;
+      button.addEventListener("click", () => unhideSheet(item.id));
+      list.append(button);
+    }
+    (document.querySelector("#unhide-dialog") as HTMLElement).hidden = false;
   }
   function openMenuSearch(): void {
     const box = document.querySelector("#menu-search") as HTMLElement;
