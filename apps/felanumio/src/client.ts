@@ -176,12 +176,19 @@ function mount(id: string, share: string): void {
   const inverseOf = (ops: GridOp[]): GridOp[] | null => {
     const out: GridOp[] = [];
     for (const op of ops) {
+      if (op.t === "merge") {
+        const target = book().sheets.find((item) => item.id === op.sheet);
+        out.unshift({ t: "merge", sheet: op.sheet, merges: (target?.merges || []).map((merge) => ({ ...merge })) });
+        continue;
+      }
       if (op.t !== "set" || op.r == null || op.c == null) return null;
       const target = book().sheets.find((item) => item.id === op.sheet);
       const prev = target?.cells[cellKey(op.r, op.c)];
       const back: GridOp = { t: "set", sheet: op.sheet, r: op.r, c: op.c };
       if ("v" in op) back.v = prev?.v ?? null;
       if ("style" in op) back.style = prev?.style ? { ...prev.style } : null;
+      if ("link" in op) back.link = prev?.link ?? null;
+      if ("note" in op) back.note = prev?.note ?? null;
       out.unshift(back);
     }
     return out;
@@ -427,6 +434,18 @@ function mount(id: string, share: string): void {
     }
     if (clip) o.restore();
   }
+  function markNote(o: CanvasRenderingContext2D, cell: Cell | undefined, x: number, y: number, w: number): void {
+    if (!cell?.note) return;
+    o.save();
+    o.fillStyle = "#202124";
+    o.beginPath();
+    o.moveTo(x + w - 8, y + 1);
+    o.lineTo(x + w - 1, y + 1);
+    o.lineTo(x + w - 1, y + 8);
+    o.closePath();
+    o.fill();
+    o.restore();
+  }
 
   function renderTile(s: Sheet, tr: number, tc: number): { canvas: HTMLCanvasElement; texts: string[]; w: number; h: number } {
     const r0 = tr * TILE_R;
@@ -513,6 +532,7 @@ function mount(id: string, share: string): void {
           }
           drawLabel(o, text, cell, px, py, cw, rh);
         }
+        markNote(o, cell, px, py, cw);
         px += cw;
       }
       py += rh;
@@ -576,6 +596,7 @@ function mount(id: string, share: string): void {
         ctx.textBaseline = "middle";
         drawLabel(ctx, text, cell, x, y, w, h);
       }
+      markNote(ctx, cell, x, y, w);
     };
     const blit = (r0: number, r1: number, c0: number, c1: number) => {
       if (r0 > r1 || c0 > c1) return;
@@ -1451,7 +1472,7 @@ function mount(id: string, share: string): void {
       return;
     }
     const link = s.cells[cellKey(cell.r, cell.c)]?.link;
-    if (link && head.r === cell.r && head.c === cell.c && !ev.shiftKey) {
+    if (link && !ev.shiftKey && (ev.ctrlKey || ev.metaKey || (head.r === cell.r && head.c === cell.c))) {
       follow(link);
       return;
     }
@@ -1577,6 +1598,13 @@ function mount(id: string, share: string): void {
       ev.preventDefault();
       const to = edge(ev.key === "ArrowDown" ? 1 : ev.key === "ArrowUp" ? -1 : 0, ev.key === "ArrowRight" ? 1 : ev.key === "ArrowLeft" ? -1 : 0);
       jumpTo(to.r, to.c, ev.shiftKey);
+    } else if (ev.key === "F2" && ev.shiftKey) {
+      ev.preventDefault();
+      openCellDialog("note");
+    } else if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === "k") {
+      ev.preventDefault();
+      if (editing) commitFormula();
+      openCellDialog("link");
     } else if (ev.key === "F2") {
       ev.preventDefault();
       editing = true;
@@ -1755,6 +1783,32 @@ function mount(id: string, share: string): void {
   document.querySelector("#wrap")!.addEventListener("change", (ev) => {
     const value = (ev.target as HTMLSelectElement).value;
     setStyle({ wrap: value === "wrap" || value === "clip" ? value : undefined });
+  });
+  document.querySelector("#cell-dialog-ok")!.addEventListener("click", () => applyCellDialog());
+  document.querySelector("#cell-dialog-cancel")!.addEventListener("click", () => closeCellDialog());
+  document.querySelector("#cell-dialog-body")!.addEventListener("keydown", (ev) => {
+    const event = ev as KeyboardEvent;
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      applyCellDialog();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      closeCellDialog();
+    }
+  });
+  canvas.addEventListener("mousemove", (ev) => {
+    const pop = document.querySelector("#note-pop") as HTMLElement;
+    const rect = canvas.getBoundingClientRect();
+    const cell = hit(ev.clientX - rect.left, ev.clientY - rect.top);
+    const note = cell.edge ? "" : sheet().cells[cellKey(cell.r, cell.c)]?.note || "";
+    if (!note) {
+      pop.hidden = true;
+      return;
+    }
+    pop.hidden = false;
+    pop.textContent = note;
+    pop.style.left = Math.max(8, Math.min(ev.clientX + 12, window.innerWidth - 220)) + "px";
+    pop.style.top = Math.max(8, Math.min(ev.clientY + 12, window.innerHeight - 72)) + "px";
   });
   document.querySelector("#paint")!.addEventListener("click", () => {
     const button = document.querySelector("#paint")!;
@@ -2242,6 +2296,63 @@ function mount(id: string, share: string): void {
   const colSpan = () => selAxis === "row"
     ? { index: head.c, n: 1 }
     : { index: Math.min(anchor.c, head.c), n: Math.abs(head.c - anchor.c) + 1 };
+  let dialogKind: "link" | "note" = "link";
+  function openCellDialog(kind: "link" | "note"): void {
+    dialogKind = kind;
+    const dialog = document.querySelector("#cell-dialog") as HTMLElement;
+    const title = document.querySelector("#cell-dialog-title") as HTMLElement;
+    const textLabel = document.querySelector("#cell-dialog-text-label") as HTMLElement;
+    const text = document.querySelector("#cell-dialog-text") as HTMLInputElement;
+    const body = document.querySelector("#cell-dialog-body") as HTMLTextAreaElement;
+    const cell = sheet().cells[cellKey(head.r, head.c)];
+    title.textContent = kind === "note" ? "Note" : "Link";
+    (document.querySelector("#cell-dialog-body-name") as HTMLElement).textContent = kind === "note" ? "Note" : "URL";
+    textLabel.hidden = kind === "note";
+    text.value = cell?.v?.replace(/^'/, "") || "";
+    body.value = kind === "note" ? cell?.note || "" : cell?.link || "";
+    dialog.hidden = false;
+    body.focus();
+  }
+  function applyCellDialog(): void {
+    const dialog = document.querySelector("#cell-dialog") as HTMLElement;
+    const text = (document.querySelector("#cell-dialog-text") as HTMLInputElement).value;
+    const body = (document.querySelector("#cell-dialog-body") as HTMLTextAreaElement).value.trim();
+    dialog.hidden = true;
+    const op: GridOp = { t: "set", sheet: sheet().id, r: head.r, c: head.c };
+    if (dialogKind === "note") op.note = body || null;
+    else {
+      op.link = body || null;
+      const value = text || body;
+      if (value) op.v = value;
+    }
+    submit([op]);
+    formula.focus();
+  }
+  function closeCellDialog(): void {
+    (document.querySelector("#cell-dialog") as HTMLElement).hidden = true;
+    formula.focus();
+  }
+  function mergeSelection(kind: "all" | "h" | "v"): void {
+    const box = bounds();
+    if (box.r1 === box.r2 && box.c1 === box.c2) return;
+    const next = (sheet().merges || []).filter((merge) => merge.r2 < box.r1 || merge.r1 > box.r2 || merge.c2 < box.c1 || merge.c1 > box.c2);
+    head = { r: box.r1, c: box.c1 };
+    anchor = { ...head };
+    if (kind === "all") next.push({ r1: box.r1, c1: box.c1, r2: box.r2, c2: box.c2 });
+    else if (kind === "h") {
+      for (let r = box.r1; r <= box.r2; r++) if (box.c2 > box.c1) next.push({ r1: r, c1: box.c1, r2: r, c2: box.c2 });
+    } else {
+      for (let c = box.c1; c <= box.c2; c++) if (box.r2 > box.r1) next.push({ r1: box.r1, c1: c, r2: box.r2, c2: c });
+    }
+    submit([{ t: "merge", sheet: sheet().id, merges: next }]);
+    formula.focus();
+  }
+  function unmergeSelection(): void {
+    const box = bounds();
+    const next = (sheet().merges || []).filter((merge) => merge.r2 < box.r1 || merge.r1 > box.r2 || merge.c2 < box.c1 || merge.c1 > box.c2);
+    submit([{ t: "merge", sheet: sheet().id, merges: next }]);
+    formula.focus();
+  }
   const actions: Record<string, () => void> = {
     insrow: () => { const span = rowSpan(); structure("insrow", span.index, span.n); },
     insrowbelow: () => { const span = rowSpan(); structure("insrow", span.index + span.n, span.n); },
@@ -2254,8 +2365,18 @@ function mount(id: string, share: string): void {
     underline: () => setStyle({ u: !styleOf().u }),
     strike: () => setStyle({ strike: !styleOf().strike }),
     freeze: () => submit([{ t: "freeze", sheet: sheet().id, rows: head.r, cols: head.c }]),
+    freeze0r: () => submit([{ t: "freeze", sheet: sheet().id, rows: 0, cols: sheet().freezeC }]),
     freeze1r: () => submit([{ t: "freeze", sheet: sheet().id, rows: 1, cols: sheet().freezeC }]),
+    freeze2r: () => submit([{ t: "freeze", sheet: sheet().id, rows: 2, cols: sheet().freezeC }]),
+    freeze0c: () => submit([{ t: "freeze", sheet: sheet().id, rows: sheet().freezeR, cols: 0 }]),
     freeze1c: () => submit([{ t: "freeze", sheet: sheet().id, rows: sheet().freezeR, cols: 1 }]),
+    freeze2c: () => submit([{ t: "freeze", sheet: sheet().id, rows: sheet().freezeR, cols: 2 }]),
+    mergeall: () => mergeSelection("all"),
+    mergeh: () => mergeSelection("h"),
+    mergev: () => mergeSelection("v"),
+    unmerge: () => unmergeSelection(),
+    link: () => openCellDialog("link"),
+    note: () => openCellDialog("note"),
     "sort-az": () => sortSheet("az"),
     "sort-za": () => sortSheet("za"),
     filter: () => {

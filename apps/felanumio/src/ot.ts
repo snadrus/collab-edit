@@ -96,7 +96,7 @@ export interface Book {
 }
 
 export interface GridOp {
-  t: "set" | "insrow" | "delrow" | "inscol" | "delcol" | "resize" | "freeze" | "addsheet" | "rensheet" | "delsheet" | "dupsheet" | "chart" | "unchart" | "load";
+  t: "set" | "insrow" | "delrow" | "inscol" | "delcol" | "resize" | "freeze" | "merge" | "addsheet" | "rensheet" | "delsheet" | "dupsheet" | "chart" | "unchart" | "load";
   sheet: string;
   mode?: "replace" | "insert" | "append" | "patch";
   book?: Book;
@@ -120,7 +120,9 @@ export interface GridOp {
   c2?: number;
   kind?: ChartMark["kind"];
   title?: string;
-  note?: string;
+  note?: string | null;
+  link?: string | null;
+  merges?: Merge[];
 }
 
 export interface GridDelta {
@@ -287,7 +289,7 @@ function applyOp(book: Book, op: GridOp): void {
       c2: op.c2 || 0,
       kind: op.kind,
       title: op.title,
-      note: op.note,
+      note: op.note || undefined,
     };
     const at = book.charts.findIndex((chart) => chart.id === op.id);
     if (at >= 0) book.charts[at] = mark;
@@ -299,6 +301,10 @@ function applyOp(book: Book, op: GridOp): void {
   if (op.t === "freeze") {
     sheet.freezeR = Math.max(0, Math.min(sheet.rows - 1, op.rows || 0));
     sheet.freezeC = Math.max(0, Math.min(sheet.cols - 1, op.cols || 0));
+    return;
+  }
+  if (op.t === "merge") {
+    sheet.merges = (op.merges || []).map((merge) => ({ ...merge }));
     return;
   }
   if (op.t === "resize" && op.index != null && op.size) {
@@ -343,6 +349,14 @@ function applyOp(book: Book, op: GridOp): void {
     if ("style" in op) {
       if (op.style) cell.style = { ...op.style };
       else delete cell.style;
+    }
+    if ("link" in op) {
+      if (op.link) cell.link = op.link;
+      else delete cell.link;
+    }
+    if ("note" in op) {
+      if (op.note) cell.note = op.note;
+      else delete cell.note;
     }
     if (!cell.v && !cell.style && !cell.link && !cell.note) delete sheet.cells[key];
     else sheet.cells[key] = cell;
@@ -497,6 +511,12 @@ function transformOp(applied: GridOp, ours: GridOp, weWin: boolean): GridOp[] {
     return weWin ? [ours] : [];
   }
   if (ours.sheet !== applied.sheet) return [ours];
+  if (ours.t === "merge" && structAxis(applied.t)) {
+    const axis = structAxis(applied.t);
+    if (!axis) return [ours];
+    return [{ ...ours, merges: shiftRects(ours.merges || [], axis, applied.index || 0, applied.n || 1, applied.t.startsWith("del")) }];
+  }
+  if (ours.t === "merge" && applied.t === "merge") return weWin ? [ours] : [];
   if (ours.t === "set") return mapSet(applied, ours, weWin);
   if (ours.t === "insrow" || ours.t === "inscol" || ours.t === "delrow" || ours.t === "delcol") return mapStruct(applied, ours, weWin);
   if (ours.t === "resize") return [mapResize(applied, ours)].filter((op) => op.index != null && op.index >= 0);
@@ -629,7 +649,9 @@ function mapSet(applied: GridOp, ours: GridOp, weWin: boolean): GridOp[] {
     const next: GridOp = { ...ours, r, c };
     if ("v" in applied && "v" in ours && !weWin) delete next.v;
     if ("style" in applied && "style" in ours && !weWin) delete next.style;
-    if (!("v" in next) && !("style" in next)) return [];
+    if ("link" in applied && "link" in ours && !weWin) delete next.link;
+    if ("note" in applied && "note" in ours && !weWin) delete next.note;
+    if (!("v" in next) && !("style" in next) && !("link" in next) && !("note" in next)) return [];
     return [next];
   }
   return [{ ...ours, r, c }];

@@ -58,6 +58,8 @@ Done. Underline and strikethrough round-trip through xlsx and ods (the stored ke
 
 ## Batch 4: Grid merge, freeze presets, insert link and notes (about 2.5h)
 
+Done. Format can merge all, horizontally, or vertically and unmerge, in one undoable op, and the merge exports as an xlsx mergeCell. View freezes no rows, 1 row, 2 rows, no columns, 1 column, or 2 columns. Ctrl+K and Insert > Link edit cell.link, and Insert > Note (Shift+F2) stores a note with a corner marker and a hover popup. Links and notes round-trip through xlsx. `p2p/e2e/grid-merge-link.spec.ts`.
+
 1. **Merge and unmerge.** Add Format > Merge cells (all, horizontally, vertically) and Unmerge, using a new op on Sheet.merges with undo.
    - Acceptance (e2e): select A1:B2, Merge all, and one cell is drawn over A1:B2. Typing writes to A1. Unmerge restores four cells. The result exports to xlsx `<mergeCell ref="A1:B2">`.
 2. **Freeze presets.** Add View > Freeze > No rows / 1 row / 2 rows / No columns / 1 column / 2 columns.

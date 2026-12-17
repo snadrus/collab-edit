@@ -1004,29 +1004,49 @@ function stylesXml(keys: string[]): string {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="${keys.length}">${fonts}</fonts><fills count="1"><fill><patternFill patternType="none"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${keys.length}">${xfs}</cellXfs></styleSheet>`;
 }
 
-function sheetXml(sheet: Sheet, styleAt: (cell: Cell) => number): string {
+function sheetParts(sheet: Sheet, styleAt: (cell: Cell) => number): { xml: string; rels: string; comments: string } {
   const rows: string[] = [];
+  const links: string[] = [];
+  const rels: string[] = [];
+  const comments: string[] = [];
+  let linkId = 1;
   for (let r = 0; r < sheet.rows; r++) {
     const cells: string[] = [];
     for (let c = 0; c < sheet.cols; c++) {
       const cell = sheet.cells[cellKey(r, c)];
-      if (!cell?.v) continue;
+      if (!cell?.v && !cell?.link && !cell?.note) continue;
       const ref = colName(c) + (r + 1);
-      const value = cell.v.startsWith("'") ? cell.v.slice(1) : cell.v;
+      const value = cell.v?.startsWith("'") ? cell.v.slice(1) : cell.v || "";
       const mark = styleAt(cell) ? ` s="${styleAt(cell)}"` : "";
       if (value.startsWith("=")) cells.push(`<c r="${ref}"${mark}><f>${escXml(value.slice(1))}</f></c>`);
-      else if (canonicalNumber(value) != null) cells.push(`<c r="${ref}"${mark} t="n"><v>${escXml(value)}</v></c>`);
-      else cells.push(`<c r="${ref}"${mark} t="inlineStr"><is><t>${escXml(value)}</t></is></c>`);
+      else if (value && canonicalNumber(value) != null) cells.push(`<c r="${ref}"${mark} t="n"><v>${escXml(value)}</v></c>`);
+      else if (value) cells.push(`<c r="${ref}"${mark} t="inlineStr"><is><t>${escXml(value)}</t></is></c>`);
+      else cells.push(`<c r="${ref}"${mark}/>`);
+      if (cell.link && !cell.link.startsWith("#")) {
+        const id = "rIdL" + linkId++;
+        links.push(`<hyperlink ref="${ref}" r:id="${id}"/>`);
+        rels.push(`<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${escXml(cell.link)}" TargetMode="External"/>`);
+      }
+      if (cell.note) comments.push(`<comment ref="${ref}" authorId="0"><text><t>${escXml(cell.note)}</t></text></comment>`);
     }
     if (cells.length) rows.push(`<row r="${r + 1}">${cells.join("")}</row>`);
   }
-  return `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${rows.join("")}</sheetData></worksheet>`;
+  const merges = (sheet.merges || []).filter((merge) => merge.r2 > merge.r1 || merge.c2 > merge.c1);
+  const mergeXml = merges.length
+    ? `<mergeCells count="${merges.length}">${merges.map((merge) => `<mergeCell ref="${colName(merge.c1)}${merge.r1 + 1}:${colName(merge.c2)}${merge.r2 + 1}"/>`).join("")}</mergeCells>`
+    : "";
+  const linkXml = links.length ? `<hyperlinks>${links.join("")}</hyperlinks>` : "";
+  const xml = `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetData>${rows.join("")}</sheetData>${mergeXml}${linkXml}</worksheet>`;
+  const commentsXml = comments.length
+    ? `<?xml version="1.0" encoding="UTF-8"?><comments xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><authors><author>ProvenGrid</author></authors><commentList>${comments.join("")}</commentList></comments>`
+    : "";
+  return { xml, rels: rels.join(""), comments: commentsXml };
 }
 
 export function bookXlsx(book: Book): Uint8Array {
   const files: Record<string, Uint8Array> = {};
+  const commentOverrides: string[] = [];
   const overrides = book.sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("");
-  files["[Content_Types].xml"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${overrides}</Types>`);
   files["_rels/.rels"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
   const sheetTags = book.sheets.map((sheet, i) => `<sheet name="${escXml(sheet.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("");
   files["xl/workbook.xml"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheetTags}</sheets></workbook>`);
@@ -1042,8 +1062,19 @@ export function bookXlsx(book: Book): Uint8Array {
   files["xl/styles.xml"] = strToU8(stylesXml(keys));
   const styleAt = (cell: Cell) => Math.max(0, keys.indexOf(fontKey(cell.style)));
   book.sheets.forEach((sheet, i) => {
-    files[`xl/worksheets/sheet${i + 1}.xml`] = strToU8(sheetXml(sheet, styleAt));
+    const parts = sheetParts(sheet, styleAt);
+    files[`xl/worksheets/sheet${i + 1}.xml`] = strToU8(parts.xml);
+    const relBits = [parts.rels];
+    if (parts.comments) {
+      files[`xl/comments${i + 1}.xml`] = strToU8(parts.comments);
+      commentOverrides.push(`<Override PartName="/xl/comments${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml"/>`);
+      relBits.push(`<Relationship Id="rIdComments" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="../comments${i + 1}.xml"/>`);
+    }
+    if (relBits.some(Boolean)) {
+      files[`xl/worksheets/_rels/sheet${i + 1}.xml.rels`] = strToU8(`<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${relBits.join("")}</Relationships>`);
+    }
   });
+  files["[Content_Types].xml"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${overrides}${commentOverrides.join("")}</Types>`);
   return zipSync(files);
 }
 

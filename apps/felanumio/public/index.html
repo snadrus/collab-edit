@@ -63,6 +63,8 @@
           <button type="button" data-act="delrow">Delete row</button>
           <button type="button" data-act="delcol">Delete column</button>
           <button type="button" data-act="comment">Comment</button>
+          <button type="button" data-act="link">Link</button>
+          <button type="button" data-act="note">Note</button>
           <button type="button" data-act="chart">Chart</button>
         </div>
       </div>
@@ -72,13 +74,21 @@
           <button type="button" data-act="italic">Italic</button>
           <button type="button" data-act="underline">Underline</button>
           <button type="button" data-act="strike">Strikethrough</button>
+          <button type="button" data-act="mergeall">Merge all</button>
+          <button type="button" data-act="mergeh">Merge horizontally</button>
+          <button type="button" data-act="mergev">Merge vertically</button>
+          <button type="button" data-act="unmerge">Unmerge</button>
           <button type="button" data-act="freeze">Freeze up to here</button>
         </div>
       </div>
       <div class="menu"><button type="button" class="menu-btn" data-menu="view">View</button>
         <div class="menu-pop" data-pop="view" hidden>
-          <button type="button" data-act="freeze1r">Freeze 1 row</button>
-          <button type="button" data-act="freeze1c">Freeze 1 column</button>
+          <button type="button" data-act="freeze0r">No rows</button>
+          <button type="button" data-act="freeze1r">1 row</button>
+          <button type="button" data-act="freeze2r">2 rows</button>
+          <button type="button" data-act="freeze0c">No columns</button>
+          <button type="button" data-act="freeze1c">1 column</button>
+          <button type="button" data-act="freeze2c">2 columns</button>
         </div>
       </div>
       <div class="menu"><button type="button" class="menu-btn" data-menu="data">Data</button>
@@ -167,6 +177,16 @@
     </div>
     <nav id="tabs"></nav>
     <div id="filter-pop" hidden></div>
+    <div id="note-pop" role="tooltip" hidden></div>
+    <div id="cell-dialog" role="dialog" aria-modal="true" aria-labelledby="cell-dialog-title" hidden>
+      <p id="cell-dialog-title">Link</p>
+      <label id="cell-dialog-text-label">Text <input id="cell-dialog-text" type="text"></label>
+      <label id="cell-dialog-body-label"><span id="cell-dialog-body-name">URL</span><textarea id="cell-dialog-body" rows="3"></textarea></label>
+      <div class="dialog-actions">
+        <button type="button" id="cell-dialog-ok">Apply</button>
+        <button type="button" id="cell-dialog-cancel">Cancel</button>
+      </div>
+    </div>
     <div id="cell-menu" role="menu" hidden>
       <button type="button" role="menuitem" data-act="cut">Cut</button>
       <button type="button" role="menuitem" data-act="copy">Copy</button>

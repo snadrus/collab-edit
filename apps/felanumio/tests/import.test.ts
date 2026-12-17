@@ -196,3 +196,14 @@ test("xlsx and ods keep underline and strikethrough", () => {
   assert.equal(ods.sheets[0].cells["0,0"].style?.u, true);
   assert.equal(ods.sheets[0].cells["0,1"].style?.strike, true);
 });
+
+test("xlsx keeps merges, links and notes", () => {
+  const book = importText("tiny.csv", "top,side\n", defaultImportOptions(), ["s1"]);
+  book.sheets[0].merges = [{ r1: 0, c1: 0, r2: 1, c2: 1 }];
+  book.sheets[0].cells["0,0"].link = "https://example.com";
+  book.sheets[0].cells["0,1"].note = "a note";
+  const again = importBytes("tiny.xlsx", bookXlsx(book), defaultImportOptions(), ["s1"]);
+  assert.deepEqual(again.sheets[0].merges, [{ r1: 0, c1: 0, r2: 1, c2: 1 }]);
+  assert.equal(again.sheets[0].cells["0,0"].link, "https://example.com");
+  assert.equal(again.sheets[0].cells["0,1"].note, "a note");
+});
