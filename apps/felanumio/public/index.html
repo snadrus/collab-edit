@@ -118,6 +118,7 @@
           <label class="menu-check"><input type="checkbox" id="sort-header" checked> Has header row</label>
           <button type="button" data-act="sort-range-az">Sort range A to Z</button>
           <button type="button" data-act="sort-range-za">Sort range Z to A</button>
+          <button type="button" data-act="sort-range">Sort range...</button>
           <button type="button" data-act="validate">Data validation</button>
           <button type="button" data-act="split-col">Split text to columns</button>
           <button type="button" data-act="dedupe">Remove duplicates</button>
@@ -256,6 +257,23 @@
         <button type="button" id="cleanup-trim" hidden>Trim whitespace</button>
         <button type="button" id="cleanup-dedupe" hidden>Remove duplicates</button>
         <button type="button" id="cleanup-close">Close</button>
+      </div>
+    </div>
+    <div id="sort-dialog" class="sheet-dialog" role="dialog" aria-label="Sort range" hidden>
+      <p>Sort range</p>
+      <label class="row"><input type="checkbox" id="sort-dialog-header" checked> Data has header row</label>
+      <label>Sort by
+        <span class="sort-key"><select id="sort-col-1" aria-label="First column"></select><select id="sort-dir-1" aria-label="First order"><option value="az">A to Z</option><option value="za">Z to A</option></select></span>
+      </label>
+      <label>Then by
+        <span class="sort-key"><select id="sort-col-2" aria-label="Second column"></select><select id="sort-dir-2" aria-label="Second order"><option value="az">A to Z</option><option value="za">Z to A</option></select></span>
+      </label>
+      <label>Then by
+        <span class="sort-key"><select id="sort-col-3" aria-label="Third column"></select><select id="sort-dir-3" aria-label="Third order"><option value="az">A to Z</option><option value="za">Z to A</option></select></span>
+      </label>
+      <div class="dialog-actions">
+        <button type="button" id="sort-ok">Sort</button>
+        <button type="button" id="sort-cancel">Cancel</button>
       </div>
     </div>
     <div id="split-dialog" class="sheet-dialog" role="dialog" aria-label="Split text to columns" hidden>

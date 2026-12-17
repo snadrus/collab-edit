@@ -66,6 +66,10 @@ button { cursor: pointer; }
   width: min(360px, calc(100vw - 24px)); background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 16px;
 }
 .sheet-dialog label, #cf-side label { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; font-size: 13px; }
+.sheet-dialog label.row { flex-direction: row; align-items: center; }
+.sheet-dialog label.row input { width: auto; }
+.sort-key { display: flex; gap: 8px; }
+.sort-key select { flex: 1; min-width: 0; }
 .sheet-dialog input, .sheet-dialog select, .sheet-dialog textarea, #cf-side input, #cf-side select { width: 100%; box-sizing: border-box; font: inherit; }
 #valid-error { margin: 0; padding: 6px 12px; background: #fce8e6; color: #b3261e; }
 #cf-side {

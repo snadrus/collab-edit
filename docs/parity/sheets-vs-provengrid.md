@@ -17,7 +17,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | View menu | 1 | 2 | 3 |
 | Insert menu | 0 | 8 | 9 |
 | Format menu | 5 | 4 | 11 |
-| Data menu | 4 | 1 | 8 |
+| Data menu | 5 | 0 | 8 |
 | Tools, Extensions, Help | 3 | 1 | 6 |
 | Toolbar | 4 | 6 | 3 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
@@ -27,7 +27,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Comments, notes, version history, sharing | 4 | 2 | 6 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **97** | **43** | **98** |
+| **Total (238 rows)** | **98** | **42** | **98** |
 
 ## File menu
 
@@ -131,7 +131,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Google Sheets feature | Status | Notes | Impact | Effort | Owner |
 |---|---|---|---|---|---|
 | Sort sheet A-Z / Z-A | Have | Data > Sort sheet A to Z / Z to A | H | - | collab-edit |
-| Sort range (advanced, header row, multiple columns) | Partial | Data > Sort range by the active column, with a header-row checkbox; one column, not several sort keys | H | M | collab-edit |
+| Sort range (advanced, header row, multiple columns) | Have | Data > Sort range... sorts by up to three columns, each A to Z or Z to A, and can keep a header row. The one-column items remain | H | - | collab-edit |
 | Create a filter / filter views | Missing | Not offered | H | L | collab-edit |
 | Slicer | Missing | Not offered | L | L | collab-edit |
 | Protect sheets and ranges | Missing | Not offered | M | L | collab-edit |

@@ -2330,6 +2330,10 @@ function mount(id: string, share: string): void {
     (document.querySelector("#split-dialog") as HTMLElement).hidden = true;
     formula.focus();
   });
+  document.querySelector("#sort-ok")!.addEventListener("click", () => commitSortDialog());
+  document.querySelector("#sort-cancel")!.addEventListener("click", () => {
+    (document.querySelector("#sort-dialog") as HTMLElement).hidden = true;
+  });
   document.querySelector("#split-ok")!.addEventListener("click", () => {
     const dialog = document.querySelector("#split-dialog") as HTMLElement;
     const pick = (document.querySelector("#split-sep") as HTMLSelectElement).value;
@@ -2974,29 +2978,32 @@ function mount(id: string, share: string): void {
     }
     if (ops.length) submit(ops);
   }
-  function sortRange(dir: "az" | "za"): void {
-    if (!canEdit()) return;
+  function compareSort(av: string, bv: string, dir: "az" | "za"): number {
+    if (!av && !bv) return 0;
+    if (!av) return 1;
+    if (!bv) return -1;
+    const cmp = av.localeCompare(bv, undefined, { numeric: true, sensitivity: "base" });
+    return dir === "az" ? cmp : -cmp;
+  }
+  function applySort(header: boolean, keys: { col: number; dir: "az" | "za" }[]): void {
+    if (!canEdit() || !keys.length) return;
     const s = sheet();
     const box = bounds();
-    const header = (document.querySelector("#sort-header") as HTMLInputElement | null)?.checked !== false;
     const start = header ? box.r1 + 1 : box.r1;
     if (start > box.r2) return;
-    const col = Math.min(box.c2, Math.max(box.c1, head.c));
     const rows: { r: number; cells: { c: number; cell?: Cell }[] }[] = [];
     for (let r = start; r <= box.r2; r++) {
       const cells: { c: number; cell?: Cell }[] = [];
       for (let c = box.c1; c <= box.c2; c++) cells.push({ c, cell: s.cells[cellKey(r, c)] });
       rows.push({ r, cells });
     }
-    const keyOf = (row: { cells: { c: number; cell?: Cell }[] }) => row.cells.find((item) => item.c === col)?.cell?.v || "";
+    const keyOf = (row: { cells: { c: number; cell?: Cell }[] }, col: number) => row.cells.find((item) => item.c === col)?.cell?.v || "";
     rows.sort((a, b) => {
-      const av = keyOf(a);
-      const bv = keyOf(b);
-      if (!av && !bv) return a.r - b.r;
-      if (!av) return 1;
-      if (!bv) return -1;
-      const cmp = av.localeCompare(bv, undefined, { numeric: true, sensitivity: "base" });
-      return dir === "az" ? cmp : -cmp;
+      for (const key of keys) {
+        const cmp = compareSort(keyOf(a, key.col), keyOf(b, key.col), key.dir);
+        if (cmp) return cmp;
+      }
+      return a.r - b.r;
     });
     const ops: GridOp[] = [];
     rows.forEach((row, i) => {
@@ -3020,6 +3027,54 @@ function mount(id: string, share: string): void {
     });
     if (ops.length) submit(ops);
     formula.focus();
+  }
+  function sortRange(dir: "az" | "za"): void {
+    const box = bounds();
+    const header = (document.querySelector("#sort-header") as HTMLInputElement | null)?.checked !== false;
+    const col = Math.min(box.c2, Math.max(box.c1, head.c));
+    applySort(header, [{ col, dir }]);
+  }
+  function fillSortKeys(): void {
+    const box = bounds();
+    const active = Math.min(box.c2, Math.max(box.c1, head.c));
+    for (let i = 1; i <= 3; i++) {
+      const sel = document.querySelector("#sort-col-" + i) as HTMLSelectElement;
+      sel.replaceChildren();
+      if (i > 1) {
+        const none = document.createElement("option");
+        none.value = "";
+        none.textContent = "None";
+        sel.append(none);
+      }
+      for (let c = box.c1; c <= box.c2; c++) {
+        const opt = document.createElement("option");
+        opt.value = String(c);
+        opt.textContent = indexToCol(c);
+        sel.append(opt);
+      }
+      sel.value = i === 1 ? String(active) : "";
+      (document.querySelector("#sort-dir-" + i) as HTMLSelectElement).value = "az";
+    }
+  }
+  function openSortDialog(): void {
+    fillSortKeys();
+    const menu = document.querySelector("#sort-header") as HTMLInputElement | null;
+    (document.querySelector("#sort-dialog-header") as HTMLInputElement).checked = menu?.checked !== false;
+    (document.querySelector("#sort-dialog") as HTMLElement).hidden = false;
+  }
+  function commitSortDialog(): void {
+    const keys: { col: number; dir: "az" | "za" }[] = [];
+    for (let i = 1; i <= 3; i++) {
+      const col = (document.querySelector("#sort-col-" + i) as HTMLSelectElement).value;
+      if (!col) continue;
+      const dir = (document.querySelector("#sort-dir-" + i) as HTMLSelectElement).value === "za" ? "za" : "az";
+      keys.push({ col: Number(col), dir });
+    }
+    const header = (document.querySelector("#sort-dialog-header") as HTMLInputElement).checked;
+    const menu = document.querySelector("#sort-header") as HTMLInputElement | null;
+    if (menu) menu.checked = header;
+    (document.querySelector("#sort-dialog") as HTMLElement).hidden = true;
+    applySort(header, keys);
   }
   function renderRules(): void {
     const list = document.querySelector("#cf-list") as HTMLElement;
@@ -3344,6 +3399,7 @@ function mount(id: string, share: string): void {
     note: () => openCellDialog("note"),
     "sort-range-az": () => sortRange("az"),
     "sort-range-za": () => sortRange("za"),
+    "sort-range": () => openSortDialog(),
     dedupe: () => {
       const ops = dedupeOps(cleanupRange());
       if (ops.length) submit(ops);
