@@ -530,6 +530,51 @@ export function shiftFormulaStructure(formula: string, sheetName: string, axis: 
   }
 }
 
+/** Shift refs when a rectangle of cells slides left, right, up, or down. A ref whose cell was removed becomes #REF!. */
+export function shiftFormulaCells(
+  formula: string,
+  sheetName: string,
+  box: { r1: number; c1: number; r2: number; c2: number },
+  dir: "left" | "right" | "up" | "down",
+): string {
+  if (!formula.startsWith("=")) return formula;
+  const rowN = box.r2 - box.r1 + 1;
+  const colN = box.c2 - box.c1 + 1;
+  const mapPoint = (r: number, c: number): { r: number; c: number } | null => {
+    if (dir === "left" || dir === "right") {
+      if (r < box.r1 || r > box.r2) return { r, c };
+      if (dir === "right") return c >= box.c1 ? { r, c: c + colN } : { r, c };
+      if (c >= box.c1 && c <= box.c2) return null;
+      if (c > box.c2) return { r, c: c - colN };
+      return { r, c };
+    }
+    if (c < box.c1 || c > box.c2) return { r, c };
+    if (dir === "down") return r >= box.r1 ? { r: r + rowN, c } : { r, c };
+    if (r >= box.r1 && r <= box.r2) return null;
+    if (r > box.r2) return { r: r - rowN, c };
+    return { r, c };
+  };
+  try {
+    let changed = false;
+    let dead = false;
+    const expr = walk(parseFormula(formula), (ref) => {
+      if (ref.sheet && ref.sheet !== sheetName) return ref;
+      const mapped = mapPoint(ref.r, ref.c);
+      if (!mapped) {
+        dead = true;
+        return ref;
+      }
+      if (mapped.r !== ref.r || mapped.c !== ref.c) changed = true;
+      return { ...ref, r: mapped.r, c: mapped.c };
+    });
+    if (dead) return "=#REF!";
+    if (!changed) return formula;
+    return "=" + printExpr(expr);
+  } catch {
+    return formula;
+  }
+}
+
 export interface GridRead {
   raw(sheet: string, r: number, c: number): string;
   sheets(): string[];

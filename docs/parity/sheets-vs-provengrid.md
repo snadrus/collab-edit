@@ -13,21 +13,21 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Section | Have | Partial | Missing |
 |---|---:|---:|---:|
 | File menu | 10 | 6 | 5 |
-| Edit menu | 5 | 2 | 1 |
+| Edit menu | 6 | 1 | 1 |
 | View menu | 3 | 2 | 1 |
-| Insert menu | 4 | 7 | 6 |
+| Insert menu | 5 | 7 | 5 |
 | Format menu | 10 | 3 | 7 |
 | Data menu | 9 | 0 | 4 |
 | Tools, Extensions, Help | 5 | 0 | 5 |
 | Toolbar | 10 | 3 | 0 |
-| Context menu (right click on cells, row/column headers, tabs) | 5 | 2 | 1 |
+| Context menu (right click on cells, row/column headers, tabs) | 6 | 1 | 1 |
 | Keyboard shortcuts (Google help 181110) | 42 | 1 | 4 |
 | Functions (Google Sheets function list) | 24 | 2 | 4 |
 | Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 15 | 2 | 2 |
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **155** | **35** | **48** |
+| **Total (238 rows)** | **158** | **33** | **47** |
 
 ## File menu
 
@@ -65,7 +65,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Paste | Have | TSV and HTML table paste; formula refs shift | H | - | collab-edit |
 | Paste special > Values only / Format only / Formula only / Transposed | Have | Edit menu, Ctrl+Shift+V for values, Ctrl+Alt+V for format | M | - | collab-edit |
 | Move (row/column up/down/left/right) | Missing | Not offered | L | M | collab-edit |
-| Delete > Values / Row / Column / Cells and shift | Partial | Delete/Backspace clears range; Insert menu has Delete row / Delete column; no shift-cells | M | S | collab-edit |
+| Delete > Values / Row / Column / Cells and shift | Have | Delete and Backspace clear values. Delete row and Delete column remove the selection. Shift cells left and Shift cells up close the gap | M | - | collab-edit |
 | Find and replace | Have | Ctrl+F and Ctrl+H find and replace. Match case and regular expression apply to both | H | - | collab-edit |
 
 ## View menu
@@ -83,7 +83,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 
 | Google Sheets feature | Status | Notes | Impact | Effort | Owner |
 |---|---|---|---|---|---|
-| Cells and shift right / down | Missing | Not offered | L | M | collab-edit |
+| Cells and shift right / down | Have | Insert and the cell menu shift the selected cells right or down. Formulas follow the cells that move | L | - | collab-edit |
 | Rows above / below | Partial | Row above only | H | S | collab-edit |
 | Columns left / right | Partial | Column left only | H | S | collab-edit |
 | Sheet (Shift+F11) | Have | Insert > Sheet, Shift+F11, and the + tab add a sheet and switch to it | M | - | collab-edit |
@@ -184,7 +184,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Cell context menu exists | Have | Right-click on a cell opens the cell menu. On a phone it is a bottom sheet | H | - | collab-edit |
 | Cut / Copy / Paste / Paste special | Have | The cell menu cuts, copies, pastes, and pastes values or format only | H | - | collab-edit |
 | Insert row above / below, column left / right | Have | The cell menu inserts a row above or below and a column to the left or right | H | - | collab-edit |
-| Delete row / column / cells | Partial | The cell menu deletes the selected row or column. Shifting the remaining cells is still a separate command | H | S | collab-edit |
+| Delete row / column / cells | Have | The cell menu deletes the selected row or column, and shifts the remaining cells left, up, right, or down | H | - | collab-edit |
 | Comment / Insert note / Insert link | Have | The cell menu adds a comment, a note, or a link on the active cell | M | - | collab-edit |
 | Sort range / randomize / conditional formatting / data validation | Have | The cell menu sorts the range, randomizes it, and opens conditional formatting and data validation | M | - | collab-edit |
 | Row/column header: hide, resize, freeze, group | Missing | No context menu | M | M | collab-edit |

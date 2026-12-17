@@ -3,7 +3,7 @@ import { mountOfflineChip } from "../../../src/shared/offline.ts";
 import { hostBase, routePath, shareLink, withKeptQuery } from "../../../p2p/src/host-base.ts";
 import { caretColor, selectionColor } from "../../../packages/core/src/presence.ts";
 import { hexAlpha } from "../../../packages/core/src/palette.ts";
-import { a1ToIndex, canonicalNumber, cycleRefAt, displayValue, evaluate, formatSerial, indexToCol, nowSerial, parseTyped, shiftFormula, shiftFormulaStructure, todaySerial, type GridRead } from "./formula.ts";
+import { a1ToIndex, canonicalNumber, cycleRefAt, displayValue, evaluate, formatSerial, indexToCol, nowSerial, parseTyped, shiftFormula, shiftFormulaCells, shiftFormulaStructure, todaySerial, type GridRead } from "./formula.ts";
 import { bookOds, bookXlsx, chartPoints, convertField, defaultImportOptions, detectSeparator, importBytes, parseDelimited, parseHtmlTable, sheetCsv, sheetPdf, sheetPrintHtml, sheetTsv, uniqueComments, type ImportOptions } from "./import.ts";
 import { type Book, type Cell, type CellStyle, type CfRule, type ChartMark, type ChartSeries, type FilterView, type GridOp, type Merge, type Protection, type Sheet, type Validation, cellKey } from "./ot.ts";
 import { GridClient } from "./sync.ts";
@@ -4342,6 +4342,65 @@ function mount(id: string, share: string): void {
     (document.querySelector("#pivot-dialog") as HTMLElement).hidden = true;
     formula.focus();
   }
+  function shiftCells(dir: "left" | "right" | "up" | "down"): void {
+    if (!canEdit()) return;
+    if (editing) commitFormula();
+    const box = bounds();
+    const s = sheet();
+    const horizontal = dir === "left" || dir === "right";
+    const n = horizontal ? box.c2 - box.c1 + 1 : box.r2 - box.r1 + 1;
+    let maxR = box.r2;
+    let maxC = box.c2;
+    for (const key of Object.keys(s.cells)) {
+      const [r, c] = key.split(",").map(Number);
+      if (!Number.isFinite(r) || !Number.isFinite(c)) continue;
+      if (horizontal) {
+        if (r >= box.r1 && r <= box.r2) maxC = Math.max(maxC, c);
+      } else if (c >= box.c1 && c <= box.c2) maxR = Math.max(maxR, r);
+    }
+    const moved = (r: number, c: number): boolean => horizontal
+      ? r >= box.r1 && r <= box.r2 && c >= box.c1 && c <= (dir === "right" ? maxC + n : maxC)
+      : c >= box.c1 && c <= box.c2 && r >= box.r1 && r <= (dir === "down" ? maxR + n : maxR);
+    const sourceAt = (r: number, c: number): Cell | undefined => {
+      if (dir === "left") return c + n <= maxC ? s.cells[cellKey(r, c + n)] : undefined;
+      if (dir === "right") return c - n >= box.c1 ? s.cells[cellKey(r, c - n)] : undefined;
+      if (dir === "up") return r + n <= maxR ? s.cells[cellKey(r + n, c)] : undefined;
+      return r - n >= box.r1 ? s.cells[cellKey(r - n, c)] : undefined;
+    };
+    const ops: GridOp[] = [];
+    const write = (r: number, c: number): void => {
+      const src = sourceAt(r, c);
+      const raw = src?.v || "";
+      const v = raw.startsWith("=") ? shiftFormulaCells(raw, s.name, box, dir) : raw;
+      const style = src?.style ? { ...src.style } : null;
+      const link = src?.link || null;
+      const note = src?.note || null;
+      const prev = s.cells[cellKey(r, c)];
+      const same = (v || "") === (prev?.v || "")
+        && JSON.stringify(style || null) === JSON.stringify(prev?.style || null)
+        && (link || "") === (prev?.link || "")
+        && (note || "") === (prev?.note || "");
+      if (same) return;
+      ops.push({ t: "set", sheet: s.id, r, c, v: v || null, style, link, note });
+    };
+    if (horizontal) {
+      const end = dir === "right" ? maxC + n : maxC;
+      for (let r = box.r1; r <= box.r2; r++) for (let c = box.c1; c <= end; c++) write(r, c);
+    } else {
+      const end = dir === "down" ? maxR + n : maxR;
+      for (let c = box.c1; c <= box.c2; c++) for (let r = box.r1; r <= end; r++) write(r, c);
+    }
+    for (const key of Object.keys(s.cells)) {
+      const cell = s.cells[key];
+      if (!cell?.v?.startsWith("=")) continue;
+      const [r, c] = key.split(",").map(Number);
+      if (moved(r, c)) continue;
+      const next = shiftFormulaCells(cell.v, s.name, box, dir);
+      if (next !== cell.v) ops.push({ t: "set", sheet: s.id, r, c, v: next });
+    }
+    if (ops.length) submit(ops);
+    formula.focus();
+  }
   const actions: Record<string, () => void> = {
     insrow: () => { const span = rowSpan(); structure("insrow", span.index, span.n); },
     insrowbelow: () => { const span = rowSpan(); structure("insrow", span.index + span.n, span.n); },
@@ -4349,6 +4408,10 @@ function mount(id: string, share: string): void {
     inscolright: () => { const span = colSpan(); structure("inscol", span.index + span.n, span.n); },
     delrow: () => { const span = rowSpan(); structure("delrow", span.index, span.n); },
     delcol: () => { const span = colSpan(); structure("delcol", span.index, span.n); },
+    "shift-left": () => shiftCells("left"),
+    "shift-up": () => shiftCells("up"),
+    "shift-right": () => shiftCells("right"),
+    "shift-down": () => shiftCells("down"),
     bold: () => setStyle({ b: !styleOf().b }),
     italic: () => setStyle({ i: !styleOf().i }),
     underline: () => setStyle({ u: !styleOf().u }),

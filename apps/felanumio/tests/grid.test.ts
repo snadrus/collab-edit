@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cycleRefAt, dateSerial, displayValue, evaluate, formulaDeps, shiftFormula, shiftFormulaStructure, type GridRead } from "../src/formula.ts";
+import { cycleRefAt, dateSerial, displayValue, evaluate, formulaDeps, shiftFormula, shiftFormulaCells, shiftFormulaStructure, type GridRead } from "../src/formula.ts";
 import { bookXlsx, defaultImportOptions, importBytes } from "../src/import.ts";
 import {
   type Book,
@@ -559,6 +559,11 @@ test("fill shifts relative refs and keeps absolute ones", () => {
   assert.equal(shiftFormulaStructure("=A1", "Sheet1", "row", 1, 1, false), "=A1");
   assert.equal(shiftFormulaStructure("=Sheet2!A2", "Sheet1", "row", 1, 1, false), "=Sheet2!A2");
   assert.equal(shiftFormulaStructure("=A2", "Sheet1", "row", 1, 1, true), "=#REF!");
+  const b1 = { r1: 0, c1: 1, r2: 0, c2: 1 };
+  assert.equal(shiftFormulaCells("=C1", "Sheet1", b1, "left"), "=B1");
+  assert.equal(shiftFormulaCells("=B1", "Sheet1", b1, "left"), "=#REF!");
+  assert.equal(shiftFormulaCells("=A1", "Sheet1", { r1: 0, c1: 0, r2: 0, c2: 0 }, "right"), "=B1");
+  assert.equal(shiftFormulaCells("=A3", "Sheet1", { r1: 1, c1: 0, r2: 1, c2: 0 }, "up"), "=A2");
   const deps = formulaDeps("=SUM(Sheet2!A1:A2)+B1");
   assert.equal(deps.length, 3);
   assert.equal(deps[0].sheet, "Sheet2");
