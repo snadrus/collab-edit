@@ -149,6 +149,8 @@ export interface Glyph {
   i: number;
   x: number;
   w: number;
+  /** Drawn height when an image hangs below its line. */
+  h?: number;
 }
 
 export interface CellBox {
@@ -371,7 +373,7 @@ function blockHeight(doc: Doc, from: number, to: number, base: number): number {
   for (let k = from; k < to; k++) {
     const st = doc.styles[k];
     if (!st) continue;
-    if (st.embed === "img") h = Math.max(h, imageExtent(st, k).h + 6);
+    if (st.embed === "img" && st.wp !== "wrap" && st.wp !== "break") h = Math.max(h, imageExtent(st, k).h + 6);
     else if (st.embed === "chart" || st.embed === "draw") h = Math.max(h, Math.max(80, st.ih || 150) + 6);
     else if (st.embed === "eq") h = Math.max(h, (parseEquation(st.label || "").h + parseEquation(st.label || "").d) * 16 + 10);
     else if (st.embed === "sig") h = Math.max(h, 32);
@@ -683,23 +685,48 @@ export function layoutDoc(doc: Doc, ctx: CanvasRenderingContext2D): Layout {
     const beforeLimit = PAGELESS ? Infinity : PAGE_H - MB - reserveFor(page, 0);
     if (beforePx && y + beforePx + lineH <= beforeLimit) y += beforePx;
 
+    let floatBottom = 0;
+    let floatRight = 0;
+    let floatPage = -1;
+    let pending: { i: number; w: number; h: number } | null = null;
+    const flowOf = (g: Measured): "inline" | "wrap" | "break" => {
+      if (g.ch !== EMBED) return "inline";
+      const st = doc.styles[g.i];
+      if (st?.embed !== "img") return "inline";
+      return st.wp === "wrap" || st.wp === "break" ? st.wp : "inline";
+    };
+    const slot = (first: boolean) => {
+      const at = lineBox(first);
+      const floated = page === floatPage && y < floatBottom - 1 && floatRight > at.x + 1;
+      const inset = floated ? floatRight - at.x : 0;
+      return { x: at.x, textX: at.x + inset, inner: Math.max(40, at.inner - inset), floated };
+    };
     const pushLine = (slice: Measured[], hard: boolean, endIndex: number, first: boolean) => {
       const ids = fnOf(slice);
+      const lead = pending;
+      pending = null;
       if (overflow(lineH, ids.length)) bump();
-      const at = lineBox(first);
+      if (lead) {
+        const at = lineBox(first);
+        floatRight = at.x + lead.w + 12;
+        floatBottom = y + lead.h;
+        floatPage = page;
+      }
+      const box = slot(first);
       const width = slice.reduce((s, g) => s + g.w, 0);
       let offset = 0;
       const align = para.align || "left";
-      if (align === "center") offset = Math.max(0, (at.inner - width) / 2);
-      else if (align === "right") offset = Math.max(0, at.inner - width);
+      if (!box.floated && align === "center") offset = Math.max(0, (box.inner - width) / 2);
+      else if (!box.floated && align === "right") offset = Math.max(0, box.inner - width);
       let extra = 0;
       let gaps = 0;
-      if (align === "justify" && !hard) {
+      if (!box.floated && align === "justify" && !hard) {
         for (const g of slice) if (g.ch === " ") gaps++;
-        if (gaps > 0 && width < at.inner) extra = (at.inner - width) / gaps;
+        if (gaps > 0 && width < box.inner) extra = (box.inner - width) / gaps;
       }
-      let x = at.x + offset;
+      let x = box.textX + offset;
       const placed: Glyph[] = [];
+      if (lead) placed.push({ i: lead.i, x: box.x, w: lead.w, h: lead.h });
       for (const g of slice) {
         const w = g.w + (g.ch === " " ? extra : 0);
         placed.push({ i: g.i, x, w });
@@ -707,7 +734,7 @@ export function layoutDoc(doc: Doc, ctx: CanvasRenderingContext2D): Layout {
       }
       lines.push({
         page,
-        x: at.x,
+        x: box.x,
         y,
         h: lineH,
         baseline: y + Math.round(sample.size * 1.05),
@@ -724,17 +751,59 @@ export function layoutDoc(doc: Doc, ctx: CanvasRenderingContext2D): Layout {
       takeNotes(ids);
       if (hard && afterPx) y += afterPx;
     };
+    const pushImageLine = (index: number, ext: { w: number; h: number }, hard: boolean, first: boolean) => {
+      if (overflow(ext.h + 8, 0)) bump();
+      const at = lineBox(first);
+      lines.push({
+        page,
+        x: at.x,
+        y,
+        h: ext.h + 8,
+        baseline: y + Math.min(ext.h, Math.round(sample.size * 1.05)),
+        start: index,
+        end: index + 1,
+        hard,
+        glyphs: [{ i: index, x: at.x, w: ext.w, h: ext.h }],
+        marker: hard ? marker : undefined,
+        markerX: origin(0).x + (para.ind || 0) * 36 + (para.lv || 0) * 18,
+        section: hard ? sectionMark() : undefined,
+      });
+      noteGutter(y, ext.h + 8);
+      y += ext.h + 8;
+    };
 
     if (!measured.length) pushLine([], true, breakAt + 1, true);
     else {
       let start = 0;
       let first = true;
       while (start < measured.length) {
-        const limit = lineBox(first).inner;
+        const mode = flowOf(measured[start]);
+        if (mode === "break" || mode === "wrap") {
+          const g = measured[start];
+          const ext = imageExtent(doc.styles[g.i], g.i);
+          const alone = start + 1 >= measured.length;
+          if (mode === "break") {
+            floatBottom = 0;
+            floatRight = 0;
+            floatPage = -1;
+            pending = null;
+            pushImageLine(g.i, ext, alone, first);
+          } else if (alone) {
+            pushImageLine(g.i, ext, true, first);
+          } else {
+            if (page === floatPage && y < floatBottom) y = floatBottom;
+            pending = { i: g.i, w: ext.w, h: ext.h };
+          }
+          if (mode === "break" || alone) first = false;
+          start++;
+          continue;
+        }
+        const room = slot(first).inner - (pending ? pending.w + 12 : 0);
+        const limit = Math.max(40, room);
         let width = 0;
         let end = start;
         let lastSpace = -1;
-        while (end < measured.length) {
+        while (end < measured.length && flowOf(measured[end]) === "inline") {
           const w = measured[end].w;
           if (width + w > limit && end > start) break;
           width += w;
@@ -743,7 +812,7 @@ export function layoutDoc(doc: Doc, ctx: CanvasRenderingContext2D): Layout {
           if (width > limit) break;
         }
         if (end === start) end = start + 1;
-        if (end < measured.length && lastSpace > start) end = lastSpace + 1;
+        if (end < measured.length && flowOf(measured[end]) === "inline" && lastSpace > start) end = lastSpace + 1;
         const slice = measured.slice(start, end);
         const hard = end >= measured.length;
         pushLine(slice, hard, hard ? breakAt + 1 : slice[slice.length - 1].i + 1, first);
@@ -801,6 +870,12 @@ export function markerHit(layout: Layout, page: number, x: number, y: number): n
 export function hitTest(doc: Doc, layout: Layout, page: number, x: number, y: number): number {
   const onPage = layout.lines.filter((ln) => ln.page === page);
   if (!onPage.length) return 0;
+  for (const ln of onPage) {
+    for (const g of ln.glyphs) {
+      if (!g.h) continue;
+      if (y >= ln.y && y <= ln.y + g.h + 2 && x >= g.x && x < g.x + g.w) return g.i;
+    }
+  }
   let line = onPage[0];
   for (const ln of onPage) if (y >= ln.y - 2) line = ln;
   if (line.table) {
@@ -970,7 +1045,7 @@ function drawImage(ctx: CanvasRenderingContext2D, doc: Doc, glyph: Glyph, line: 
   const st = doc.styles[glyph.i] || {};
   const ext = imageExtent(st, glyph.i);
   const w = Math.min(glyph.w, ext.w);
-  const h = Math.min(line.h - 4, ext.h);
+  const h = Math.min(glyph.h ?? line.h - 4, ext.h);
   const y = line.y + 2;
   const scale = Math.min(w / Math.max(1, ext.w), h / Math.max(1, ext.h));
   ctx.save();
@@ -1186,7 +1261,7 @@ export function imageBox(layout: Layout, index: number): { page: number; x: numb
   for (const line of layout.lines) {
     for (const g of line.glyphs) {
       if (g.i !== index) continue;
-      return { page: line.page, x: g.x, y: line.y + 2, w: Math.max(24, g.w), h: Math.max(24, line.h - 6) };
+      return { page: line.page, x: g.x, y: line.y + 2, w: Math.max(24, g.w), h: Math.max(24, g.h ?? line.h - 6) };
     }
   }
   return null;

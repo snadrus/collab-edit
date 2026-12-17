@@ -3253,6 +3253,39 @@ export class Editor {
     this.localDelta(this.patchIndices([index], { alt: alt.trim().slice(0, 200) || "Image" }), index);
   }
 
+  /** Inline, wrap text beside the image, or break so text starts below it. */
+  setImageWrap(index: number, mode: "inline" | "wrap" | "break"): void {
+    if (this.doc.styles[index]?.embed !== "img") return;
+    this.localDelta(this.patchIndices([index], { wp: mode === "inline" ? null : mode }), index);
+    if (this.screenReader) speak(mode === "wrap" ? "Wrap text" : mode === "break" ? "Break text" : "Inline");
+  }
+
+  imageFrames(): { wrap: string; x: number; y: number; w: number; h: number; lineH: number; textX: number; belowX: number }[] {
+    const lines = this.layout.lines;
+    const out: { wrap: string; x: number; y: number; w: number; h: number; lineH: number; textX: number; belowX: number }[] = [];
+    for (let n = 0; n < lines.length; n++) {
+      const line = lines[n];
+      for (const g of line.glyphs) {
+        if (this.doc.styles[g.i]?.embed !== "img") continue;
+        const drawn = g.h || line.h;
+        const text = line.glyphs.find((item) => item.i !== g.i) || lines[n + 1]?.glyphs[0];
+        const below = lines.find((item) => item.y >= line.y + drawn - 4 && item.glyphs.some((glyph) => glyph.i !== g.i));
+        const belowGlyph = below?.glyphs.find((glyph) => glyph.i !== g.i);
+        out.push({
+          wrap: this.doc.styles[g.i]?.wp || "inline",
+          x: g.x,
+          y: line.y,
+          w: g.w,
+          h: drawn,
+          lineH: line.h,
+          textX: text?.x ?? line.x,
+          belowX: belowGlyph?.x ?? -1,
+        });
+      }
+    }
+    return out;
+  }
+
   selectedImage(): number | null {
     const lo = Math.min(this.anchor, this.head);
     const hi = Math.max(this.anchor, this.head);
