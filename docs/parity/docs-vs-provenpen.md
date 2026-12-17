@@ -19,14 +19,14 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Format menu | 20 | 3 | 9 |
 | Tools menu | 5 | 4 | 5 |
 | Extensions and Help | 1 | 1 | 2 |
-| Toolbar | 6 | 3 | 0 |
+| Toolbar | 7 | 2 | 0 |
 | Context menu (right click) | 9 | 1 | 2 |
 | Keyboard shortcuts (Google help 179738) | 39 | 0 | 7 |
 | Comments, suggestions, mentions | 8 | 2 | 3 |
 | Version history and sharing | 6 | 2 | 3 |
 | Import and export | 3 | 1 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **156** | **27** | **47** |
+| **Total (230 rows)** | **157** | **26** | **47** |
 
 ## File menu
 
@@ -193,7 +193,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Google Docs feature | Status | Notes | Impact | Effort | Owner |
 |---|---|---|---|---|---|
 | Search the menus button | Partial | Alt+/ and Help menu; no toolbar button | L | S | collab-edit |
-| Undo / Redo / Print / Spell check buttons | Partial | Undo, redo, print present; no spell check button | L | S | collab-edit |
+| Undo / Redo / Print / Spell check buttons | Have | Undo, redo, and print, plus a toolbar Spelling button that opens the spelling dialog | L | - | collab-edit |
 | Zoom / Style / Font / Size / B I U / color / highlight | Have | Toolbar (public/index.html) | H | - | collab-edit |
 | Insert link / comment / image | Have | Toolbar buttons | H | - | collab-edit |
 | Align / line spacing / checklist / bullets / numbered / indent | Have | Toolbar buttons | H | - | collab-edit |
