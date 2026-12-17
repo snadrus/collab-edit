@@ -1015,6 +1015,7 @@ export interface PaintOpts {
   spell?: { start: number; end: number }[];
   invisibles?: boolean;
   suggest?: Record<string, string>;
+  lineNumbers?: boolean;
 }
 
 function paintExtras(ctx: CanvasRenderingContext2D, doc: Doc, line: LineBox, opts: PaintOpts | undefined): void {
@@ -1083,6 +1084,22 @@ function drawFootnoteMark(ctx: CanvasRenderingContext2D, doc: Doc, glyph: Glyph,
   ctx.fillStyle = "#1155cc";
   ctx.textBaseline = "alphabetic";
   ctx.fillText(String(n), glyph.x + 1, line.baseline - 6);
+}
+
+function paintLineNumbers(ctx: CanvasRenderingContext2D, layout: Layout, page: number): void {
+  let n = 0;
+  ctx.save();
+  ctx.font = `11px "Open Sans"`;
+  ctx.fillStyle = "#80868b";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "alphabetic";
+  const x = Math.max(12, ML - 8);
+  for (const line of layout.lines) {
+    if (line.page !== page || line.rule) continue;
+    n += 1;
+    ctx.fillText(String(n), x, line.baseline);
+  }
+  ctx.restore();
 }
 
 function paintMargin(ctx: CanvasRenderingContext2D, page: number, pages: number, kind: "header" | "footer"): void {
@@ -1220,6 +1237,7 @@ export function drawPage(
   ctx.textAlign = "left";
   paintMargin(ctx, page, layout.pages, "header");
   paintMargin(ctx, page, layout.pages, "footer");
+  if (opts?.lineNumbers) paintLineNumbers(ctx, layout, page);
   ctx.strokeStyle = "#dadce0";
   ctx.lineWidth = 1;
   for (const gutter of layout.gutters || []) {

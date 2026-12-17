@@ -765,6 +765,13 @@ function mountEditor(id: string, shareToken = ""): void {
       editor.render();
       syncView();
     },
+    "line-numbers": () => {
+      editor.lineNumbers = !editor.lineNumbers;
+      try { localStorage.setItem("fipen:line-numbers", editor.lineNumbers ? "1" : "0"); } catch { /* private mode */ }
+      editor.render();
+      syncView();
+      if (editor.screenReader) speak(editor.lineNumbers ? "Line numbers" : "Line numbers off");
+    },
     fullscreen: () => {
       if (document.fullscreenElement) void document.exitFullscreen();
       else void document.documentElement.requestFullscreen();
@@ -1456,6 +1463,7 @@ function mountEditor(id: string, shareToken = ""): void {
     set("ruler", showRuler);
     set("outline", showOutline);
     set("invisibles", editor.invisibles);
+    set("line-numbers", editor.lineNumbers);
     set("compact", document.body.classList.contains("compact"));
     set("pageless", currentPage().pageless);
     (document.querySelector("#ruler") as HTMLElement).classList.toggle("off", !showRuler);

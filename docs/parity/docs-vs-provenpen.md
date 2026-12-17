@@ -17,7 +17,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | View menu | 8 | 0 | 2 |
 | Insert menu | 24 | 2 | 4 |
 | Format menu | 20 | 3 | 9 |
-| Tools menu | 5 | 4 | 5 |
+| Tools menu | 6 | 4 | 4 |
 | Extensions and Help | 1 | 1 | 2 |
 | Toolbar | 7 | 2 | 0 |
 | Context menu (right click) | 9 | 1 | 2 |
@@ -26,7 +26,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Version history and sharing | 6 | 2 | 3 |
 | Import and export | 3 | 1 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **162** | **26** | **42** |
+| **Total (230 rows)** | **163** | **26** | **41** |
 
 ## File menu
 
@@ -169,7 +169,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Review suggested edits (accept/reject all) | Have | Tools > Review suggested edits, Accept all and Reject all | M | - | collab-edit |
 | Compare documents | Have | Tools > Compare versions (word diff) | L | - | collab-edit |
 | Citations sidebar | Partial | Insert > Citation exists; no sidebar | L | M | collab-edit |
-| Line numbers | Missing | Not offered | L | M | collab-edit |
+| Line numbers | Have | Tools > Line numbers paints a number in the left margin of each line, restarting on every page | L | - | collab-edit |
 | Linked objects | Missing | Not offered | L | L | collab-edit |
 | Dictionary (Ctrl+Shift+Y) | Have | Tools > Dictionary and Ctrl+Shift+Y | L | - | collab-edit |
 | Translate document | Missing | Not offered | L | M | collab-edit |
