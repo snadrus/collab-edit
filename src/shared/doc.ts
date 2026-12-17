@@ -78,6 +78,8 @@ export interface CharStyle {
   check?: true;
   /** Column count. Meaningful on a table-row break. */
   cols?: number;
+  /** Cell merges that start on this row: `col,colspan,rowspan` joined by `;`. */
+  mg?: string;
   /** Gap between text columns, in px. Absent means 18. */
   cg?: number;
   /** True hides the line between text columns. Absent draws it. */

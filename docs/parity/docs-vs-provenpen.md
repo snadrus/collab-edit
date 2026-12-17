@@ -16,17 +16,17 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Edit menu | 7 | 0 | 0 |
 | View menu | 8 | 0 | 2 |
 | Insert menu | 24 | 2 | 4 |
-| Format menu | 23 | 0 | 9 |
+| Format menu | 24 | 0 | 8 |
 | Tools menu | 6 | 4 | 4 |
 | Extensions and Help | 1 | 1 | 2 |
 | Toolbar | 7 | 2 | 0 |
-| Context menu (right click) | 9 | 1 | 2 |
+| Context menu (right click) | 10 | 0 | 2 |
 | Keyboard shortcuts (Google help 179738) | 43 | 0 | 3 |
 | Comments, suggestions, mentions | 8 | 2 | 3 |
 | Version history and sharing | 8 | 1 | 2 |
 | Import and export | 3 | 1 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **170** | **22** | **38** |
+| **Total (230 rows)** | **172** | **21** | **37** |
 
 ## File menu
 
@@ -147,7 +147,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Page orientation | Have | Page setup | L | - | collab-edit |
 | Table > Table properties (borders, cell padding, alignment, colors) | Have | Format > Table properties, the table tools bar, and the context menu set border width and color, cell padding, vertical alignment, and cell background for every row | M | - | collab-edit |
 | Table > Insert/delete row and column | Have | Table tools bar Add/Remove row/column (public/index.html:301) | H | - | collab-edit |
-| Table > Merge / unmerge cells | Missing | Not offered | M | M | collab-edit |
+| Table > Merge / unmerge cells | Have | Format > Merge cells joins the selection, or the cell to the right. Merge down extends the cell over the row below. Unmerge cells restores the grid. Text from covered cells moves into the origin cell | M | - | collab-edit |
 | Table > Sort table / distribute rows and columns | Missing | Not offered | L | M | collab-edit |
 | Image > Crop / Image options (recolor, transparency) | Missing | Resize and rotate handles only | L | M | collab-edit |
 | Image > Size & rotation | Have | Resize handles, Rotate 90 in context menu | M | - | collab-edit |
@@ -214,7 +214,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Spelling suggestions / Add to dictionary / Ignore | Have | Context menu on misspelled word | M | - | collab-edit |
 | Clear formatting | Have | Context menu | L | - | collab-edit |
 | Select all matching text | Missing | Not offered | L | S | collab-edit |
-| Table: insert/delete row and column, merge cells | Partial | Right-click or Shift+F10 in a table offers Add row, Remove row, Add column, and Remove column. Merge cells is not offered | M | M | collab-edit |
+| Table: insert/delete row and column, merge cells | Have | Right-click or Shift+F10 in a table offers Add row, Remove row, Add column, Remove column, Merge cells, Merge down, and Unmerge cells | M | - | collab-edit |
 | Image: alt text, rotate | Have | Context menu image items | M | - | collab-edit |
 | View more actions (smart chips, define, translate) | Missing | Not offered | L | M | collab-edit |
 | Open the context menu from keyboard (Shift+F10) | Have | editor.ts | M | - | collab-edit |

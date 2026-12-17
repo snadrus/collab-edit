@@ -151,7 +151,7 @@ These are not batched yet:
 - Font family and size in Grid
 - Pen image wrap modes
 - Pen indentation options (left, right, first line, hanging) — done. Format > Indentation options. `p2p/e2e/pen-indent-dialog.spec.ts`
-- Table properties and cell merge in Pen — table properties done. Format > Table properties sets border, padding, vertical alignment, and cell color. Cell merge is still missing. `p2p/e2e/pen-table-props.spec.ts`
+- Table properties and cell merge in Pen — done. Format > Table properties sets border, padding, vertical alignment, and cell color. Merge cells, Merge down, and Unmerge cells keep colspan and rowspan on the row. `p2p/e2e/pen-table-props.spec.ts`, `p2p/e2e/pen-cell-merge.spec.ts`
 - Pen grammar check
 - Document tabs
 - Comment assignment — done. A comment card can assign a person. Notifications are still missing. `p2p/e2e/pen-assign-comment.spec.ts`

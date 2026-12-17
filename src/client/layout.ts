@@ -7,6 +7,7 @@ import { DEFAULT_COL_GAP, columnGap, textColumns } from "../shared/section.ts";
 import { parseChart, parseStrokes } from "../shared/tools.ts";
 
 import { type PageSpec, normalizePage, DEFAULT_PAGE, fillPage } from "../shared/page.ts";
+import { parseMerges } from "../shared/table.ts";
 import { fontFamilyCss } from "./fonts.ts";
 
 export let PAGE_W = DEFAULT_PAGE.w;
@@ -155,6 +156,10 @@ export interface CellBox {
   w: number;
   start: number;
   end: number;
+  /** How many rows this cell covers, including its own. */
+  rs?: number;
+  /** Painted by a merge that started on an earlier row. */
+  cover?: true;
 }
 
 export interface LineBox {
@@ -416,6 +421,7 @@ export function layoutDoc(doc: Doc, ctx: CanvasRenderingContext2D): Layout {
   const colBottoms: number[] = [];
   let colGap = DEFAULT_COL_GAP;
   let colLine = true;
+  let spanCarry: { col: number; cs: number; left: number; start: number; end: number }[] = [];
 
   const notesOf: number[][] = [];
   const noteList = (p: number) => {
@@ -526,6 +532,7 @@ export function layoutDoc(doc: Doc, ctx: CanvasRenderingContext2D): Layout {
     const para = paragraphStyle(doc, i);
     const heading = headingOf(doc, breakAt);
     const hardCh = doc.text[breakAt];
+    if (hardCh !== ROW) spanCarry = [];
     const sample = fontString(doc, i < breakAt ? i : breakAt);
     const mul = para.lh && para.lh > 0 ? para.lh : 1.15;
     const lineH = blockHeight(doc, i, breakAt, Math.max(18, Math.round(sample.size * mul * 1.2)));
@@ -625,9 +632,35 @@ export function layoutDoc(doc: Doc, ctx: CanvasRenderingContext2D): Layout {
       const bc = para.bc || "#bdbdbd";
       const bg = para.bg || undefined;
       const va = para.va === "middle" || para.va === "bottom" ? para.va : "top";
-      segments.slice(0, cols).forEach((part, ci) => {
+      const origin = new Map<number, { cs: number; rs: number }>();
+      for (const merge of parseMerges(para.mg)) {
+        origin.set(merge.col, merge);
+        for (let k = 1; k < merge.cs; k++) origin.set(merge.col + k, { cs: 0, rs: 0 });
+      }
+      const placed: { col: number; cs: number; rs: number; start: number; end: number }[] = [];
+      const limit = Math.min(cols, segments.length);
+      let ci = 0;
+      while (ci < limit) {
+        const mine = origin.get(ci);
+        if (mine && mine.cs === 0) {
+          ci++;
+          continue;
+        }
+        const carried = spanCarry.find((span) => ci >= span.col && ci < span.col + span.cs);
+        if (carried && !mine) {
+          if (ci === carried.col) {
+            cells.push({ x: ML + ci * cellW, w: cellW * carried.cs, start: carried.start, end: carried.end, cover: true });
+          }
+          ci++;
+          continue;
+        }
+        const part = segments[ci];
+        if (!part) break;
+        const cs = mine && mine.cs > 1 ? Math.min(mine.cs, limit - ci) : 1;
         const x = ML + ci * cellW;
-        cells.push({ x, w: cellW, start: part.from, end: part.to });
+        const rs = mine && mine.rs > 1 ? mine.rs : undefined;
+        cells.push({ x, w: cellW * cs, start: part.from, end: part.to, rs });
+        if (rs) placed.push({ col: ci, cs, rs, start: part.from, end: part.to });
         const measured = measureRun(ctx, doc, part.from, part.to);
         let gx = x + pad;
         for (const g of measured) {
@@ -635,7 +668,10 @@ export function layoutDoc(doc: Doc, ctx: CanvasRenderingContext2D): Layout {
           glyphs.push({ i: g.i, x: gx, w: g.w });
           gx += g.w;
         }
-      });
+        ci += cs;
+      }
+      spanCarry = spanCarry.map((span) => ({ ...span, left: span.left - 1 })).filter((span) => span.left > 0);
+      for (const item of placed) spanCarry.push({ col: item.col, cs: item.cs, left: item.rs - 1, start: item.start, end: item.end });
       place(glyphs, true, breakAt + 1, rowH, false, { cols, cells, bw, bc, pad, bg, va });
       i = breakAt + 1;
       continue;
@@ -1229,6 +1265,22 @@ function drawSketch(ctx: CanvasRenderingContext2D, doc: Doc, glyph: Glyph, line:
   ctx.restore();
 }
 
+function mergedHeight(layout: Layout, line: LineBox, rs: number): number {
+  if (rs <= 1) return line.h;
+  let h = line.h;
+  let y = line.y + line.h;
+  let seen = 1;
+  for (const other of layout.lines) {
+    if (other.y < y - 1) continue;
+    if (Math.abs(other.y - y) > 1.5 || !other.table) break;
+    h += other.h;
+    y = other.y + other.h;
+    seen++;
+    if (seen >= rs) break;
+  }
+  return h;
+}
+
 export function drawPage(
   ctx: CanvasRenderingContext2D,
   doc: Doc,
@@ -1271,13 +1323,19 @@ export function drawPage(
     if (line.table) {
       if (line.table.bg) {
         ctx.fillStyle = line.table.bg;
-        for (const cell of line.table.cells) ctx.fillRect(cell.x, line.y, cell.w, line.h);
+        for (const cell of line.table.cells) {
+          if (cell.cover) continue;
+          ctx.fillRect(cell.x, line.y, cell.w, mergedHeight(layout, line, cell.rs || 1));
+        }
       }
       const bw = line.table.bw ?? 1;
       if (bw > 0) {
         ctx.strokeStyle = line.table.bc || "#bdbdbd";
         ctx.lineWidth = bw;
-        for (const cell of line.table.cells) ctx.strokeRect(cell.x + 0.5, line.y + 0.5, cell.w, line.h);
+        for (const cell of line.table.cells) {
+          if (cell.cover) continue;
+          ctx.strokeRect(cell.x + 0.5, line.y + 0.5, cell.w, mergedHeight(layout, line, cell.rs || 1));
+        }
       }
     }
     for (const range of ranges) {
@@ -1331,7 +1389,10 @@ export function drawPage(
       ctx.save();
       ctx.beginPath();
       const inset = Math.min(3, line.table?.pad ?? 8);
-      for (const cell of clipCells) ctx.rect(cell.x + inset, line.y + Math.min(2, inset), Math.max(0, cell.w - inset * 2), Math.max(0, line.h - Math.min(4, inset * 2)));
+      for (const cell of clipCells) {
+        if (cell.cover) continue;
+        ctx.rect(cell.x + inset, line.y + Math.min(2, inset), Math.max(0, cell.w - inset * 2), Math.max(0, line.h - Math.min(4, inset * 2)));
+      }
       ctx.clip();
     }
     let runStart = 0;

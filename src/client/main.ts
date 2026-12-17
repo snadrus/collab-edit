@@ -391,6 +391,11 @@ function mountEditor(id: string, shareToken = ""): void {
     lineBoxes: () => editor.lineBoxes(),
     tableLooks: () => editor.tableLooks(),
     tableFrame: () => editor.tableFrame(),
+    tableMerges: () => editor.tableMerges(),
+    tableCells: () => editor.tableCells(),
+    mergeCells: () => editor.mergeCells(),
+    mergeDown: () => editor.mergeDown(),
+    unmergeCells: () => editor.unmergeCells(),
     nameVersion: (label: string) =>
       new Promise<number>((resolve) => {
         nameWait = resolve;
@@ -865,6 +870,9 @@ function mountEditor(id: string, shareToken = ""): void {
     outdent: () => editor.indent(-1),
     "indent-options": () => openIndentation(),
     "table-props": () => openTableProps(),
+    "merge-cells": () => mergeCells(),
+    "merge-down": () => mergeDown(),
+    "unmerge-cells": () => unmergeCells(),
     bold: () => editor.toggleMark("b"),
     italic: () => editor.toggleMark("i"),
     underline: () => editor.toggleMark("u"),
@@ -2187,6 +2195,21 @@ function mountEditor(id: string, shareToken = ""): void {
     window.setTimeout(() => (wrap.querySelector("#indent-left") as HTMLInputElement).focus(), 0);
   }
 
+  function mergeCells(): void {
+    if (editor.mergeCells()) speak("Cells merged");
+    else { toast("Select cells to merge"); speak("Select cells to merge"); }
+  }
+
+  function mergeDown(): void {
+    if (editor.mergeDown()) speak("Cells merged");
+    else { toast("No cell below"); speak("No cell below"); }
+  }
+
+  function unmergeCells(): void {
+    if (editor.unmergeCells()) speak("Cells unmerged");
+    else { toast("No merged cells"); speak("No merged cells"); }
+  }
+
   function openTableProps(): void {
     if (!editor.inTable()) {
       toast("Click inside a table first");
@@ -2225,6 +2248,9 @@ function mountEditor(id: string, shareToken = ""): void {
   }
 
   document.querySelector("#table-props")?.addEventListener("click", () => openTableProps());
+  document.querySelector("#cell-merge")?.addEventListener("click", () => mergeCells());
+  document.querySelector("#cell-merge-down")?.addEventListener("click", () => mergeDown());
+  document.querySelector("#cell-unmerge")?.addEventListener("click", () => unmergeCells());
 
   function openColumnOptions(): void {
     const cur = editor.columnFrame();
@@ -2868,6 +2894,9 @@ function mountEditor(id: string, shareToken = ""): void {
       addCtx(menu, "Remove row", () => editor.removeRow());
       addCtx(menu, "Add column", () => editor.addColumn());
       addCtx(menu, "Remove column", () => editor.removeColumn());
+      addCtx(menu, "Merge cells", () => mergeCells());
+      addCtx(menu, "Merge down", () => mergeDown());
+      addCtx(menu, "Unmerge cells", () => unmergeCells());
       addCtx(menu, "Table properties", () => openTableProps());
     }
     addCtx(menu, "Comment", () => chrome.openComment());
