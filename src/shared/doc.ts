@@ -53,6 +53,8 @@ export interface CharStyle {
   alt?: string;
   /** Image rotation in degrees. */
   rot?: number;
+  /** How text sits around an image. Absent means inline. */
+  wp?: "wrap" | "break";
   /** Wallet address of a person chip (ProvenPerson id). */
   addr?: string;
   /** PieceCID of the unsigned document this signature commits to. */

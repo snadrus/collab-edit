@@ -450,6 +450,7 @@ function mountEditor(id: string, shareToken = ""): void {
     insertEquation: (src: string) => editor.insertEquation(src),
     insertImage: (src: string, alt: string, w: number, h: number) => editor.insertImage(src, alt, w, h),
     setImageRotation: (index: number, rot: number) => editor.setImageRotation(index, rot),
+    imageFrames: () => editor.imageFrames(),
     role: () => editor.role,
     insertCitation: (author: string, year: string, title: string) => editor.insertCitation(author, year, title),
     insertChart: (label: string) => editor.insertChart(label),
@@ -2883,6 +2884,9 @@ function mountEditor(id: string, shareToken = ""): void {
     if (style.embed === "img") {
       addCtx(menu, "Alt text", () => openAlt(index));
       addCtx(menu, "Rotate 90°", () => editor.setImageRotation(index, ((style.rot || 0) + 90) % 360));
+      addCtx(menu, "Inline", () => editor.setImageWrap(index, "inline"));
+      addCtx(menu, "Wrap text", () => editor.setImageWrap(index, "wrap"));
+      addCtx(menu, "Break text", () => editor.setImageWrap(index, "break"));
     }
     if (style.embed === "eq") addCtx(menu, "Edit equation", () => openEquation(index));
     if (editor.paraAt(index).list === "numbered") {
