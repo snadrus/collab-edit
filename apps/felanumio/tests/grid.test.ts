@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { displayValue, evaluate, formulaDeps, shiftFormula, type GridRead } from "../src/formula.ts";
+import { bookXlsx, defaultImportOptions, importBytes } from "../src/import.ts";
 import {
   type Book,
   type GridDelta,
@@ -114,6 +115,127 @@ test("lookup, text, dates, and logic functions", () => {
   assert.ok(today > 40000);
   assert.equal(displayValue(evaluate(grid, "Sheet1", "02134")), "02134");
   assert.equal(displayValue(evaluate(grid, "Sheet1", "'=1+1 formula-looking")), "=1+1 formula-looking");
+});
+
+test("grid function pack: aggregates, logic, rounding, text, dates, and lookup", () => {
+  let book = emptyBook();
+  const colA = ["1", "2", "3", "4"];
+  const colB = ["x", "y", "x", "y"];
+  colA.forEach((v, r) => {
+    book = put(book, "Sheet1", r, 0, v);
+  });
+  colB.forEach((v, r) => {
+    book = put(book, "Sheet1", r, 1, v);
+  });
+  book = put(book, "Sheet1", 5, 0, "a");
+  book = put(book, "Sheet1", 5, 1, "b");
+  book = put(book, "Sheet1", 6, 0, "10");
+  book = put(book, "Sheet1", 6, 1, "20");
+  const grid = read(book);
+  const show = (raw: string) => displayValue(evaluate(grid, "Sheet1", raw));
+  assert.equal(show('=SUMIFS(A1:A4,B1:B4,"x",A1:A4,">1")'), "3");
+  assert.equal(show('=COUNTIFS(B1:B4,"y")'), "2");
+  assert.equal(show('=AVERAGEIF(B1:B4,"x",A1:A4)'), "2");
+  assert.equal(show('=AVERAGEIFS(A1:A4,B1:B4,"x")'), "2");
+  assert.equal(show('=MAXIFS(A1:A4,B1:B4,"y")'), "4");
+  assert.equal(show('=MINIFS(A1:A4,B1:B4,"y")'), "2");
+  assert.equal(show('=COUNTIF(B1:B4,"x*")'), "2");
+  assert.equal(show('=COUNTIF(B1:B4,"<>x")'), "2");
+  assert.equal(show('=IFS(A1>3,"big",A1>0,"small")'), "small");
+  assert.equal(show('=SWITCH(2,1,"a",2,"b","z")'), "b");
+  assert.equal(show('=IFNA(MATCH(9,A1:A4,0),"none")'), "none");
+  assert.equal(show("=ISBLANK(Z99)"), "TRUE");
+  assert.equal(show("=XOR(TRUE,FALSE)"), "TRUE");
+  assert.equal(show("=XOR(TRUE,TRUE)"), "FALSE");
+  assert.equal(show("=ISNUMBER(A1)"), "TRUE");
+  assert.equal(show("=ISTEXT(B1)"), "TRUE");
+  assert.equal(show("=ISERROR(1/0)"), "TRUE");
+  assert.equal(show("=ISNA(MATCH(9,A1:A4,0))"), "TRUE");
+  assert.equal(show("=ISNA(1/0)"), "FALSE");
+  assert.equal(show("=ROUNDUP(1.21,1)"), "1.3");
+  assert.equal(show("=ROUNDDOWN(-1.29,1)"), "-1.2");
+  assert.equal(show("=CEILING(7,5)"), "10");
+  assert.equal(show("=FLOOR(7,5)"), "5");
+  assert.equal(show("=TRUNC(-1.29,1)"), "-1.2");
+  assert.equal(show('=PROPER("ann lee")'), "Ann Lee");
+  assert.equal(show('=SUBSTITUTE("a-b-c","-","+")'), "a+b+c");
+  assert.equal(show('=SUBSTITUTE("a-b-c","-","+",1)'), "a+b-c");
+  assert.equal(show('=REPLACE("abcd",2,2,"XY")'), "aXYd");
+  assert.equal(show('=FIND("b","abc")'), "2");
+  assert.equal(show('=SEARCH("B","abc")'), "2");
+  assert.equal(show('=VALUE("12")+1'), "13");
+  assert.equal(show('=REPT("ab",3)'), "ababab");
+  assert.equal(show('=EXACT("A","a")'), "FALSE");
+  assert.equal(show('=EXACT("A","A")'), "TRUE");
+  assert.equal(show('=TEXTJOIN(",",TRUE,A1:A3)'), "1,2,3");
+  assert.equal(show("=YEAR(DATE(2026,12,17))"), "2026");
+  assert.equal(show("=MONTH(DATE(2026,12,17))"), "12");
+  assert.equal(show("=DAY(DATE(2026,12,17))"), "17");
+  assert.equal(show("=WEEKDAY(DATE(2026,12,17))"), "5");
+  assert.equal(show("=HOUR(0.5)"), "12");
+  assert.equal(show("=MINUTE(0.5)"), "0");
+  assert.equal(show("=SECOND(0.5)"), "0");
+  assert.equal(show("=EDATE(DATE(2026,1,31),1)"), "2026-02-28");
+  assert.equal(show("=EOMONTH(DATE(2026,2,10),0)"), "2026-02-28");
+  assert.equal(show("=EOMONTH(DATE(2024,1,15),1)"), "2024-02-29");
+  assert.equal(show('=XLOOKUP("y",B1:B4,A1:A4,"none")'), "2");
+  assert.equal(show('=XLOOKUP("q",B1:B4,A1:A4,"none")'), "none");
+  assert.equal(show('=HLOOKUP("b",A6:B7,2,FALSE)'), "20");
+  assert.equal(show('=CHOOSE(2,"a","b")'), "b");
+});
+
+test("new function names round-trip through xlsx", () => {
+  let book = emptyBook();
+  const formulas = [
+    '=SUMIFS(A1:A4,B1:B4,"x",A1:A4,">1")',
+    '=COUNTIFS(B1:B4,"y")',
+    '=AVERAGEIF(B1:B4,"x",A1:A4)',
+    '=AVERAGEIFS(A1:A4,B1:B4,"x")',
+    '=MAXIFS(A1:A4,B1:B4,"y")',
+    '=MINIFS(A1:A4,B1:B4,"y")',
+    '=IFS(A1>3,"big",A1>0,"small")',
+    '=SWITCH(2,1,"a",2,"b","z")',
+    '=IFNA(MATCH(9,A1:A4,0),"none")',
+    "=XOR(1,0)",
+    "=ISBLANK(Z99)",
+    "=ISNUMBER(A1)",
+    "=ISTEXT(B1)",
+    "=ISERROR(1/0)",
+    "=ISNA(1)",
+    "=ROUNDUP(1.21,1)",
+    "=ROUNDDOWN(-1.29,1)",
+    "=CEILING(7,5)",
+    "=FLOOR(7,5)",
+    "=TRUNC(1.9)",
+    '=PROPER("ann lee")',
+    '=SUBSTITUTE("a-b-c","-","+")',
+    '=REPLACE("abcd",2,2,"X")',
+    '=FIND("b","abc")',
+    '=SEARCH("B","abc")',
+    '=VALUE("12")',
+    '=REPT("ab",2)',
+    '=EXACT("A","a")',
+    '=TEXTJOIN(",",TRUE,A1:A3)',
+    "=YEAR(DATE(2026,12,17))",
+    "=MONTH(DATE(2026,12,17))",
+    "=DAY(DATE(2026,12,17))",
+    "=WEEKDAY(DATE(2026,12,17))",
+    "=HOUR(NOW())",
+    "=MINUTE(NOW())",
+    "=SECOND(NOW())",
+    "=EDATE(DATE(2026,1,31),1)",
+    "=EOMONTH(DATE(2026,2,10),0)",
+    '=XLOOKUP("y",B1:B4,A1:A4,"none")',
+    '=HLOOKUP("a",A1:C2,2,FALSE)',
+    '=CHOOSE(2,"a","b")',
+  ];
+  formulas.forEach((v, i) => {
+    book = put(book, "Sheet1", i, 2, v);
+  });
+  const again = importBytes("pack.xlsx", bookXlsx(book), defaultImportOptions(), ["s1"]);
+  formulas.forEach((v, i) => {
+    assert.equal(again.sheets[0].cells[cellKey(i, 2)]?.v, v, v);
+  });
 });
 
 test("a bulk load converges with a concurrent edit", () => {

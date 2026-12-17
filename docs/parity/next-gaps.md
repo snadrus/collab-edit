@@ -23,7 +23,7 @@ How to work each batch:
 5. **Grid cell context menu.** Right-click on a cell, or Shift+F10 / the context-menu key, opens a menu with Cut, Copy, Paste, Insert row above/below, Insert column left/right, Delete row, Delete column and Comment. It reuses the phone bottom-sheet style on touch.
    - Acceptance (e2e): right-click B2 and pick "Insert row above". The old B2 value is now in B3. Shift+F10 opens the same menu. Escape closes it and focus returns to the grid.
 
-## Batch 2: Grid function pack (about 2.5h)
+## Batch 2: Grid function pack (about 2.5h) — done
 
 1. **Conditional aggregates.** SUMIFS, COUNTIFS, AVERAGEIF, AVERAGEIFS, MAXIFS and MINIFS, using the existing COUNTIF/SUMIF criteria parser (`">5"`, `"<>x"`, wildcards).
    - Acceptance (unit, apps/felanumio/tests/grid.test.ts): A1:A4 = 1,2,3,4 and B1:B4 = x,y,x,y. `=SUMIFS(A1:A4,B1:B4,"x",A1:A4,">1")` = 3, `=COUNTIFS(B1:B4,"y")` = 2, `=AVERAGEIF(B1:B4,"x",A1:A4)` = 2, `=MAXIFS(A1:A4,B1:B4,"y")` = 4.
