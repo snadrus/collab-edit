@@ -87,6 +87,7 @@ export class Editor {
   anchor = 0;
   head = 0;
   private navChord: "next" | "prev" | null = null;
+  private selectNoneArmed = false;
   remotes = new Map<string, RemoteCaret>();
   typing: CharStyle = {};
   color: string;
@@ -545,6 +546,10 @@ export class Editor {
     }
     this.paint();
     return problem;
+  }
+
+  selectNone(): void {
+    this.setSelection(this.head, this.head);
   }
 
   selectAll(): void {
@@ -1320,6 +1325,7 @@ export class Editor {
       return;
     }
     if (e.isComposing || this.composing) return;
+    if (this.takeSelectNone(e)) return;
     if (this.takeNavChord(e)) return;
     if (this.atMark != null && this.hooks.atKey?.(e)) {
       e.preventDefault();
@@ -2376,7 +2382,14 @@ export class Editor {
     }
     if (meta && e.altKey && !e.shiftKey && (key === "n" || key === "p")) {
       e.preventDefault();
+      this.selectNoneArmed = false;
       this.navChord = key === "n" ? "next" : "prev";
+      return true;
+    }
+    if (meta && e.altKey && !e.shiftKey && key === "u") {
+      e.preventDefault();
+      this.navChord = null;
+      this.selectNoneArmed = true;
       return true;
     }
     if (meta && !e.altKey && !e.shiftKey && (code === "Quote" || code === "Semicolon")) {
@@ -2635,6 +2648,16 @@ export class Editor {
       return true;
     }
     return false;
+  }
+
+  private takeSelectNone(e: KeyboardEvent): boolean {
+    if (!this.selectNoneArmed) return false;
+    const plainA = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "a";
+    this.selectNoneArmed = false;
+    if (!plainA) return false;
+    e.preventDefault();
+    this.selectNone();
+    return true;
   }
 
   private takeNavChord(e: KeyboardEvent): boolean {

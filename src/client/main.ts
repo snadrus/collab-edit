@@ -797,6 +797,7 @@ function mountEditor(id: string, shareToken = ""): void {
       }
     },
     "select-all": () => editor.selectAll(),
+    "select-none": () => editor.selectNone(),
     "zoom-in": () => applyZoom(nextZoom(zoom, 1)),
     "zoom-out": () => applyZoom(nextZoom(zoom, -1)),
     "zoom-100": () => applyZoom(1),
