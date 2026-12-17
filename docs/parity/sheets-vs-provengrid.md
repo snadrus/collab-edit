@@ -26,8 +26,8 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 9 | 3 | 7 |
 | Comments, notes, version history, sharing | 4 | 2 | 6 |
 | Import and export | 4 | 1 | 1 |
-| Offline, mobile web, accessibility | 2 | 1 | 5 |
-| **Total (238 rows)** | **68** | **43** | **127** |
+| Offline, mobile web, accessibility | 4 | 2 | 2 |
+| **Total (238 rows)** | **70** | **44** | **124** |
 
 ## File menu
 
@@ -338,6 +338,6 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Mobile web: menus | Have | Bottom-sheet menus, toolbar overflow | M | - | collab-edit |
 | Mobile web: drag to select a range / fill handle by touch | Missing | Touch pointer is treated as tap or scroll (client.ts:1023-1099); no range drag | M | M | collab-edit |
 | Mobile web: pinch zoom | Missing | No zoom | L | M | collab-edit |
-| Screen reader: grid role, cell announcements | Missing | Canvas grid; about 6 aria attributes in the HTML and 4 in client.ts; no grid role | H | L | collab-edit |
-| Live region for active cell address and value | Missing | No aria-live | H | M | collab-edit |
-| Keyboard-only use of menus | Missing | Click only; no access keys or arrow navigation | M | S | collab-edit |
+| Screen reader: grid role, cell announcements | Partial | The grid stage has role=grid and a live region names the active cell. Canvas cells are not exposed one by one | H | L | collab-edit |
+| Live region for active cell address and value | Have | aria-live polite region says the address and the value, such as B1, 7 | H | - | collab-edit |
+| Keyboard-only use of menus | Have | Arrow keys move through an open menu, Enter runs the item, Escape closes it | M | - | collab-edit |

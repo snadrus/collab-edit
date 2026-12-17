@@ -865,12 +865,23 @@ function mount(id: string, share: string): void {
     if (top + height > window.innerHeight - 8) top = Math.max(8, rect.top - height - 4);
     pop.style.top = top + "px";
   }
+  let announced = "";
+  function announceCell(): void {
+    const live = document.querySelector("#grid-live");
+    if (!live) return;
+    const value = shown(sheet(), head.r, head.c);
+    const text = indexToCol(head.c) + (head.r + 1) + ", " + (value || "blank");
+    if (text === announced) return;
+    announced = text;
+    live.textContent = text;
+  }
   function paint(): void {
     paintGrid();
     paintTabs();
     paintChart();
     paintThreads();
     paintFilters();
+    announceCell();
     (window as unknown as { __sheet: unknown }).__sheet = api;
   }
 
