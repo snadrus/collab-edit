@@ -61,6 +61,10 @@ export interface CharStyle {
   /** Line-spacing multiple. Absent means 1.15. */
   lh?: number;
   ind?: number;
+  /** Right indent, in points. */
+  ir?: number;
+  /** First-line offset, in points. Negative is a hanging indent. */
+  fi?: number;
   hr?: true;
   check?: true;
   /** Column count. Meaningful on a table-row break. */

@@ -150,6 +150,7 @@ These are not batched yet:
 - Protected and named ranges
 - Font family and size in Grid
 - Pen image wrap modes
+- Pen indentation options (left, right, first line, hanging) — done. Format > Indentation options. `p2p/e2e/pen-indent-dialog.spec.ts`
 - Table properties and cell merge in Pen (right-click can add or remove a row or column; merge is still missing)
 - Pen grammar check
 - Document tabs

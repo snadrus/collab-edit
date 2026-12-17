@@ -16,7 +16,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Edit menu | 7 | 0 | 0 |
 | View menu | 8 | 0 | 2 |
 | Insert menu | 23 | 2 | 5 |
-| Format menu | 18 | 4 | 10 |
+| Format menu | 19 | 3 | 10 |
 | Tools menu | 5 | 4 | 5 |
 | Extensions and Help | 1 | 1 | 2 |
 | Toolbar | 6 | 3 | 0 |
@@ -26,7 +26,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Version history and sharing | 5 | 3 | 3 |
 | Import and export | 2 | 2 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **151** | **30** | **49** |
+| **Total (230 rows)** | **152** | **29** | **49** |
 
 ## File menu
 
@@ -136,7 +136,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Paragraph styles > Heading 1-6 | Have | Format menu, Ctrl+Alt+1-6 | H | - | collab-edit |
 | Paragraph styles > Update style to match / save as default | Missing | Styles are fixed | L | M | collab-edit |
 | Align left / center / right / justified | Have | Toolbar and Ctrl+Shift+L/E/R/J | H | - | collab-edit |
-| Indentation options (left/right/first line/hanging) | Partial | Increase/decrease indent and ruler; no indentation dialog | M | M | collab-edit |
+| Indentation options (left/right/first line/hanging) | Have | Format > Indentation options sets a left indent in half-inch steps, a right indent, and a first-line or hanging indent | M | - | collab-edit |
 | Line & paragraph spacing presets | Have | Toolbar spacing 1/1.15/1.5/2/custom | M | - | collab-edit |
 | Add space before / after paragraph | Partial | Custom spacing dialog; no one-click add/remove | L | S | collab-edit |
 | Keep with next / keep lines together / prevent single lines | Missing | Not offered | L | M | collab-edit |

@@ -490,7 +490,7 @@ export class Editor {
   clearFormatting(): void {
     const wipe: Attrs = { b: null, i: null, u: null, strike: null, sup: null, sub: null, sc: null, font: null, size: null, color: null, hl: null, link: null };
     if (this.anchor !== this.head) this.applyText(wipe);
-    this.setParagraph({ h: "normal", align: "left", list: null, lv: null, ls: null, lh: null, sb: null, sa: null, ind: null, hr: null, check: null });
+    this.setParagraph({ h: "normal", align: "left", list: null, lv: null, ls: null, lh: null, sb: null, sa: null, ind: null, ir: null, fi: null, hr: null, check: null });
     this.typing = {};
   }
 
@@ -1755,6 +1755,8 @@ export class Editor {
     if (para.list) attrs.list = para.list;
     if (para.lv) attrs.lv = para.lv;
     if (para.ind) attrs.ind = para.ind;
+    if (para.ir) attrs.ir = para.ir;
+    if (para.fi) attrs.fi = para.fi;
     if (para.lh) attrs.lh = para.lh;
     if (para.sb != null) attrs.sb = para.sb;
     if (para.sa != null) attrs.sa = para.sa;
@@ -2175,6 +2177,28 @@ export class Editor {
       return;
     }
     this.setParagraph({ ind: Math.max(0, Math.min(8, (para.ind || 0) + dir)) });
+  }
+
+  /** Left is half-inch steps (the ruler). Right and the special offset are points. */
+  setIndentation(leftIn: number, rightIn: number, special: "none" | "first" | "hanging", byIn: number): void {
+    const steps = Math.max(0, Math.min(8, Math.round((Number.isFinite(leftIn) ? leftIn : 0) / 0.5)));
+    const rightPt = Math.max(0, Math.min(432, (Number.isFinite(rightIn) ? rightIn : 0) * 72));
+    const byPt = Math.max(0, Math.min(432, (Number.isFinite(byIn) ? byIn : 0) * 72));
+    const fi = special === "none" || byPt === 0 ? null : Math.round(special === "hanging" ? -byPt : byPt);
+    this.setParagraph({
+      ind: steps || null,
+      ir: rightPt > 0 ? Math.round(rightPt) : null,
+      fi,
+    });
+    if (this.screenReader) speak(special === "hanging" ? "Hanging indent" : special === "first" ? "First line indent" : "Indentation");
+  }
+
+  /** Laid-out line positions, for tests. */
+  lineBoxes(): { x: number; right: number }[] {
+    return this.layout.lines.map((line) => {
+      const last = line.glyphs[line.glyphs.length - 1];
+      return { x: line.x, right: last ? last.x + last.w : line.x };
+    });
   }
 
   setLineSpacing(lh: number): void {

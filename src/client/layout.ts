@@ -521,8 +521,16 @@ export function layoutDoc(doc: Doc, ctx: CanvasRenderingContext2D): Layout {
       colBottoms.length = 0;
       arm(i);
     }
-    const indent = (para.ind || 0) * 36 + (para.list ? 26 : 0) + (para.lv || 0) * 18;
-    const inner = hardCh === ROW ? Math.max(40, contentWidth() - indent) : origin(indent).inner;
+    const leftPx = (para.ind || 0) * 36 + (para.list ? 26 : 0) + (para.lv || 0) * 18;
+    const rightPx = Math.max(0, ptPx(para.ir || 0));
+    const specialPx = ptPx(para.fi || 0);
+    const indent = leftPx;
+    const lineBox = (first: boolean) => {
+      const lineIndent = Math.max(0, leftPx + (first ? specialPx : 0));
+      const at = origin(lineIndent);
+      at.inner = Math.max(40, at.inner - rightPx);
+      return at;
+    };
 
     let marker: string | undefined;
     if (para.list === "bullet") {
@@ -617,10 +625,10 @@ export function layoutDoc(doc: Doc, ctx: CanvasRenderingContext2D): Layout {
     const beforeLimit = PAGELESS ? Infinity : PAGE_H - MB - reserveFor(page, 0);
     if (beforePx && y + beforePx + lineH <= beforeLimit) y += beforePx;
 
-    const pushLine = (slice: Measured[], hard: boolean, endIndex: number) => {
+    const pushLine = (slice: Measured[], hard: boolean, endIndex: number, first: boolean) => {
       const ids = fnOf(slice);
       if (overflow(lineH, ids.length)) bump();
-      const at = origin(indent);
+      const at = lineBox(first);
       const width = slice.reduce((s, g) => s + g.w, 0);
       let offset = 0;
       const align = para.align || "left";
@@ -659,26 +667,29 @@ export function layoutDoc(doc: Doc, ctx: CanvasRenderingContext2D): Layout {
       if (hard && afterPx) y += afterPx;
     };
 
-    if (!measured.length) pushLine([], true, breakAt + 1);
+    if (!measured.length) pushLine([], true, breakAt + 1, true);
     else {
       let start = 0;
+      let first = true;
       while (start < measured.length) {
+        const limit = lineBox(first).inner;
         let width = 0;
         let end = start;
         let lastSpace = -1;
         while (end < measured.length) {
           const w = measured[end].w;
-          if (width + w > inner && end > start) break;
+          if (width + w > limit && end > start) break;
           width += w;
           if (measured[end].ch === " ") lastSpace = end;
           end++;
-          if (width > inner) break;
+          if (width > limit) break;
         }
         if (end === start) end = start + 1;
         if (end < measured.length && lastSpace > start) end = lastSpace + 1;
         const slice = measured.slice(start, end);
         const hard = end >= measured.length;
-        pushLine(slice, hard, hard ? breakAt + 1 : slice[slice.length - 1].i + 1);
+        pushLine(slice, hard, hard ? breakAt + 1 : slice[slice.length - 1].i + 1, first);
+        first = false;
         start = end;
       }
     }
