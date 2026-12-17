@@ -12,6 +12,13 @@ import { citeChip } from "./tools.ts";
 export type Heading = "normal" | "title" | "subtitle" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
 export type Align = "left" | "center" | "right" | "justify";
 export type ListKind = "bullet" | "numbered" | "check";
+
+/** Glyphs Format > Bullet style can apply. The first one is the default disc. */
+export const BULLET_GLYPHS = ["•", "◦", "▪", "–", "✓", "→", "★"] as const;
+
+export function bulletGlyph(value: unknown): string {
+  return typeof value === "string" && (BULLET_GLYPHS as readonly string[]).includes(value) ? value : "•";
+}
 export type EmbedKind = "vote" | "person" | "date" | "drop" | "img" | "fn" | "eq" | "chart" | "draw" | "cite" | "sig";
 
 export interface CharStyle {
@@ -58,6 +65,8 @@ export interface CharStyle {
   lv?: number;
   /** Numbered-list start. Absent continues from the previous item. */
   ls?: number;
+  /** Custom bullet glyph. Absent means the default disc. */
+  bu?: string;
   /** Line-spacing multiple. Absent means 1.15. */
   lh?: number;
   ind?: number;

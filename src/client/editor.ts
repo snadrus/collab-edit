@@ -10,6 +10,7 @@ import {
   type Heading,
   type Align,
   type ListKind,
+  BULLET_GLYPHS,
   chipLabel,
   docIsSigned,
   insertedLength,
@@ -468,8 +469,18 @@ export class Editor {
 
   toggleList(kind: ListKind): void {
     const para = paragraphStyle(this.doc, this.head);
-    if (para.list === kind) this.setParagraph({ list: null, lv: null, ls: null });
-    else this.setParagraph({ list: kind, lv: para.lv || 0, ls: null });
+    const clearBullet = para.bu ? { bu: null } : {};
+    if (para.list === kind) this.setParagraph({ list: null, lv: null, ls: null, ...clearBullet });
+    else this.setParagraph({ list: kind, lv: para.lv || 0, ls: null, ...clearBullet });
+  }
+
+  /** Use a custom bullet, or the default disc when glyph is "•". */
+  setBulletGlyph(glyph: string): void {
+    if (!this.canEdit()) return;
+    if (!(BULLET_GLYPHS as readonly string[]).includes(glyph)) return;
+    const para = paragraphStyle(this.doc, this.head);
+    this.setParagraph({ list: "bullet", lv: para.lv || 0, ls: null, bu: glyph === "•" ? null : glyph });
+    if (this.screenReader) speak("Bullet " + glyph);
   }
 
   /** Start this numbered item at `start`, or continue from the item above when start is null. */
@@ -500,7 +511,7 @@ export class Editor {
   clearFormatting(): void {
     const wipe: Attrs = { b: null, i: null, u: null, strike: null, sup: null, sub: null, sc: null, font: null, size: null, color: null, hl: null, link: null };
     if (this.anchor !== this.head) this.applyText(wipe);
-    this.setParagraph({ h: "normal", align: "left", list: null, lv: null, ls: null, lh: null, sb: null, sa: null, ind: null, ir: null, fi: null, hr: null, check: null });
+    this.setParagraph({ h: "normal", align: "left", list: null, lv: null, ls: null, bu: null, lh: null, sb: null, sa: null, ind: null, ir: null, fi: null, hr: null, check: null });
     this.typing = {};
   }
 
@@ -1765,6 +1776,7 @@ export class Editor {
     const attrs: Attrs = { h: para.h || "normal", align: para.align || "left" };
     if (para.list) attrs.list = para.list;
     if (para.lv) attrs.lv = para.lv;
+    if (para.list === "bullet" && para.bu) attrs.bu = para.bu;
     if (para.ind) attrs.ind = para.ind;
     if (para.ir) attrs.ir = para.ir;
     if (para.fi) attrs.fi = para.fi;

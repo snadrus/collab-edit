@@ -2,7 +2,7 @@ import { hostBase, routePath, shareLink, withKeptQuery } from "../../p2p/src/hos
 import type { Command } from "../shared/commands.ts";
 import type { Role } from "../shared/access.ts";
 import type { Heading } from "../shared/doc.ts";
-import { docIsSigned, restoreDoc, snapshotDoc } from "../shared/doc.ts";
+import { BULLET_GLYPHS, docIsSigned, restoreDoc, snapshotDoc } from "../shared/doc.ts";
 import {
   canonicalUnsigned,
   chainIdFor,
@@ -885,6 +885,7 @@ function mountEditor(id: string, shareToken = ""): void {
     "align-center": () => editor.setAlign("center"),
     "align-right": () => editor.setAlign("right"),
     bullet: () => editor.toggleList("bullet"),
+    "bullet-style": () => openBulletStyle(),
     numbered: () => editor.toggleList("numbered"),
     "restart-numbering": () => openRestartNumbering(),
     "continue-numbering": () => editor.setListStart(null),
@@ -2184,6 +2185,23 @@ function mountEditor(id: string, shareToken = ""): void {
   }
 
   document.querySelector("#table-props")?.addEventListener("click", () => openTableProps());
+
+  function openBulletStyle(): void {
+    const grid = document.createElement("div");
+    grid.className = "char-grid";
+    for (const glyph of BULLET_GLYPHS) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = glyph;
+      btn.addEventListener("click", () => {
+        editor.setBulletGlyph(glyph);
+        closeDialog();
+        editor.focus();
+      });
+      grid.append(btn);
+    }
+    openDialog("Bullet style", grid);
+  }
 
   function openRestartNumbering(): void {
     const wrap = document.createElement("div");
