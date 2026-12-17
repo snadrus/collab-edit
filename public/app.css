@@ -574,6 +574,15 @@ body.phone-fit #pages, body.phone-fit .page { touch-action: manipulation; }
   background: white;
   color: black;
 }
+/* Off the screen, not clipped: a screen reader still walks the mirror. */
+#sr-mirror, #sr-live {
+  position: fixed;
+  left: -12000px;
+  top: 0;
+  width: 640px;
+  margin: 0;
+  white-space: pre-wrap;
+}
 #toast {
   position: fixed;
   bottom: 24px;
@@ -645,7 +654,7 @@ body.print-preview #scroll { background: #e8eaed; }
 #trash a { color: inherit; text-decoration: none; flex: 1; }
 
 @media print {
-  .topbar, .menubar, .toolbar, #findbar, #table-tools, #ruler, #vruler, #tabs, #print-preview, #trash-banner, #input, #toast, #notes, #comment-add, #at-menu, #link-pop, .local-caret, .remote-caret { display: none !important; }
+  .topbar, .menubar, .toolbar, #findbar, #table-tools, #ruler, #vruler, #tabs, #print-preview, #trash-banner, #input, #sr-mirror, #sr-live, #toast, #notes, #comment-add, #at-menu, #link-pop, .local-caret, .remote-caret { display: none !important; }
   #scroll { overflow: visible; }
   #stack { margin: 0; width: auto; }
   .page { box-shadow: none; page-break-after: always; margin: 0; }

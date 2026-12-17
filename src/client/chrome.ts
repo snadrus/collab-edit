@@ -28,6 +28,7 @@ export interface Chrome {
   openComment(): void;
   openWordCount(): void;
   openShortcuts(): void;
+  openAccessibility(): void;
   openImage(): void;
   syncAt(query: string | null): void;
   atKey(e: KeyboardEvent): boolean;
@@ -470,6 +471,19 @@ export function mountChrome(
     openDialog(count.selection ? "Word count (selection)" : "Word count", body);
   }
 
+  function openAccessibility(): void {
+    const body = el("div");
+    const label = el("label");
+    const box = el("input") as HTMLInputElement;
+    box.type = "checkbox";
+    box.id = "sr-support";
+    box.checked = editor.screenReader;
+    box.addEventListener("change", () => editor.toggleScreenReader(box.checked));
+    label.append(box, document.createTextNode(" Turn on screen reader support"));
+    body.append(label);
+    openDialog("Accessibility settings", body);
+  }
+
   function openShortcuts(): void {
     const body = el("ul", "shortcut-list");
     const rows = [
@@ -500,6 +514,7 @@ export function mountChrome(
       ["Align", "Ctrl+Shift+L E R J"],
       ["Page break", "Ctrl+Enter"],
       ["Word count", "Ctrl+Shift+C"],
+      ["Screen reader support", "Ctrl+Alt+Z"],
       ["Version history", "Ctrl+Alt+Shift+H"],
       ["Shortcuts", "Ctrl+/"],
     ];
@@ -646,6 +661,7 @@ export function mountChrome(
     openComment: openComposer,
     openWordCount,
     openShortcuts,
+    openAccessibility,
     openImage,
     syncAt(query) {
       if (query == null) {
