@@ -16,7 +16,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Edit menu | 7 | 0 | 0 |
 | View menu | 8 | 0 | 2 |
 | Insert menu | 24 | 2 | 4 |
-| Format menu | 24 | 1 | 7 |
+| Format menu | 25 | 1 | 6 |
 | Tools menu | 6 | 4 | 4 |
 | Extensions and Help | 1 | 1 | 2 |
 | Toolbar | 7 | 2 | 0 |
@@ -26,7 +26,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Version history and sharing | 8 | 1 | 2 |
 | Import and export | 3 | 1 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **172** | **22** | **36** |
+| **Total (230 rows)** | **173** | **22** | **35** |
 
 ## File menu
 
@@ -143,7 +143,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Columns (1/2/3, options) | Have | Format > Columns sets one, two, or three columns. Column options sets the spacing and can hide the line between them | L | - | collab-edit |
 | Bullets & numbering (bulleted, numbered, checklist) | Have | Format menu, Ctrl+Shift+7/8/9 | H | - | collab-edit |
 | List options (restart numbering, custom bullets) | Have | Format > Restart numbering, or the context menu, starts a numbered item at a chosen number. Continue numbering clears it. Format > Bullet style sets the bullet glyph, and Enter keeps it on the next item | M | - | collab-edit |
-| Headers & footers options (different first page, odd/even) | Missing | Header/footer exist; no options dialog | L | M | collab-edit |
+| Headers & footers options (different first page, odd/even) | Have | Header and footer dialogs set a different first page and a different even page. Page 1 stays the odd page | L | - | collab-edit |
 | Page orientation | Have | Page setup | L | - | collab-edit |
 | Table > Table properties (borders, cell padding, alignment, colors) | Have | Format > Table properties, the table tools bar, and the context menu set border width and color, cell padding, vertical alignment, and cell background for every row | M | - | collab-edit |
 | Table > Insert/delete row and column | Have | Table tools bar Add/Remove row/column (public/index.html:301) | H | - | collab-edit |

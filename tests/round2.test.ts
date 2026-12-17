@@ -84,11 +84,13 @@ test("custom spacing and a header survive canon and reload", () => {
   assert.equal(para.sb, 8);
   assert.equal(para.sa, 4);
   assert.equal(para.lh, 1.4);
-  const page = normalizePage({ pageless: true, header: "Notes", footer: "{page}", differentFirst: true, headerFirst: "Cover" });
+  const page = normalizePage({ pageless: true, header: "Notes", footer: "{page}", differentFirst: true, headerFirst: "Cover", differentOddEven: true, headerEven: "Even" });
   assert.equal(page.pageless, true);
   assert.equal(page.header, "Notes");
   assert.equal(page.footer, "{page}");
   assert.equal(page.headerFirst, "Cover");
+  assert.equal(page.differentOddEven, true);
+  assert.equal(page.headerEven, "Even");
   const dir = mkdtempSync(path.join(tmpdir(), "felarumi-round-"));
   try {
     const store = new Store(dir);
@@ -99,6 +101,8 @@ test("custom spacing and a header survive canon and reload", () => {
     const again = new Store(dir);
     assert.equal(again.loadPage("d").page.pageless, true);
     assert.equal(again.loadPage("d").page.header, "Notes");
+    assert.equal(again.loadPage("d").page.headerEven, "Even");
+    assert.equal(again.loadPage("d").page.differentOddEven, true);
     assert.equal(again.loadSuggestions("d")[0].name, "Avery");
     again.db.close();
   } finally {
