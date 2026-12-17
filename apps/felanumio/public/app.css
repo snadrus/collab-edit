@@ -26,10 +26,10 @@ button { cursor: pointer; }
 #side h3 { margin: 8px 0; font-size: 14px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .formula-bar { position: relative; display: flex; gap: 8px; align-items: center; padding: 4px 12px; background: white; border-bottom: 1px solid var(--line); }
-#fn-pop { position: absolute; z-index: 40; left: 8px; right: 8px; top: calc(100% - 2px); max-height: 240px; overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); }
-#fn-pop button { display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 36px; padding: 6px 12px; text-align: left; background: transparent; overflow: hidden; }
+#fn-pop, #col-pop { position: absolute; z-index: 40; left: 8px; right: 8px; top: calc(100% - 2px); max-height: 240px; overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); }
+#fn-pop button, #col-pop button { display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 36px; padding: 6px 12px; text-align: left; background: transparent; overflow: hidden; }
 #fn-pop .fn-hint { color: var(--muted); font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#fn-pop button.on, #fn-pop button:hover { background: var(--hover); }
+#fn-pop button.on, #fn-pop button:hover, #col-pop button.on, #col-pop button:hover { background: var(--hover); }
 #fn-arg { position: absolute; z-index: 40; left: 8px; right: 8px; top: calc(100% - 2px); padding: 8px 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #fn-arg .on { font-weight: 700; }
 #namebox { min-width: 64px; font-weight: 650; color: var(--muted); }

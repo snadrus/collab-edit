@@ -18,7 +18,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Insert menu | 0 | 8 | 9 |
 | Format menu | 6 | 4 | 10 |
 | Data menu | 6 | 0 | 7 |
-| Tools, Extensions, Help | 4 | 0 | 6 |
+| Tools, Extensions, Help | 5 | 0 | 5 |
 | Toolbar | 5 | 6 | 2 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
 | Keyboard shortcuts (Google help 181110) | 18 | 3 | 26 |
@@ -27,7 +27,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **103** | **41** | **94** |
+| **Total (238 rows)** | **104** | **41** | **93** |
 
 ## File menu
 
@@ -150,7 +150,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 |---|---|---|---|---|---|
 | Create a form | Missing | Not offered | L | L | collab-edit |
 | Spelling | Missing | Not offered | L | M | collab-edit |
-| Autocomplete (enable autocomplete) | Missing | No in-column autocomplete | M | M | collab-edit |
+| Autocomplete (enable autocomplete) | Have | Typing a prefix offers other values from that column, nearest first. Enter fills the highlighted one | M | - | collab-edit |
 | Formula suggestions / function help tooltip | Have | Typing `=su` offers SUM, SUMIF, and SUMIFS. Inside a call, the signature marks the argument at the caret, including a nested call | H | - | collab-edit |
 | Notification settings | Missing | Not offered | L | M | collab-edit |
 | Accessibility settings | Missing | Not offered | M | M | collab-edit |

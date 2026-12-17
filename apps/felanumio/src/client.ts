@@ -822,6 +822,7 @@ function mount(id: string, share: string): void {
     if (!editing) {
       formula.value = s.cells[cellKey(head.r, head.c)]?.v || "";
       hideArg();
+      hideCol();
     }
     placeValidation(s);
     lastFrame = performance.now() - started;
@@ -1624,6 +1625,88 @@ function mount(id: string, share: string): void {
     formula.focus();
     renderSuggest();
   }
+  let colHits: string[] = [];
+  let colAt = 0;
+  function colPop(): HTMLElement {
+    return document.querySelector("#col-pop") as HTMLElement;
+  }
+  function colOpen(): boolean {
+    return !colPop().hidden;
+  }
+  function hideCol(): void {
+    const pop = colPop();
+    if (pop.hidden) return;
+    pop.hidden = true;
+    colHits = [];
+    colAt = 0;
+  }
+  function renderCol(): void {
+    const pop = colPop();
+    const typed = formula.value;
+    if (!typed || typed.startsWith("=") || typed.startsWith("'")) {
+      hideCol();
+      return;
+    }
+    const prefix = typed.toLowerCase();
+    const ranked: { value: string; dist: number }[] = [];
+    for (const [key, cell] of Object.entries(sheet().cells)) {
+      const comma = key.indexOf(",");
+      const r = Number(key.slice(0, comma));
+      const c = Number(key.slice(comma + 1));
+      if (c !== head.c || r === head.r) continue;
+      let value = cell?.v || "";
+      if (value.startsWith("'") && !value.startsWith("'=")) value = value.slice(1);
+      if (!value || value.startsWith("=")) continue;
+      const lower = value.toLowerCase();
+      if (!lower.startsWith(prefix) || lower === prefix) continue;
+      ranked.push({ value, dist: Math.abs(r - head.r) });
+    }
+    ranked.sort((a, b) => a.dist - b.dist || a.value.localeCompare(b.value, undefined, { sensitivity: "base" }));
+    const hits: string[] = [];
+    const seen = new Set<string>();
+    for (const item of ranked) {
+      const id = item.value.toLowerCase();
+      if (seen.has(id)) continue;
+      seen.add(id);
+      hits.push(item.value);
+      if (hits.length >= 8) break;
+    }
+    if (!hits.length) {
+      hideCol();
+      return;
+    }
+    colHits = hits;
+    if (colAt >= colHits.length) colAt = 0;
+    pop.replaceChildren();
+    colHits.forEach((value, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.setAttribute("role", "option");
+      if (index === colAt) button.className = "on";
+      button.textContent = value;
+      button.addEventListener("mousedown", (ev) => {
+        ev.preventDefault();
+        colAt = index;
+        acceptCol();
+      });
+      pop.append(button);
+    });
+    pop.hidden = false;
+  }
+  function moveCol(step: number): void {
+    if (!colHits.length) return;
+    colAt = (colAt + step + colHits.length) % colHits.length;
+    renderCol();
+  }
+  function acceptCol(): void {
+    const hit = colHits[colAt];
+    if (!hit) return;
+    formula.value = hit;
+    editing = true;
+    hideCol();
+    commitFormula();
+    move(1, 0, false);
+  }
   function pendingGrid(r: number, c: number, raw: string): GridRead {
     const base = reader();
     const name = sheet().name;
@@ -1698,6 +1781,7 @@ function mount(id: string, share: string): void {
   function commitFormula(): void {
     hideSuggest();
     hideArg();
+    hideCol();
     if (!editing) return;
     editing = false;
     const err = document.querySelector("#valid-error") as HTMLElement | null;
@@ -2086,6 +2170,12 @@ function mount(id: string, share: string): void {
     } else if (ev.key === "Enter" && suggestOpen()) {
       ev.preventDefault();
       acceptSuggest();
+    } else if (ev.key === "Enter" && colOpen()) {
+      ev.preventDefault();
+      acceptCol();
+    } else if ((ev.key === "ArrowDown" || ev.key === "ArrowUp") && colOpen()) {
+      ev.preventDefault();
+      moveCol(ev.key === "ArrowDown" ? 1 : -1);
     } else if ((ev.key === "ArrowDown" || ev.key === "ArrowUp") && suggestOpen()) {
       ev.preventDefault();
       moveSuggest(ev.key === "ArrowDown" ? 1 : -1);
@@ -2094,10 +2184,11 @@ function mount(id: string, share: string): void {
       commitFormula();
       move(ev.shiftKey ? -1 : 1, 0, false);
     } else if (ev.key === "Escape") {
-      if (suggestOpen() || !argPop().hidden) {
+      if (suggestOpen() || colOpen() || !argPop().hidden) {
         ev.preventDefault();
         hideSuggest();
         hideArg();
+        hideCol();
         return;
       }
       const menu = document.querySelector("#cell-menu") as HTMLElement | null;
@@ -2287,6 +2378,7 @@ function mount(id: string, share: string): void {
     editing = true;
     paintGrid();
     renderSuggest();
+    renderCol();
   });
   formula.addEventListener("keyup", (ev) => {
     if (ev.key === "ArrowLeft" || ev.key === "ArrowRight" || ev.key === "Home" || ev.key === "End") renderSuggest();
