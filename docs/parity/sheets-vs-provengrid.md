@@ -22,12 +22,12 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Toolbar | 3 | 6 | 4 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
 | Keyboard shortcuts (Google help 181110) | 17 | 3 | 27 |
-| Functions (Google Sheets function list) | 8 | 1 | 21 |
+| Functions (Google Sheets function list) | 13 | 8 | 9 |
 | Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 9 | 3 | 7 |
 | Comments, notes, version history, sharing | 4 | 2 | 6 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **70** | **44** | **124** |
+| **Total (238 rows)** | **75** | **51** | **112** |
 
 ## File menu
 
@@ -247,27 +247,27 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Google Sheets feature | Status | Notes | Impact | Effort | Owner |
 |---|---|---|---|---|---|
 | Math basics: SUM, PRODUCT, ABS, INT, MOD, POWER, SQRT, ROUND | Have | formula.ts registry (41 names) | H | - | collab-edit |
-| ROUNDUP, ROUNDDOWN, CEILING, FLOOR, TRUNC, SIGN, EXP, LN, LOG, PI | Missing | Not in formula.ts | M | S | collab-edit |
+| ROUNDUP, ROUNDDOWN, CEILING, FLOOR, TRUNC, SIGN, EXP, LN, LOG, PI | Have | formula.ts | M | - | collab-edit |
 | RAND, RANDBETWEEN | Missing | Not in formula.ts | L | S | collab-edit |
-| SUMPRODUCT, SUMSQ | Missing | Not in formula.ts | M | S | collab-edit |
+| SUMPRODUCT, SUMSQ | Have | formula.ts | M | - | collab-edit |
 | Statistics basics: AVERAGE, COUNT, COUNTA, MAX, MIN, MEDIAN | Have | formula.ts | H | - | collab-edit |
 | Conditional aggregates: COUNTIF, SUMIF | Have | formula.ts | H | - | collab-edit |
-| SUMIFS, COUNTIFS, AVERAGEIF, AVERAGEIFS, MAXIFS, MINIFS | Missing | Not in formula.ts | H | S | collab-edit |
-| COUNTBLANK, COUNTUNIQUE | Missing | Not in formula.ts | M | S | collab-edit |
-| STDEV, STDEVP, VAR, VARP, MODE, LARGE, SMALL, RANK, PERCENTILE, QUARTILE | Missing | Not in formula.ts | M | S | collab-edit |
+| SUMIFS, COUNTIFS, AVERAGEIF, AVERAGEIFS, MAXIFS, MINIFS | Have | formula.ts | H | - | collab-edit |
+| COUNTBLANK, COUNTUNIQUE | Have | formula.ts | M | - | collab-edit |
+| STDEV, STDEVP, VAR, VARP, MODE, LARGE, SMALL, RANK, PERCENTILE, QUARTILE | Partial | STDEV, STDEVP, VAR, VARP, LARGE and SMALL are in formula.ts. MODE, RANK, PERCENTILE and QUARTILE are not | M | S | collab-edit |
 | Logical: IF, AND, OR, NOT, TRUE, FALSE, IFERROR | Have | formula.ts | H | - | collab-edit |
-| IFS, SWITCH, IFNA, XOR | Missing | Not in formula.ts | H | S | collab-edit |
-| Info: ISBLANK, ISNUMBER, ISTEXT, ISERROR, ISNA, ISLOGICAL, NA | Missing | Not in formula.ts | M | S | collab-edit |
+| IFS, SWITCH, IFNA, XOR | Have | formula.ts | H | - | collab-edit |
+| Info: ISBLANK, ISNUMBER, ISTEXT, ISERROR, ISNA, ISLOGICAL, NA | Partial | ISBLANK, ISNUMBER, ISTEXT, ISERROR and ISNA are in formula.ts. ISLOGICAL and NA are not | M | S | collab-edit |
 | Lookup: VLOOKUP, INDEX, MATCH | Have | formula.ts | H | - | collab-edit |
-| XLOOKUP, HLOOKUP, LOOKUP, XMATCH, CHOOSE | Missing | Not in formula.ts | H | M | collab-edit |
+| XLOOKUP, HLOOKUP, LOOKUP, XMATCH, CHOOSE | Partial | XLOOKUP, HLOOKUP and CHOOSE are in formula.ts. LOOKUP and XMATCH are not | H | M | collab-edit |
 | ROW, COLUMN, ROWS, COLUMNS, OFFSET, INDIRECT, ADDRESS | Missing | Not in formula.ts | M | M | collab-edit |
 | Text basics: CONCAT, CONCATENATE, LEFT, RIGHT, MID, LEN, LOWER, UPPER, TRIM, TEXT | Have | formula.ts | H | - | collab-edit |
-| PROPER, SUBSTITUTE, REPLACE, FIND, SEARCH, REPT, EXACT, VALUE, CHAR, CODE | Missing | Not in formula.ts | H | S | collab-edit |
-| TEXTJOIN, JOIN, SPLIT | Missing | Not in formula.ts (SPLIT needs spill) | H | M | collab-edit |
+| PROPER, SUBSTITUTE, REPLACE, FIND, SEARCH, REPT, EXACT, VALUE, CHAR, CODE | Partial | All but CHAR and CODE are in formula.ts | H | S | collab-edit |
+| TEXTJOIN, JOIN, SPLIT | Partial | TEXTJOIN is in formula.ts. JOIN and SPLIT are not (SPLIT needs spill) | H | M | collab-edit |
 | REGEXMATCH, REGEXEXTRACT, REGEXREPLACE | Missing | Not in formula.ts | M | S | collab-edit |
 | Date basics: DATE, TODAY, NOW | Have | formula.ts | H | - | collab-edit |
-| YEAR, MONTH, DAY, WEEKDAY, HOUR, MINUTE, SECOND, TIME, DATEVALUE | Missing | Not in formula.ts | H | S | collab-edit |
-| EDATE, EOMONTH, DATEDIF, NETWORKDAYS, WORKDAY, WEEKNUM, DAYS | Missing | Not in formula.ts | M | S | collab-edit |
+| YEAR, MONTH, DAY, WEEKDAY, HOUR, MINUTE, SECOND, TIME, DATEVALUE | Partial | YEAR, MONTH, DAY, WEEKDAY, HOUR, MINUTE and SECOND are in formula.ts. TIME and DATEVALUE are not | H | S | collab-edit |
+| EDATE, EOMONTH, DATEDIF, NETWORKDAYS, WORKDAY, WEEKNUM, DAYS | Partial | EDATE and EOMONTH are in formula.ts. DATEDIF, NETWORKDAYS, WORKDAY, WEEKNUM and DAYS are not | M | S | collab-edit |
 | Array / dynamic: FILTER, SORT, UNIQUE, SEQUENCE, ARRAYFORMULA, TRANSPOSE, FLATTEN | Missing | No spill ranges in the engine | H | L | collab-edit |
 | QUERY | Missing | Not in formula.ts | M | L | collab-edit |
 | LET, LAMBDA, MAP, REDUCE, BYROW | Missing | Not in formula.ts | L | L | collab-edit |

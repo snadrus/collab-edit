@@ -184,6 +184,45 @@ test("grid function pack: aggregates, logic, rounding, text, dates, and lookup",
   assert.equal(show('=CHOOSE(2,"a","b")'), "b");
 });
 
+test("math and stats functions", () => {
+  let book = emptyBook();
+  ["1", "2", "3", "4"].forEach((v, r) => {
+    book = put(book, "Sheet1", r, 0, v);
+  });
+  ["3", "4"].forEach((v, r) => {
+    book = put(book, "Sheet1", r, 1, v);
+  });
+  book = put(book, "Sheet1", 2, 1, "x");
+  const grid = read(book);
+  const show = (raw: string) => displayValue(evaluate(grid, "Sheet1", raw));
+  assert.equal(show("=SIGN(-4)"), "-1");
+  assert.equal(show("=SIGN(0)"), "0");
+  assert.equal(show("=SIGN(3)"), "1");
+  assert.equal(show("=EXP(0)"), "1");
+  assert.equal(show("=LN(1)"), "0");
+  assert.equal(show("=LN(0)"), "#NUM!");
+  assert.equal(show("=LOG(100)"), "2");
+  assert.equal(show("=LOG(8,2)"), "3");
+  assert.equal(show("=LOG(8,1)"), "#NUM!");
+  assert.equal(show("=PI()"), "3.141593");
+  assert.equal(show("=SUMSQ(1,2,3)"), "14");
+  assert.equal(show("=SUMSQ(A1:A3)"), "14");
+  assert.equal(show("=SUMPRODUCT(A1:A2,B1:B2)"), "11");
+  assert.equal(show("=SUMPRODUCT(A1:A2,B1:B3)"), "#VALUE!");
+  assert.equal(show("=COUNTBLANK(A1:A5)"), "1");
+  assert.equal(show('=COUNTUNIQUE(1,1,2,"a")'), "3");
+  assert.equal(show("=COUNTUNIQUE(A1:A4)"), "4");
+  assert.equal(show("=STDEV(A1:A3)"), "1");
+  assert.equal(show("=STDEVP(A1:A3)"), "0.816497");
+  assert.equal(show("=VAR(A1:A3)"), "1");
+  assert.equal(show("=VARP(A1:A3)"), "0.666667");
+  assert.equal(show("=STDEV(A1)"), "#DIV/0!");
+  assert.equal(show("=STDEV(A3:B3)"), "#DIV/0!");
+  assert.equal(show("=LARGE(A1:A4,2)"), "3");
+  assert.equal(show("=SMALL(A1:A4,1)"), "1");
+  assert.equal(show("=LARGE(A1:A4,9)"), "#NUM!");
+});
+
 test("new function names round-trip through xlsx", () => {
   let book = emptyBook();
   const formulas = [

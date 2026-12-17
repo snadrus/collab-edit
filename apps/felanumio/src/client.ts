@@ -1316,6 +1316,12 @@ function mount(id: string, share: string): void {
     ["NOT", "NOT(condition)"],
     ["DATE", "DATE(year, month, day)"],
     ["TEXT", "TEXT(number, format)"],
+    ["STDEV", "STDEV(range)"],
+    ["SUMPRODUCT", "SUMPRODUCT(range, range)"],
+    ["COUNTBLANK", "COUNTBLANK(range)"],
+    ["LARGE", "LARGE(range, k)"],
+    ["SIGN", "SIGN(number)"],
+    ["PI", "PI()"],
   ];
   let suggestAt = 0;
   let suggestHits: [string, string][] = [];
@@ -3112,7 +3118,7 @@ function mount(id: string, share: string): void {
     heading.textContent = "Function list";
     const list = document.createElement("ul");
     list.className = "shortcut-list";
-    for (const name of ["SUM", "AVERAGE", "COUNT", "IF", "IFS", "SUMIF", "SUMIFS", "COUNTIF", "COUNTIFS", "VLOOKUP", "XLOOKUP", "INDEX", "MATCH", "ROUND", "AND", "OR", "NOT", "DATE", "TEXT"]) {
+    for (const [name] of FN_HELP) {
       const li = document.createElement("li");
       li.textContent = name;
       list.appendChild(li);

@@ -699,6 +699,14 @@ function findText(hay: string, needle: string, start: number, insensitive: boole
   return at < 0 ? { t: "e", e: "#VALUE!" } : { t: "n", n: at + 1 };
 }
 
+function stdevValue(ns: number[], population: boolean): Value {
+  if (ns.length < (population ? 1 : 2)) return { t: "e", e: "#DIV/0!" };
+  const mean = ns.reduce((a, b) => a + b, 0) / ns.length;
+  const square = ns.reduce((a, n) => a + (n - mean) ** 2, 0);
+  const div = population ? ns.length : ns.length - 1;
+  return { t: "n", n: Math.sqrt(square / div) };
+}
+
 function valueOfText(raw: string): Value {
   const text = raw.trim();
   if (!text) return { t: "e", e: "#VALUE!" };
@@ -1373,6 +1381,98 @@ export function evaluate(grid: GridRead, sheet: string, raw: string, stack: stri
       const at = Math.trunc(index);
       if (at < 1 || at >= args.length) return { t: "e", e: "#VALUE!" };
       return evalExpr(args[at], seen);
+    }
+    const oneNum = (): number | Value => {
+      if (!args[0]) return { t: "e", e: "#VALUE!" };
+      const raw = evalExpr(args[0], seen);
+      if (raw.t === "e") return raw;
+      const n = num(raw);
+      return n == null ? { t: "e", e: "#VALUE!" } : n;
+    };
+    if (name === "SIGN") {
+      const n = oneNum();
+      if (typeof n !== "number") return n;
+      return { t: "n", n: n > 0 ? 1 : n < 0 ? -1 : 0 };
+    }
+    if (name === "EXP") {
+      const n = oneNum();
+      return typeof n === "number" ? { t: "n", n: Math.exp(n) } : n;
+    }
+    if (name === "LN") {
+      const n = oneNum();
+      if (typeof n !== "number") return n;
+      return n <= 0 ? { t: "e", e: "#NUM!" } : { t: "n", n: Math.log(n) };
+    }
+    if (name === "LOG") {
+      const n = oneNum();
+      if (typeof n !== "number") return n;
+      let base = 10;
+      if (args[1]) {
+        const raw = evalExpr(args[1], seen);
+        if (raw.t === "e") return raw;
+        const parsed = num(raw);
+        if (parsed == null) return { t: "e", e: "#VALUE!" };
+        base = parsed;
+      }
+      if (n <= 0 || base <= 0 || base === 1) return { t: "e", e: "#NUM!" };
+      return { t: "n", n: Math.log(n) / Math.log(base) };
+    }
+    if (name === "PI") return { t: "n", n: Math.PI };
+    if (name === "SUMSQ") {
+      const ns = numbers(args, seen);
+      return { t: "n", n: ns.reduce((a, b) => a + b * b, 0) };
+    }
+    if (name === "SUMPRODUCT") {
+      if (!args.length) return { t: "e", e: "#VALUE!" };
+      const boxes = args.map((arg) => boxOf(arg));
+      if (boxes.some((box) => !box)) return { t: "e", e: "#VALUE!" };
+      const first = boxes[0]!;
+      if (boxes.some((box) => !sameSize(box!, first))) return { t: "e", e: "#VALUE!" };
+      let sum = 0;
+      for (let i = 0; i < boxCount(first); i++) {
+        let prod = 1;
+        for (const box of boxes) {
+          const cell = atBox(box!, i, seen);
+          if (cell.t === "e") return cell;
+          prod *= num(cell) ?? 0;
+        }
+        sum += prod;
+      }
+      return { t: "n", n: sum };
+    }
+    if (name === "COUNTBLANK") {
+      let blanks = 0;
+      for (const arg of args) {
+        for (const cell of cellsOf(arg, seen)) {
+          if (cell.t === "z" || (cell.t === "s" && cell.s === "")) blanks++;
+        }
+      }
+      return { t: "n", n: blanks };
+    }
+    if (name === "COUNTUNIQUE") {
+      const keys = new Set<string>();
+      for (const arg of args) {
+        for (const cell of cellsOf(arg, seen)) {
+          if (cell.t === "z" || cell.t === "e" || (cell.t === "s" && cell.s === "")) continue;
+          keys.add(cell.t === "n" ? "n:" + cell.n : cell.t === "b" ? "b:" + cell.b : "s:" + cell.s);
+        }
+      }
+      return { t: "n", n: keys.size };
+    }
+    if (name === "STDEV" || name === "STDEVP") return stdevValue(numbers(args, seen), name === "STDEVP");
+    if (name === "VAR" || name === "VARP") {
+      const spread = stdevValue(numbers(args, seen), name === "VARP");
+      return spread.t === "n" ? { t: "n", n: spread.n * spread.n } : spread;
+    }
+    if (name === "LARGE" || name === "SMALL") {
+      if (args.length < 2) return { t: "e", e: "#VALUE!" };
+      const raw = evalExpr(args[args.length - 1], seen);
+      if (raw.t === "e") return raw;
+      const k = num(raw);
+      if (k == null || k < 1) return { t: "e", e: "#NUM!" };
+      const ns = numbers(args.slice(0, -1), seen).sort((a, b) => (name === "LARGE" ? b - a : a - b));
+      const at = Math.trunc(k);
+      return at > ns.length ? { t: "e", e: "#NUM!" } : { t: "n", n: ns[at - 1] };
     }
     return { t: "e", e: "#NAME?" };
   };
