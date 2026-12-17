@@ -25,8 +25,8 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Comments, suggestions, mentions | 7 | 2 | 4 |
 | Version history and sharing | 5 | 3 | 3 |
 | Import and export | 2 | 2 | 1 |
-| Offline, mobile web, accessibility | 6 | 3 | 0 |
-| **Total (230 rows)** | **146** | **30** | **54** |
+| Offline, mobile web, accessibility | 7 | 2 | 0 |
+| **Total (230 rows)** | **147** | **29** | **54** |
 
 ## File menu
 
@@ -324,6 +324,6 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Mobile menus | Have | More overflow, toolbar overflow | M | - | collab-edit |
 | Mobile phone reflow / print layout toggle | Have | Phone reflow | M | - | collab-edit |
 | Screen reader reads document content | Have | Offscreen #sr-mirror stays in sync with the canvas document, caret, and selection | H | - | collab-edit |
-| Live region announcements (format applied, comment added) | Partial | #sr-live announces Bold, Heading 2, and the screen-reader toggle. Adding a comment is not announced | M | M | collab-edit |
+| Live region announcements (format applied, comment added) | Have | #sr-live announces Bold, Heading 2, the screen-reader toggle, and Comment added | M | - | collab-edit |
 | Keyboard-only menu navigation (arrow keys in menus) | Have | ArrowUp/Down move, Right/Left open and close submenus, Enter runs the item, Escape closes | M | - | collab-edit |
 | High contrast / zoom without layout break | Partial | Zoom works; no high-contrast check | L | S | collab-edit |
