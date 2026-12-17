@@ -821,6 +821,7 @@ function mountEditor(id: string, shareToken = ""): void {
     replace: () => chrome.openFind(true),
     wordcount: () => chrome.openWordCount(),
     shortcuts: () => chrome.openShortcuts(),
+    a11y: () => chrome.openAccessibility(),
     strike: () => editor.toggleMark("strike"),
     sup: () => editor.toggleMark("sup"),
     sub: () => editor.toggleMark("sub"),
@@ -1773,16 +1774,17 @@ function mountEditor(id: string, shareToken = ""): void {
     tabs.forEach((tab, k) => {
       const li = document.createElement("li");
       li.setAttribute("role", "treeitem");
+      li.setAttribute("aria-selected", tab === current ? "true" : "false");
       li.dataset.tab = tab.id;
       const row = document.createElement("div");
       row.className = "tab-row" + (tab === current ? " current" : "");
       row.dataset.testid = "tab-row";
       row.style.marginLeft = tab.level * 16 + "px";
-      row.setAttribute("aria-selected", tab === current ? "true" : "false");
       const chev = document.createElement("button");
       chev.type = "button";
       chev.className = "tab-chev";
       const open = !collapsedToc.has(tab.id);
+      li.setAttribute("aria-expanded", open ? "true" : "false");
       chev.title = open ? "Hide outline" : "Show outline";
       chev.innerHTML = `<span class="material-symbols-outlined">${open ? "expand_more" : "chevron_right"}</span>`;
       chev.addEventListener("click", (e) => {
@@ -1880,6 +1882,7 @@ function mountEditor(id: string, shareToken = ""): void {
         const entries = tocs[k];
         if (!entries.length && tab === current) {
           const empty = document.createElement("li");
+          empty.setAttribute("role", "treeitem");
           empty.className = "empty";
           empty.style.paddingLeft = 28 + tab.level * 16 + "px";
           empty.textContent = "Headings you add to the document will appear here.";
@@ -1887,6 +1890,7 @@ function mountEditor(id: string, shareToken = ""): void {
         }
         for (const entry of entries) {
           const item = document.createElement("li");
+          item.setAttribute("role", "treeitem");
           const btn = document.createElement("button");
           btn.type = "button";
           btn.textContent = entry.text;
@@ -1912,6 +1916,8 @@ function mountEditor(id: string, shareToken = ""): void {
     if (canEdit) {
       const tail = document.createElement("li");
       tail.className = "tab-drop-end";
+      tail.setAttribute("role", "none");
+      tail.setAttribute("aria-hidden", "true");
       tail.style.minHeight = "12px";
       tail.addEventListener("dragover", (e) => dragTab && e.preventDefault());
       tail.addEventListener("drop", (e) => {

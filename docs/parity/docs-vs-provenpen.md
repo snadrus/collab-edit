@@ -176,7 +176,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Voice typing (Ctrl+Shift+S) | Missing | Not offered | L | M | collab-edit |
 | Notification settings | Missing | Not offered | L | M | collab-edit |
 | Preferences (smart quotes, auto-detect links/lists, substitutions) | Partial | Tools > Preferences exists; no substitutions table | L | M | collab-edit |
-| Accessibility settings (screen reader support, braille, magnifier) | Missing | No screen reader mode; pages are canvas-drawn (editor.ts:648) | H | L | collab-edit |
+| Accessibility settings (screen reader support, braille, magnifier) | Partial | Tools > Accessibility settings and Ctrl+Alt+Z toggle an offscreen document mirror and format announcements. Braille and magnifier are not offered | H | L | collab-edit |
 | Keyboard shortcuts dialog | Have | Tools / Help > Keyboard shortcuts, Ctrl+/ | M | - | collab-edit |
 
 ## Extensions and Help

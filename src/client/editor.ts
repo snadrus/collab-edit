@@ -33,6 +33,7 @@ import { assignBookmarks, bookmarkAt, bookmarkId, headingsOf, insertTocDelta, up
 import { bibliographyLines, citeLabel } from "../shared/tools.ts";
 import { addColumnDelta, addRowDelta, insertTableDelta, removeColumnDelta, removeRowDelta, tableAt, tableRowAt } from "../shared/table.ts";
 import { spellHits, spellSuggestions, dictReady } from "./dict.ts";
+import { headingAnnouncement, markAnnouncement, renderScreenReader, screenReaderPref, speak, storeScreenReader } from "./screen-reader.ts";
 import { caretBox, contentWidth, drawPage, hitTest, imageBox, layoutDoc, markerHit, onNeedPaint, pageSize, viewFit, PAGE_H, PAGE_W, setImageDraft, setLayoutRange, signatureChipRect, stackOffset, type Layout } from "./layout.ts";
 import { type Tab, FIRST_TAB_ID, tabAt, addTabDelta, deleteTabDelta, moveTabDelta, newTabId, renameTabDelta, tabRange, tabsOf, tocOf } from "../shared/tabs.ts";
 import { clipboardToDelta } from "./paste.ts";
@@ -117,6 +118,8 @@ export class Editor {
   preview: Doc | null = null;
   previewMarks: { start: number; end: number; color: string }[] = [];
   invisibles = false;
+  /** Offscreen document mirror for screen readers. On until the reader turns it off. */
+  screenReader = screenReaderPref();
   autocorrect = true;
   subs: Record<string, string> = { ...DEFAULT_SUBS };
   personal = new Set<string>();
@@ -294,9 +297,27 @@ export class Editor {
     this.anchor = this.clamp(anchor);
     this.head = this.clamp(head);
     this.sampleTyping();
+    this.syncMirror();
     this.focus();
     this.render();
     this.hooks.onSelection();
+  }
+
+  toggleScreenReader(force?: boolean): boolean {
+    this.screenReader = force == null ? !this.screenReader : force;
+    storeScreenReader(this.screenReader);
+    this.syncMirror();
+    const box = document.querySelector("#sr-support") as HTMLInputElement | null;
+    if (box) box.checked = this.screenReader;
+    speak(this.screenReader ? "Screen reader support on" : "Screen reader support off");
+    this.hooks.onChange();
+    return this.screenReader;
+  }
+
+  private syncMirror(): void {
+    const root = document.querySelector("#sr-mirror") as HTMLElement | null;
+    if (!root) return;
+    renderScreenReader(root, this.preview ?? this.doc, this.anchor, this.head, this.screenReader);
   }
 
   undo(): void {
@@ -385,6 +406,7 @@ export class Editor {
         this.typing[key] = true;
         if (other) delete this.typing[other];
       }
+      if (this.screenReader) speak(markAnnouncement(key, !!this.typing[key]));
       this.hooks.onChange();
       return;
     }
@@ -392,6 +414,7 @@ export class Editor {
     const patch: Attrs = { [key]: on ? null : true };
     if (other && !on) patch[other] = null;
     this.applyText(patch);
+    if (this.screenReader) speak(markAnnouncement(key, !on));
   }
 
   setTextAttr(attrs: Attrs): void {
@@ -419,6 +442,7 @@ export class Editor {
 
   setHeading(h: Heading): void {
     this.setParagraph({ h, size: null });
+    if (this.screenReader) speak(headingAnnouncement(h));
   }
 
   setAlign(align: Align): void {
@@ -624,6 +648,7 @@ export class Editor {
 
   paint(): void {
     this.syncAutocap();
+    this.syncMirror();
     const doc = this.preview ?? this.doc;
     if (this.preview) setLayoutRange(null);
     else {
@@ -2319,6 +2344,11 @@ export class Editor {
     const meta = e.metaKey || e.ctrlKey;
     const key = e.key.toLowerCase();
     const code = e.code;
+    if (meta && e.altKey && !e.shiftKey && key === "z") {
+      e.preventDefault();
+      this.toggleScreenReader();
+      return true;
+    }
     if (meta && e.altKey && e.shiftKey && key === "x") {
       e.preventDefault();
       const order: EditMode[] = ["edit", "suggest", "view"];

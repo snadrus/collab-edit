@@ -33,6 +33,7 @@
     "ws": "^8.18.3"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.10.2",
     "@types/node": "^22.15.0",
     "@types/nspell": "^2.1.6",
     "@types/ws": "^8.18.1",
