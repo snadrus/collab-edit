@@ -24,8 +24,11 @@ let headerText = "";
 let footerText = "";
 let headerFirstText = "";
 let footerFirstText = "";
+let headerEvenText = "";
+let footerEvenText = "";
 let watermarkText = "";
 let differentFirst = false;
+let differentOddEven = false;
 export const PAGE_GAP = 20;
 export const RULER_H = 28;
 
@@ -106,10 +109,13 @@ export function currentPage(): PageSpec {
     orient: orientName,
     pageless: specPageless,
     differentFirst,
+    differentOddEven,
     header: headerText,
     footer: footerText,
     headerFirst: headerFirstText,
     footerFirst: footerFirstText,
+    headerEven: headerEvenText,
+    footerEven: footerEvenText,
     watermark: watermarkText,
   };
 }
@@ -126,10 +132,13 @@ export function applyPage(input: unknown): PageSpec {
   orientName = next.orient;
   PAGELESS = next.pageless;
   differentFirst = next.differentFirst;
+  differentOddEven = next.differentOddEven;
   headerText = next.header;
   footerText = next.footer;
   headerFirstText = next.headerFirst;
   footerFirstText = next.footerFirst;
+  headerEvenText = next.headerEven;
+  footerEvenText = next.footerEven;
   watermarkText = next.watermark;
   if (!PAGELESS) FLOW_H = PAGE_H;
   specW = next.w;
@@ -1224,7 +1233,10 @@ function paintLineNumbers(ctx: CanvasRenderingContext2D, layout: Layout, page: n
 
 function paintMargin(ctx: CanvasRenderingContext2D, page: number, pages: number, kind: "header" | "footer"): void {
   const first = page === 0 && differentFirst;
-  const raw = kind === "header" ? (first ? headerFirstText : headerText) : first ? footerFirstText : footerText;
+  const even = !first && differentOddEven && page % 2 === 1;
+  const raw = kind === "header"
+    ? (first ? headerFirstText : even ? headerEvenText : headerText)
+    : first ? footerFirstText : even ? footerEvenText : footerText;
   if (!raw) return;
   ctx.save();
   ctx.font = `11px "Open Sans"`;

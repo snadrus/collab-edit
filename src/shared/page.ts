@@ -9,10 +9,14 @@ export interface PageSpec {
   orient: "portrait" | "landscape";
   pageless: boolean;
   differentFirst: boolean;
+  /** Even pages use headerEven and footerEven. Page 1 is odd. */
+  differentOddEven: boolean;
   header: string;
   footer: string;
   headerFirst: string;
   footerFirst: string;
+  headerEven: string;
+  footerEven: string;
   watermark: string;
 }
 
@@ -33,10 +37,13 @@ export const DEFAULT_PAGE: PageSpec = {
   orient: "portrait",
   pageless: false,
   differentFirst: false,
+  differentOddEven: false,
   header: "",
   footer: "",
   headerFirst: "",
   footerFirst: "",
+  headerEven: "",
+  footerEven: "",
   watermark: "",
 };
 
@@ -67,10 +74,13 @@ export function normalizePage(input: unknown): PageSpec {
     mb: margin(raw.mb, DEFAULT_PAGE.mb),
     pageless: raw.pageless === true,
     differentFirst: raw.differentFirst === true,
+    differentOddEven: raw.differentOddEven === true,
     header: line(raw.header),
     footer: line(raw.footer),
     headerFirst: line(raw.headerFirst),
     footerFirst: line(raw.footerFirst),
+    headerEven: line(raw.headerEven),
+    footerEven: line(raw.footerEven),
     watermark: line(raw.watermark).slice(0, 80),
   };
 }
@@ -87,10 +97,13 @@ export function pageEqual(a: PageSpec, b: PageSpec): boolean {
     a.orient === b.orient &&
     a.pageless === b.pageless &&
     a.differentFirst === b.differentFirst &&
+    a.differentOddEven === b.differentOddEven &&
     a.header === b.header &&
     a.footer === b.footer &&
     a.headerFirst === b.headerFirst &&
     a.footerFirst === b.footerFirst &&
+    a.headerEven === b.headerEven &&
+    a.footerEven === b.footerEven &&
     a.watermark === b.watermark
   );
 }

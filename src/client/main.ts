@@ -2325,28 +2325,37 @@ function mountEditor(id: string, shareToken = ""): void {
     wrap.className = "setup";
     const main = which === "header" ? page.header : page.footer;
     const first = which === "header" ? page.headerFirst : page.footerFirst;
+    const even = which === "header" ? page.headerEven : page.footerEven;
     wrap.innerHTML = `<label>${which === "header" ? "Header" : "Footer"} <input id="hf-main" value="${escapeAttr(main)}"></label>
       <label><input id="hf-diff" type="checkbox"> Different first page</label>
       <label>First page <input id="hf-first" value="${escapeAttr(first)}"></label>
-      <p class="hint">Use {page} and {pages} for page numbers.</p>
+      <label><input id="hf-odd" type="checkbox"> Different odd and even</label>
+      <label>Even pages <input id="hf-even" value="${escapeAttr(even)}"></label>
+      <p class="hint">Use {page} and {pages} for page numbers. Page 1 is an odd page.</p>
       <button type="button" id="hf-apply">Apply</button>`;
     openDialog(which === "header" ? "Header" : "Footer", wrap);
     (wrap.querySelector("#hf-diff") as HTMLInputElement).checked = page.differentFirst;
+    (wrap.querySelector("#hf-odd") as HTMLInputElement).checked = page.differentOddEven;
     wrap.querySelector("#hf-apply")!.addEventListener("click", () => {
       const text = (wrap.querySelector("#hf-main") as HTMLInputElement).value;
       const firstText = (wrap.querySelector("#hf-first") as HTMLInputElement).value;
+      const evenText = (wrap.querySelector("#hf-even") as HTMLInputElement).value;
       const differentFirst = (wrap.querySelector("#hf-diff") as HTMLInputElement).checked;
-      const next = { ...currentPage(), differentFirst };
+      const differentOddEven = (wrap.querySelector("#hf-odd") as HTMLInputElement).checked;
+      const next = { ...currentPage(), differentFirst, differentOddEven };
       if (which === "header") {
         next.header = text;
         next.headerFirst = firstText;
+        next.headerEven = evenText;
       } else {
         next.footer = text;
         next.footerFirst = firstText;
+        next.footerEven = evenText;
       }
       usePage(next);
       editor.render();
       sendPage();
+      speak(which === "header" ? "Header" : "Footer");
       closeDialog();
     });
   }
