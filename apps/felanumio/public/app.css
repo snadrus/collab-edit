@@ -261,3 +261,7 @@ button { cursor: pointer; }
   .card button { min-height: 44px; }
 }
 @media (min-width: 641px) { #toolbar-overflow, .toolbar-more-pop { display: none; } }
+html.compact .menubar { display: none; }
+@media (min-width: 641px) {
+  html.compact #body { height: calc(100vh - 156px); }
+}

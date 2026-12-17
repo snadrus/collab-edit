@@ -21,13 +21,13 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Tools, Extensions, Help | 5 | 0 | 5 |
 | Toolbar | 9 | 3 | 1 |
 | Context menu (right click on cells, row/column headers, tabs) | 5 | 2 | 1 |
-| Keyboard shortcuts (Google help 181110) | 22 | 4 | 21 |
+| Keyboard shortcuts (Google help 181110) | 42 | 1 | 4 |
 | Functions (Google Sheets function list) | 24 | 2 | 4 |
 | Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 12 | 2 | 6 |
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **127** | **38** | **73** |
+| **Total (238 rows)** | **147** | **35** | **56** |
 
 ## File menu
 
@@ -198,48 +198,48 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Shift+arrows extend selection | Have | client.ts | H | - | collab-edit |
 | Ctrl+arrows jump to data edge, Ctrl+Shift+arrows extend | Have | client.ts:1176 | H | - | collab-edit |
 | Ctrl+Home / Ctrl+End | Have | client.ts:1172 | M | - | collab-edit |
-| Home / End (row start / end) | Missing | Not handled outside the editor | L | S | collab-edit |
+| Home / End (row start / end) | Have | Home moves to column A. End moves to the last filled cell in the row | L | - | collab-edit |
 | PageUp / PageDown | Have | PageDown and PageUp move the cursor by one screen of rows. Shift extends the selection | L | - | collab-edit |
-| Ctrl+A select all | Missing | Not handled | H | S | collab-edit |
-| Ctrl+Space select column / Shift+Space select row | Missing | Not handled | M | S | collab-edit |
-| Ctrl+Backspace show active cell | Missing | Not handled | L | S | collab-edit |
+| Ctrl+A select all | Have | Ctrl+A selects the data region, then the whole sheet | H | - | collab-edit |
+| Ctrl+Space select column / Shift+Space select row | Have | Ctrl+Space selects the column. Shift+Space selects the row | M | - | collab-edit |
+| Ctrl+Backspace show active cell | Have | Ctrl+Backspace scrolls the active cell into view and keeps the selection | L | - | collab-edit |
 | Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z | Have | client.ts:1165 | H | - | collab-edit |
 | Ctrl+C / Ctrl+V | Have | Native clipboard events | H | - | collab-edit |
-| Ctrl+X cut | Partial | No cut handler clears the source | H | S | collab-edit |
-| Ctrl+Shift+V paste values only | Missing | Not handled | M | S | collab-edit |
-| Ctrl+Alt+V paste format only | Missing | Not handled | L | S | collab-edit |
+| Ctrl+X cut | Have | Ctrl+X cuts the selection and clears the source cells | H | - | collab-edit |
+| Ctrl+Shift+V paste values only | Have | Ctrl+Shift+V pastes values only | M | - | collab-edit |
+| Ctrl+Alt+V paste format only | Have | Ctrl+Alt+V pastes format only | L | - | collab-edit |
 | Delete / Backspace clear range | Have | client.ts | H | - | collab-edit |
-| F2 edit active cell | Missing | Double-click only | H | S | collab-edit |
+| F2 edit active cell | Have | F2 edits the active cell in the formula bar | H | - | collab-edit |
 | Escape cancel edit | Have | client.ts | H | - | collab-edit |
 | Type to replace cell | Have | client.ts | H | - | collab-edit |
 | Ctrl+Enter fill range with entry | Have | Fills every cell in the selection | M | - | collab-edit |
 | Ctrl+D fill down / Ctrl+R fill right | Have | Copies the edge cell and shifts formulas. The fill handle still drags | M | - | collab-edit |
 | Alt+Enter / Ctrl+Enter newline in cell | Missing | No multi-line cells | M | M | collab-edit |
 | Ctrl+B bold | Have | client.ts | H | - | collab-edit |
-| Ctrl+I italic | Missing | In progress (top six) | H | - | collab-edit |
-| Ctrl+U underline | Missing | No underline style | M | S | collab-edit |
-| Alt+Shift+5 strikethrough | Missing | No strike style | L | S | collab-edit |
-| Ctrl+Shift+E / L / R align | Missing | Not handled | M | S | collab-edit |
-| Alt+Shift+1-7 borders | Missing | Not handled | L | S | collab-edit |
+| Ctrl+I italic | Have | Ctrl+I toggles italic | H | - | collab-edit |
+| Ctrl+U underline | Have | Ctrl+U toggles underline | M | - | collab-edit |
+| Alt+Shift+5 strikethrough | Have | Alt+Shift+5 toggles strikethrough | L | - | collab-edit |
+| Ctrl+Shift+E / L / R align | Have | Ctrl+Shift+L, E, and R align left, center, and right | M | - | collab-edit |
+| Alt+Shift+1-7 borders | Have | Alt+Shift+1 through 4 and 7 apply the cell border. Alt+Shift+6 clears it. Alt+Shift+5 stays strikethrough | L | - | collab-edit |
 | Ctrl+Shift+1-6 number formats | Have | Ctrl+Shift+1 number, 2 time, 3 date, 4 currency, 5 percent, and 6 scientific | M | - | collab-edit |
 | Ctrl+\ clear formatting | Have | Clears formatting on the selection. Values stay | M | - | collab-edit |
-| Ctrl+; insert date / Ctrl+Shift+; insert time / Ctrl+Alt+Shift+; date time | Partial | Ctrl+; inserts the date and Ctrl+Shift+; inserts the time. No combined date-time chord | M | S | collab-edit |
-| Ctrl+K insert link | Missing | Not handled | M | S | collab-edit |
+| Ctrl+; insert date / Ctrl+Shift+; insert time / Ctrl+Alt+Shift+; date time | Have | Ctrl+; inserts the date, Ctrl+Shift+; inserts the time, and Ctrl+Alt+Shift+; inserts the date and time | M | - | collab-edit |
+| Ctrl+K insert link | Have | Ctrl+K opens the link dialog | M | - | collab-edit |
 | Ctrl+Alt+M insert comment / Shift+F2 insert note | Have | Ctrl+Alt+M opens a comment on the active cell. Shift+F2 opens the note dialog | M | - | collab-edit |
-| Ctrl+Alt+= insert rows/columns / Ctrl+Alt+- delete | Missing | Not handled | M | S | collab-edit |
+| Ctrl+Alt+= insert rows/columns / Ctrl+Alt+- delete | Have | Ctrl+Alt+= inserts rows or columns. Ctrl+Alt+- deletes them | M | - | collab-edit |
 | Ctrl+Alt+9 / 0 hide row / column, Ctrl+Shift+9 / 0 unhide | Missing | No hidden rows/columns | L | M | collab-edit |
 | Alt+Shift+Right / Left group rows/columns | Missing | Not handled | L | L | collab-edit |
 | Shift+F11 insert sheet | Have | Shift+F11 adds a sheet | M | - | collab-edit |
 | Ctrl+Shift+PageDown / PageUp next / previous sheet | Have | Moves between sheet tabs | M | - | collab-edit |
-| Ctrl+F find / Ctrl+H replace | Missing | In progress (top six) | H | - | collab-edit |
+| Ctrl+F find / Ctrl+H replace | Have | Ctrl+F finds and Ctrl+H replaces | H | - | collab-edit |
 | Ctrl+/ show shortcuts | Have | Opens the keyboard-shortcut list | M | - | collab-edit |
 | Alt+/ search menus | Have | Opens menu search | M | - | collab-edit |
-| Ctrl+P print / Ctrl+O open / Ctrl+S save | Partial | Ctrl+P prints and Ctrl+S saves on p2p. No Ctrl+O | M | S | collab-edit |
+| Ctrl+P print / Ctrl+O open / Ctrl+S save | Have | Ctrl+P prints, Ctrl+O opens a file, and Ctrl+S saves on p2p | M | - | collab-edit |
 | Ctrl+` show formulas | Have | Toggles formula text in the cells | L | - | collab-edit |
 | F4 toggle absolute/relative refs while editing | Have | F4 cycles the reference at the caret: A1, $A$1, A$1, $A1. A sheet prefix stays put | M | - | collab-edit |
 | Ctrl+Shift+Enter array formula | Missing | No array formulas | L | L | collab-edit |
-| Ctrl+Alt+Shift+H version history | Missing | Not handled | L | S | collab-edit |
-| Ctrl+Shift+F compact mode | Missing | Not offered | L | S | collab-edit |
+| Ctrl+Alt+Shift+H version history | Have | Ctrl+Alt+Shift+H opens version history | L | - | collab-edit |
+| Ctrl+Shift+F compact mode | Have | Ctrl+Shift+F hides the menu bar and shows it again. View > Compact controls does the same | L | - | collab-edit |
 | Alt+F / E / V / I / O / D / T / H open menus | Partial | Alt+F, E, V, I, O, D, and H open File, Edit, View, Insert, Format, Data, and Help. A second press closes the menu | M | - | collab-edit |
 
 ## Functions (Google Sheets function list)

@@ -2406,7 +2406,7 @@ function mount(id: string, share: string): void {
       fillAcross("right");
     } else if (!editing && (ev.ctrlKey || ev.metaKey) && ev.code === "Semicolon") {
       ev.preventDefault();
-      insertDate(ev.shiftKey);
+      insertDate(ev.altKey && ev.shiftKey ? "datetime" : ev.shiftKey ? "time" : "date");
     } else if (!editing && (ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === "v" && clip) {
       ev.preventDefault();
       pasteClip(clip.grid);
@@ -2420,6 +2420,21 @@ function mount(id: string, share: string): void {
       const box = bounds();
       if (selAxis === "col") structure("delcol", box.c1, box.c2 - box.c1 + 1);
       else structure("delrow", box.r1, box.r2 - box.r1 + 1);
+    } else if (!editing && (ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key === "Backspace") {
+      ev.preventDefault();
+      jumpTo(head.r, head.c, true);
+    } else if (!editing && (ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === "o") {
+      ev.preventDefault();
+      openImport("replace", "Open");
+    } else if ((ev.ctrlKey || ev.metaKey) && ev.altKey && ev.shiftKey && ev.key.toLowerCase() === "h") {
+      ev.preventDefault();
+      if (editing) commitFormula();
+      (document.querySelector("#history") as HTMLElement).hidden = false;
+      (document.querySelector("#notes") as HTMLElement).hidden = true;
+      send({ t: "history" });
+    } else if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && !ev.altKey && ev.key.toLowerCase() === "f") {
+      ev.preventDefault();
+      document.documentElement.classList.toggle("compact");
     } else if (!editing && (ev.key === "Delete" || ev.key === "Backspace") && canEdit()) {
       ev.preventDefault();
       const box = bounds();
@@ -2453,6 +2468,10 @@ function mount(id: string, share: string): void {
       ev.preventDefault();
       if (editing) commitFormula();
       setStyle({ strike: !styleOf().strike });
+    } else if (ev.altKey && ev.shiftKey && !ev.ctrlKey && !ev.metaKey && ["Digit1", "Digit2", "Digit3", "Digit4", "Digit6", "Digit7"].includes(ev.code)) {
+      ev.preventDefault();
+      if (editing) commitFormula();
+      setStyle({ border: ev.code !== "Digit6" });
     } else if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && !ev.altKey && (ev.code === "KeyL" || ev.code === "KeyE" || ev.code === "KeyR")) {
       ev.preventDefault();
       if (editing) commitFormula();
@@ -3140,6 +3159,23 @@ function mount(id: string, share: string): void {
   findReplaceBtn.addEventListener("click", () => replaceOne());
   document.querySelector("#find-close")!.addEventListener("click", () => closeFind());
   document.addEventListener("keydown", (ev) => {
+    if ((ev.ctrlKey || ev.metaKey) && ev.altKey && ev.shiftKey && ev.key.toLowerCase() === "h") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (editing) commitFormula();
+      (document.querySelector("#history") as HTMLElement).hidden = false;
+      (document.querySelector("#notes") as HTMLElement).hidden = true;
+      send({ t: "history" });
+      return;
+    }
+    if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && !ev.altKey && ev.key.toLowerCase() === "f") {
+      const target = ev.target as HTMLElement | null;
+      if (target && target !== formula && (target.matches("input, textarea, select") || target.isContentEditable)) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      document.documentElement.classList.toggle("compact");
+      return;
+    }
     if (ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey && (ev.key === "/" || ev.code === "Slash")) {
       ev.preventDefault();
       ev.stopPropagation();
@@ -3242,6 +3278,12 @@ function mount(id: string, share: string): void {
       ["Fill selection", "Ctrl+Enter"],
       ["Insert date", "Ctrl+;"],
       ["Insert time", "Ctrl+Shift+;"],
+      ["Insert date and time", "Ctrl+Alt+Shift+;"],
+      ["Show active cell", "Ctrl+Backspace"],
+      ["Open", "Ctrl+O"],
+      ["Version history", "Ctrl+Alt+Shift+H"],
+      ["Compact controls", "Ctrl+Shift+F"],
+      ["Apply / clear border", "Alt+Shift+1-4, 7 / 6"],
       ["Select all", "Ctrl+A"],
       ["Select row", "Shift+Space"],
       ["Select column", "Ctrl+Space"],
@@ -3775,16 +3817,21 @@ function mount(id: string, share: string): void {
     formula.value = raw;
     formula.focus();
   }
-  function insertDate(time: boolean): void {
+  function insertDate(kind: "date" | "time" | "datetime"): void {
     if (!canEdit()) return;
     if (editing) commitFormula();
+    const style = kind === "time"
+      ? { format: "time", numFmt: "hh:mm:ss" }
+      : kind === "datetime"
+        ? { format: "datetime", numFmt: "yyyy-mm-dd hh:mm" }
+        : { format: "date", numFmt: "yyyy-mm-dd" };
     submit([{
       t: "set",
       sheet: sheet().id,
       r: head.r,
       c: head.c,
-      v: String(time ? nowSerial() : todaySerial()),
-      style: { ...styleOf(), format: "date", numFmt: time ? "yyyy-mm-dd hh:mm" : "yyyy-mm-dd" },
+      v: String(kind === "date" ? todaySerial() : nowSerial()),
+      style: { ...styleOf(), ...style },
     }]);
     formula.focus();
   }
@@ -4027,6 +4074,7 @@ function mount(id: string, share: string): void {
     zoom50: () => setZoom(0.5),
     zoom100: () => setZoom(1),
     zoom150: () => setZoom(1.5),
+    compact: () => document.documentElement.classList.toggle("compact"),
     fullscreen: () => {
       if (document.fullscreenElement) void document.exitFullscreen();
       else void document.documentElement.requestFullscreen().catch(() => undefined);
