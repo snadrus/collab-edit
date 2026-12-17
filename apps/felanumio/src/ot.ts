@@ -88,6 +88,14 @@ export interface FilterView {
   cond: { col: number; op: "gt" | "lt" | "contains"; text: string }[];
 }
 
+export interface Protection {
+  id: string;
+  r1: number;
+  c1: number;
+  r2: number;
+  c2: number;
+}
+
 export interface Sheet {
   id: string;
   name: string;
@@ -105,6 +113,8 @@ export interface Sheet {
   names?: NamedRange[];
   /** Named filter views. The active view is local; these criteria are shared. */
   views?: FilterView[];
+  /** Ranges that reject edits. */
+  protects?: Protection[];
   /** Hidden sheets stay in the book and drop out of the tab bar. */
   hidden?: boolean;
 }
@@ -146,7 +156,7 @@ export interface Book {
 }
 
 export interface GridOp {
-  t: "set" | "insrow" | "delrow" | "inscol" | "delcol" | "resize" | "freeze" | "merge" | "valid" | "cfrule" | "names" | "views" | "addsheet" | "rensheet" | "delsheet" | "dupsheet" | "hidesheet" | "chart" | "unchart" | "load";
+  t: "set" | "insrow" | "delrow" | "inscol" | "delcol" | "resize" | "freeze" | "merge" | "valid" | "cfrule" | "names" | "views" | "protect" | "addsheet" | "rensheet" | "delsheet" | "dupsheet" | "hidesheet" | "chart" | "unchart" | "load";
   sheet: string;
   mode?: "replace" | "insert" | "append" | "patch";
   book?: Book;
@@ -182,6 +192,7 @@ export interface GridOp {
   rules?: CfRule[];
   names?: NamedRange[];
   views?: FilterView[];
+  protects?: Protection[];
 }
 
 export interface GridDelta {
@@ -221,6 +232,7 @@ function normalizeBook(book: Book): Book {
       rules: (sheet.rules || []).map((rule) => ({ ...rule })),
       names: (sheet.names || []).map((item) => ({ ...item })),
       views: copyViews(sheet.views || []),
+      protects: (sheet.protects || []).map((item) => ({ ...item })),
     })),
   };
 }
@@ -290,6 +302,7 @@ function shallowBook(book: Book): Book {
       rules: (sheet.rules || []).map((rule) => ({ ...rule })),
       names: (sheet.names || []).map((item) => ({ ...item })),
       views: copyViews(sheet.views || []),
+      protects: (sheet.protects || []).map((item) => ({ ...item })),
     })),
   };
 }
@@ -400,6 +413,10 @@ function applyOp(book: Book, op: GridOp): void {
     sheet.views = copyViews(op.views || []);
     return;
   }
+  if (op.t === "protect") {
+    sheet.protects = (op.protects || []).map((item) => ({ ...item }));
+    return;
+  }
   if (op.t === "resize" && op.index != null && "size" in op) {
     const map = op.axis === "col" ? sheet.colW : sheet.rowH;
     const key = String(op.index);
@@ -418,6 +435,7 @@ function applyOp(book: Book, op: GridOp): void {
     sheet.rules = shiftRects(sheet.rules || [], axis, at, n, del);
     sheet.names = shiftRects(sheet.names || [], axis, at, n, del);
     sheet.views = shiftFilterViews(sheet.views || [], axis, at, n, del);
+    sheet.protects = shiftRects(sheet.protects || [], axis, at, n, del);
     for (const chart of book.charts) {
       if (chart.sheet !== sheet.id) continue;
       const axis = op.t.endsWith("row") ? "r" : "c";
@@ -488,6 +506,7 @@ function adoptSheet(src: Sheet): Sheet {
     rules: (src.rules || []).map((rule) => ({ ...rule })),
     names: (src.names || []).map((item) => ({ ...item })),
     views: copyViews(src.views || []),
+    protects: (src.protects || []).map((item) => ({ ...item })),
   };
 }
 
@@ -635,7 +654,7 @@ function transformOp(applied: GridOp, ours: GridOp, weWin: boolean): GridOp[] {
     return weWin ? [ours] : [];
   }
   if (ours.sheet !== applied.sheet) return [ours];
-  if ((ours.t === "valid" || ours.t === "cfrule" || ours.t === "names") && structAxis(applied.t)) {
+  if ((ours.t === "valid" || ours.t === "cfrule" || ours.t === "names" || ours.t === "protect") && structAxis(applied.t)) {
     const axis = structAxis(applied.t);
     if (!axis) return [ours];
     const at = applied.index || 0;
@@ -643,6 +662,7 @@ function transformOp(applied: GridOp, ours: GridOp, weWin: boolean): GridOp[] {
     const del = applied.t.startsWith("del");
     if (ours.t === "valid") return [{ ...ours, validations: shiftRects(ours.validations || [], axis, at, n, del) }];
     if (ours.t === "names") return [{ ...ours, names: shiftRects(ours.names || [], axis, at, n, del) }];
+    if (ours.t === "protect") return [{ ...ours, protects: shiftRects(ours.protects || [], axis, at, n, del) }];
     return [{ ...ours, rules: shiftRects(ours.rules || [], axis, at, n, del) }];
   }
   if (ours.t === "views" && structAxis(applied.t)) {
@@ -650,7 +670,7 @@ function transformOp(applied: GridOp, ours: GridOp, weWin: boolean): GridOp[] {
     if (!axis) return [ours];
     return [{ ...ours, views: shiftFilterViews(ours.views || [], axis, applied.index || 0, applied.n || 1, applied.t.startsWith("del")) }];
   }
-  if ((ours.t === "valid" && applied.t === "valid") || (ours.t === "cfrule" && applied.t === "cfrule") || (ours.t === "names" && applied.t === "names") || (ours.t === "views" && applied.t === "views")) return weWin ? [ours] : [];
+  if ((ours.t === "valid" && applied.t === "valid") || (ours.t === "cfrule" && applied.t === "cfrule") || (ours.t === "names" && applied.t === "names") || (ours.t === "views" && applied.t === "views") || (ours.t === "protect" && applied.t === "protect")) return weWin ? [ours] : [];
   if (ours.t === "merge" && structAxis(applied.t)) {
     const axis = structAxis(applied.t);
     if (!axis) return [ours];
@@ -693,6 +713,7 @@ function shiftSheetCells(sheet: Sheet, axis: "row" | "col", at: number, n: numbe
     rules: shiftRects(sheet.rules || [], axis, at, n, del),
     names: shiftRects(sheet.names || [], axis, at, n, del),
     views: shiftFilterViews(sheet.views || [], axis, at, n, del),
+    protects: shiftRects(sheet.protects || [], axis, at, n, del),
   };
 }
 

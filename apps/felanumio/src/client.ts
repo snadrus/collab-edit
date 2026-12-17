@@ -5,7 +5,7 @@ import { caretColor, selectionColor } from "../../../packages/core/src/presence.
 import { hexAlpha } from "../../../packages/core/src/palette.ts";
 import { a1ToIndex, canonicalNumber, cycleRefAt, displayValue, evaluate, formatSerial, indexToCol, nowSerial, parseTyped, shiftFormula, shiftFormulaStructure, todaySerial, type GridRead } from "./formula.ts";
 import { bookOds, bookXlsx, chartPoints, convertField, defaultImportOptions, detectSeparator, importBytes, parseDelimited, parseHtmlTable, sheetCsv, sheetPdf, sheetPrintHtml, sheetTsv, uniqueComments, type ImportOptions } from "./import.ts";
-import { type Book, type Cell, type CellStyle, type CfRule, type ChartMark, type ChartSeries, type FilterView, type GridOp, type Merge, type Sheet, type Validation, cellKey } from "./ot.ts";
+import { type Book, type Cell, type CellStyle, type CfRule, type ChartMark, type ChartSeries, type FilterView, type GridOp, type Merge, type Protection, type Sheet, type Validation, cellKey } from "./ot.ts";
 import { GridClient } from "./sync.ts";
 import type { Thread } from "../../../packages/core/src/threads.ts";
 
@@ -198,6 +198,11 @@ function mount(id: string, share: string): void {
         out.unshift({ t: "views", sheet: op.sheet, views: (target?.views || []).map((view) => ({ ...view, allow: view.allow.map((item) => ({ col: item.col, values: [...item.values] })), cond: view.cond.map((item) => ({ ...item })) })) });
         continue;
       }
+      if (op.t === "protect") {
+        const target = book().sheets.find((item) => item.id === op.sheet);
+        out.unshift({ t: "protect", sheet: op.sheet, protects: (target?.protects || []).map((item) => ({ ...item })) });
+        continue;
+      }
       if (op.t === "resize" && op.index != null) {
         const target = book().sheets.find((item) => item.id === op.sheet);
         const prev = op.axis === "col" ? target?.colW[String(op.index)] : target?.rowH[String(op.index)];
@@ -243,8 +248,22 @@ function mount(id: string, share: string): void {
     if (first?.r != null && first.c != null) { anchor = { r: first.r, c: first.c }; head = { ...anchor }; }
     send0(ops);
   };
+  const cellIsProtected = (id: string, r: number, c: number): boolean => {
+    const target = book().sheets.find((item) => item.id === id);
+    return (target?.protects || []).some((item) => r >= item.r1 && r <= item.r2 && c >= item.c1 && c <= item.c2);
+  };
   const submit = (ops: GridOp[]) => {
     if (!canEdit() || !ops.length) return;
+    if (ops.some((op) => op.t === "set" && op.r != null && op.c != null && cellIsProtected(op.sheet, op.r, op.c))) {
+      const err = document.querySelector("#valid-error") as HTMLElement | null;
+      if (err) {
+        err.hidden = false;
+        err.textContent = "This range is protected";
+      }
+      const hit = ops.find((op) => op.t === "set" && op.r === head.r && op.c === head.c);
+      if (hit) formula.value = sheet().cells[cellKey(head.r, head.c)]?.v || "";
+      return;
+    }
     const inverse = inverseOf(ops);
     if (inverse) {
       undoStack.push({ undo: inverse, redo: ops });
@@ -599,6 +618,19 @@ function mount(id: string, share: string): void {
     o.fill();
     o.restore();
   }
+  function markProtect(o: CanvasRenderingContext2D, s: Sheet, r: number, c: number, x: number, y: number, w: number): void {
+    if (!cellIsProtected(s.id, r, c)) return;
+    o.save();
+    o.strokeStyle = "#b3261e";
+    o.lineWidth = 1.5;
+    const lx = x + w - 14;
+    const ly = y + 3;
+    o.strokeRect(lx, ly + 5, 8, 6);
+    o.beginPath();
+    o.arc(lx + 4, ly + 5, 3, Math.PI, 0);
+    o.stroke();
+    o.restore();
+  }
   function drawBox(o: CanvasRenderingContext2D, on: boolean, x: number, y: number, h: number): void {
     const bx = x + 6;
     const by = y + Math.max(4, h / 2 - 6);
@@ -704,6 +736,7 @@ function mount(id: string, share: string): void {
           drawLabel(o, text, cell, px, py, cw, rh);
         }
         markNote(o, cell, px, py, cw);
+        markProtect(o, s, r, c, px, py, cw);
         if (checkboxAt(s, r, c)) drawBox(o, /^(true|1)$/i.test(cell?.v || ""), px, py, rh);
         px += cw;
       }
@@ -771,6 +804,7 @@ function mount(id: string, share: string): void {
         drawLabel(ctx, text, cell, x, y, w, h);
       }
       markNote(ctx, cell, x, y, w);
+      markProtect(ctx, s, r, c, x, y, w);
       if (checkboxAt(s, r, c)) drawBox(ctx, /^(true|1)$/i.test(cell?.v || ""), x, y, h);
     };
     const blit = (r0: number, r1: number, c0: number, c1: number) => {
@@ -4083,18 +4117,18 @@ function mount(id: string, share: string): void {
     (document.querySelector("#view-dialog") as HTMLElement).hidden = false;
     (document.querySelector("#view-name") as HTMLInputElement).focus();
   }
-  function parseChartRange(text: string): { r1: number; c1: number; r2: number; c2: number } | null {
+  function rangeText(box: { r1: number; c1: number; r2: number; c2: number }): string {
+    const a = indexToCol(box.c1) + (box.r1 + 1);
+    const b = indexToCol(box.c2) + (box.r2 + 1);
+    return a === b ? a : `${a}:${b}`;
+  }
+  function parseRange(text: string): { r1: number; c1: number; r2: number; c2: number } | null {
     const match = text.trim().match(/^([A-Za-z]+\d+)(?::([A-Za-z]+\d+))?$/);
     if (!match) return null;
     const a = a1ToIndex(match[1]);
     const b = a1ToIndex(match[2] || match[1]);
     if (!a || !b) return null;
     return { r1: Math.min(a.r, b.r), c1: Math.min(a.c, b.c), r2: Math.max(a.r, b.r), c2: Math.max(a.c, b.c) };
-  }
-  function chartRangeText(chart: ChartMark): string {
-    const a = indexToCol(chart.c1) + (chart.r1 + 1);
-    const b = indexToCol(chart.c2) + (chart.r2 + 1);
-    return a === b ? a : `${a}:${b}`;
   }
   function activeChart(): ChartMark | undefined {
     return book().charts.filter((chart) => chart.sheet === sheet().id).at(-1);
@@ -4104,7 +4138,7 @@ function mount(id: string, share: string): void {
     if (!chart) return;
     (document.querySelector("#chart-title") as HTMLInputElement).value = chart.title || "";
     (document.querySelector("#chart-kind") as HTMLSelectElement).value = chart.kind === "line" || chart.kind === "pie" ? chart.kind : "bar";
-    (document.querySelector("#chart-range") as HTMLInputElement).value = chartRangeText(chart);
+    (document.querySelector("#chart-range") as HTMLInputElement).value = rangeText(chart);
     (document.querySelector("#chart-labels") as HTMLInputElement).checked = !!chart.series?.length;
     (document.querySelector("#chart-series") as HTMLInputElement).value = chart.series?.[0]?.name || "";
     (document.querySelector("#chart-x") as HTMLInputElement).value = chart.xTitle || "";
@@ -4115,7 +4149,7 @@ function mount(id: string, share: string): void {
   }
   function saveChartEditor(): void {
     const chart = activeChart();
-    const range = parseChartRange((document.querySelector("#chart-range") as HTMLInputElement).value);
+    const range = parseRange((document.querySelector("#chart-range") as HTMLInputElement).value);
     if (!chart || !range) return;
     const kind = (document.querySelector("#chart-kind") as HTMLSelectElement).value as ChartMark["kind"];
     const title = (document.querySelector("#chart-title") as HTMLInputElement).value.trim();
@@ -4154,6 +4188,33 @@ function mount(id: string, share: string): void {
     }]);
     (document.querySelector("#chart-dialog") as HTMLElement).hidden = true;
     formula.focus();
+  }
+  function renderProtections(): void {
+    const list = document.querySelector("#protect-list") as HTMLElement;
+    list.replaceChildren();
+    for (const item of sheet().protects || []) {
+      const row = document.createElement("div");
+      row.className = "dialog-actions";
+      const label = document.createElement("span");
+      label.textContent = rangeText(item);
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Remove";
+      remove.setAttribute("aria-label", "Remove " + rangeText(item));
+      remove.addEventListener("click", () => {
+        const next = (sheet().protects || []).filter((entry) => entry.id !== item.id);
+        submit([{ t: "protect", sheet: sheet().id, protects: next }]);
+        renderProtections();
+      });
+      row.append(label, remove);
+      list.append(row);
+    }
+  }
+  function openProtect(): void {
+    (document.querySelector("#protect-range") as HTMLInputElement).value = rangeText(bounds());
+    renderProtections();
+    (document.querySelector("#protect-dialog") as HTMLElement).hidden = false;
+    (document.querySelector("#protect-range") as HTMLInputElement).focus();
   }
   const actions: Record<string, () => void> = {
     insrow: () => { const span = rowSpan(); structure("insrow", span.index, span.n); },
@@ -4260,6 +4321,7 @@ function mount(id: string, share: string): void {
     "sort-za": () => sortSheet("za"),
     filter: () => toggleFilter(),
     "filter-views": () => openFilterViews(),
+    protect: () => openProtect(),
     shortcuts: () => openGridShortcuts(),
     undo: () => undoRedo(false),
     redo: () => undoRedo(true),
@@ -4353,6 +4415,17 @@ function mount(id: string, share: string): void {
     const next = [...(sheet().views || []).filter((item) => item.id !== view.id), view];
     submit([{ t: "views", sheet: sheet().id, views: next }]);
     renderFilterViews();
+  });
+  document.querySelector("#protect-save")!.addEventListener("click", () => {
+    const range = parseRange((document.querySelector("#protect-range") as HTMLInputElement).value);
+    if (!range) return;
+    const item: Protection = { id: "p" + Math.random().toString(36).slice(2, 8), ...range };
+    submit([{ t: "protect", sheet: sheet().id, protects: [...(sheet().protects || []), item] }]);
+    renderProtections();
+  });
+  document.querySelector("#protect-close")!.addEventListener("click", () => {
+    (document.querySelector("#protect-dialog") as HTMLElement).hidden = true;
+    formula.focus();
   });
   document.querySelector("#view-close")!.addEventListener("click", () => {
     (document.querySelector("#view-dialog") as HTMLElement).hidden = true;
@@ -4899,6 +4972,7 @@ function mount(id: string, share: string): void {
     rowHeight: (r: number) => rowH(sheet(), r),
     merges: () => sheet().merges || [],
     validations: () => sheet().validations || [],
+    protects: () => sheet().protects || [],
     views: () => sheet().views || [],
     rules: () => sheet().rules || [],
     charts: () => book().charts,

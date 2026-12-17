@@ -141,6 +141,7 @@
           <button type="button" data-act="sort-range">Sort range...</button>
           <button type="button" data-act="randomize">Randomize range</button>
           <button type="button" data-act="names">Named ranges</button>
+          <button type="button" data-act="protect">Protect range</button>
           <button type="button" data-act="validate">Data validation</button>
           <button type="button" data-act="split-col">Split text to columns</button>
           <button type="button" data-act="dedupe">Remove duplicates</button>
@@ -305,6 +306,15 @@
         <button type="button" id="chart-save">Save</button>
         <button type="button" id="chart-cancel">Close</button>
       </div>
+    </div>
+    <div id="protect-dialog" class="sheet-dialog" role="dialog" aria-label="Protect range" hidden>
+      <p>Protect range</p>
+      <label>Range <input id="protect-range" type="text" aria-label="Range"></label>
+      <div class="dialog-actions">
+        <button type="button" id="protect-save">Protect</button>
+        <button type="button" id="protect-close">Close</button>
+      </div>
+      <div id="protect-list"></div>
     </div>
     <div id="note-pop" role="tooltip" hidden></div>
     <div id="cell-dialog" role="dialog" aria-modal="true" aria-labelledby="cell-dialog-title" hidden>

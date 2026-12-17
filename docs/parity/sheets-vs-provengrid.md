@@ -17,7 +17,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | View menu | 3 | 2 | 1 |
 | Insert menu | 3 | 7 | 7 |
 | Format menu | 10 | 3 | 7 |
-| Data menu | 8 | 0 | 5 |
+| Data menu | 9 | 0 | 4 |
 | Tools, Extensions, Help | 5 | 0 | 5 |
 | Toolbar | 10 | 3 | 0 |
 | Context menu (right click on cells, row/column headers, tabs) | 5 | 2 | 1 |
@@ -27,7 +27,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **152** | **35** | **51** |
+| **Total (238 rows)** | **153** | **35** | **50** |
 
 ## File menu
 
@@ -72,7 +72,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 
 | Google Sheets feature | Status | Notes | Impact | Effort | Owner |
 |---|---|---|---|---|---|
-| Show > Gridlines / Formula bar / Formulas (Ctrl+`) / Protected ranges | Partial | View toggles gridlines and formulas (Ctrl+`). The formula bar stays on. No protected ranges | L | S | collab-edit |
+| Show > Gridlines / Formula bar / Formulas (Ctrl+`) / Protected ranges | Partial | View toggles gridlines and formulas (Ctrl+`). The formula bar stays on. Protected ranges are edited from Data > Protect range | L | S | collab-edit |
 | Freeze > No rows / 1 row / 2 rows / Up to row N (and columns) | Partial | Format > Freeze up to here; no presets or unfreeze item | M | S | collab-edit |
 | Group / ungroup rows and columns | Missing | Not offered | L | L | collab-edit |
 | Hidden sheets | Have | The sheet menu hides a sheet, and View > Unhide sheet brings it back with its cells | L | - | collab-edit |
@@ -134,7 +134,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Sort range (advanced, header row, multiple columns) | Have | Data > Sort range... sorts by up to three columns, each A to Z or Z to A, and can keep a header row. The one-column items remain | H | - | collab-edit |
 | Create a filter / filter views | Have | Data > Create a filter and the toolbar filter button turn on header dropdowns for values and conditions. Data > Filter views saves that filter under a name and applies it on this client | H | - | collab-edit |
 | Slicer | Missing | Not offered | L | L | collab-edit |
-| Protect sheets and ranges | Missing | Not offered | M | L | collab-edit |
+| Protect sheets and ranges | Have | Data > Protect range locks the selection. Edits to those cells are rejected, a lock is drawn on them, and Remove unlocks the range | M | - | collab-edit |
 | Named ranges | Have | Data > Named ranges names the selection. SUM(Total) and a one-cell name both use it, and inserting a row moves the name with the cells | M | - | collab-edit |
 | Named functions | Missing | Not offered | L | L | collab-edit |
 | Randomize range | Have | Data > Randomize range shuffles the selection. A checked header row stays put | L | - | collab-edit |
