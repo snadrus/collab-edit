@@ -17,7 +17,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | View menu | 8 | 0 | 2 |
 | Insert menu | 23 | 2 | 5 |
 | Format menu | 17 | 4 | 11 |
-| Tools menu | 4 | 4 | 6 |
+| Tools menu | 5 | 3 | 6 |
 | Extensions and Help | 1 | 1 | 2 |
 | Toolbar | 6 | 3 | 0 |
 | Context menu (right click) | 7 | 0 | 5 |
@@ -26,7 +26,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Version history and sharing | 5 | 3 | 3 |
 | Import and export | 2 | 2 | 1 |
 | Offline, mobile web, accessibility | 6 | 3 | 0 |
-| **Total (230 rows)** | **138** | **34** | **58** |
+| **Total (230 rows)** | **139** | **33** | **58** |
 
 ## File menu
 
@@ -165,7 +165,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Google Docs feature | Status | Notes | Impact | Effort | Owner |
 |---|---|---|---|---|---|
 | Spelling and grammar check | Partial | Spelling with suggestions and personal dictionary; no grammar | M | L | collab-edit |
-| Word count (+ display while typing) | Partial | Tools > Word count, Ctrl+Shift+C; no "display word count while typing" option | M | S | collab-edit |
+| Word count (+ display while typing) | Have | Tools > Word count, Ctrl+Shift+C, and Display word count while typing | M | - | collab-edit |
 | Review suggested edits (accept/reject all) | Have | Tools > Review suggested edits, Accept all and Reject all | M | - | collab-edit |
 | Compare documents | Have | Tools > Compare versions (word diff) | L | - | collab-edit |
 | Citations sidebar | Partial | Insert > Citation exists; no sidebar | L | M | collab-edit |

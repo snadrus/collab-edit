@@ -457,19 +457,52 @@ export function mountChrome(
     dialog.hidden = false;
   }
 
+  const WORD_COUNT_KEY = "fipen:word-count-live";
+  function wordCountLive(): boolean {
+    try { return localStorage.getItem(WORD_COUNT_KEY) === "1"; } catch { return false; }
+  }
+  function storeWordCountLive(on: boolean): void {
+    try { localStorage.setItem(WORD_COUNT_KEY, on ? "1" : "0"); } catch { /* private mode */ }
+  }
+  function syncLiveWordCount(): void {
+    const chip = document.querySelector("#word-count-live") as HTMLButtonElement | null;
+    if (!chip) return;
+    const on = wordCountLive();
+    chip.hidden = !on;
+    if (!on) return;
+    const n = editor.wordCount().words;
+    chip.textContent = n === 1 ? "1 word" : n + " words";
+  }
+
   function openWordCount(): void {
     const count = editor.wordCount();
-    const body = el("div", "count-grid");
+    const body = el("div");
+    const grid = el("div", "count-grid");
     const rows: [string, number][] = [
       ["Words", count.words],
       ["Characters", count.characters],
       ["Characters excluding spaces", count.charactersNoSpaces],
     ];
     for (const [label, value] of rows) {
-      body.append(el("span", "", label), el("strong", "", String(value)));
+      grid.append(el("span", "", label), el("strong", "", String(value)));
     }
+    const opt = el("label", "find-opt");
+    const box = el("input") as HTMLInputElement;
+    box.type = "checkbox";
+    box.id = "word-count-while-typing";
+    box.checked = wordCountLive();
+    box.addEventListener("change", () => {
+      storeWordCountLive(box.checked);
+      syncLiveWordCount();
+    });
+    opt.style.marginTop = "16px";
+    opt.append(box, document.createTextNode(" Display word count while typing"));
+    body.append(grid, opt);
     openDialog(count.selection ? "Word count (selection)" : "Word count", body);
   }
+
+  document.querySelector("#word-count-live")?.addEventListener("click", () => openWordCount());
+  syncLiveWordCount();
 
   function openAccessibility(): void {
     const body = el("div");
@@ -709,6 +742,7 @@ export function mountChrome(
       }
       tableTools.hidden = !editor.inTable();
       paintPressed();
+      syncLiveWordCount();
       if (!findBar.hidden) refreshFindCount();
     },
   };

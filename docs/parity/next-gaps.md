@@ -115,6 +115,7 @@ Done. Help has keyboard shortcuts (Ctrl+/ lists the bound keys, including Ctrl+B
    - Done. The mirror is `#sr-mirror` (the IME field `#input` stays the typing target). Ctrl+Alt+Z and Tools > Accessibility settings toggle it, the caret is marked in the mirror, and Bold / Heading 2 are announced. `p2p/e2e/pen-screen-reader.spec.ts`.
 3. **Pen line numbers and word-count-while-typing** (Tools items).
    - Acceptance (e2e): turn on Tools > Word count > Display while typing, and a floating counter updates from 0 to 2 after typing `a b`.
+   - Done for word count. Tools > Word count has "Display word count while typing", and `#word-count-live` updates as the document changes. Line numbers are still missing. `p2p/e2e/pen-word-count.spec.ts`.
 
 ## Batch 9: Grid paste special, fill keys and dates (about 2.5h)
 
