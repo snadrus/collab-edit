@@ -2435,12 +2435,15 @@ function mount(id: string, share: string): void {
       ev.preventDefault();
       if (editing) commitFormula();
       setStyle({ align: ev.code === "KeyL" ? "left" : ev.code === "KeyE" ? "center" : "right" });
-    } else if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && !ev.altKey && (ev.code === "Digit1" || ev.code === "Digit4" || ev.code === "Digit5")) {
+    } else if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && !ev.altKey && ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6"].includes(ev.code)) {
       ev.preventDefault();
       if (editing) commitFormula();
       if (ev.code === "Digit1") setStyle({ format: "number", numFmt: "0.00" });
+      else if (ev.code === "Digit2") setStyle({ format: "time", numFmt: "hh:mm:ss" });
+      else if (ev.code === "Digit3") setStyle({ format: "date", numFmt: "yyyy-mm-dd" });
       else if (ev.code === "Digit4") setStyle({ format: "currency", numFmt: "$#,##0.00" });
-      else setStyle({ format: "percent" });
+      else if (ev.code === "Digit5") setStyle({ format: "percent" });
+      else setStyle({ format: "scientific", numFmt: "0.00E+00" });
     } else if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && (ev.code === "Backslash" || ev.key === "\\")) {
       ev.preventDefault();
       clearFormatting();
@@ -3227,8 +3230,11 @@ function mount(id: string, share: string): void {
       ["Delete rows or columns", "Ctrl+Alt+-"],
       ["Align left / center / right", "Ctrl+Shift+L / E / R"],
       ["Number", "Ctrl+Shift+1"],
+      ["Time", "Ctrl+Shift+2"],
+      ["Date", "Ctrl+Shift+3"],
       ["Currency", "Ctrl+Shift+4"],
       ["Percent", "Ctrl+Shift+5"],
+      ["Scientific", "Ctrl+Shift+6"],
       ["Clear formatting", "Ctrl+\\"],
       ["Link", "Ctrl+K"],
       ["Note", "Shift+F2"],

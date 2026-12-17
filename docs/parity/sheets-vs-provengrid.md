@@ -21,13 +21,13 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Tools, Extensions, Help | 5 | 0 | 5 |
 | Toolbar | 9 | 3 | 1 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
-| Keyboard shortcuts (Google help 181110) | 19 | 4 | 24 |
+| Keyboard shortcuts (Google help 181110) | 20 | 4 | 23 |
 | Functions (Google Sheets function list) | 24 | 2 | 4 |
 | Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 12 | 2 | 6 |
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **118** | **37** | **83** |
+| **Total (238 rows)** | **119** | **37** | **82** |
 
 ## File menu
 
@@ -221,7 +221,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Alt+Shift+5 strikethrough | Missing | No strike style | L | S | collab-edit |
 | Ctrl+Shift+E / L / R align | Missing | Not handled | M | S | collab-edit |
 | Alt+Shift+1-7 borders | Missing | Not handled | L | S | collab-edit |
-| Ctrl+Shift+1-6 number formats | Missing | Not handled | M | S | collab-edit |
+| Ctrl+Shift+1-6 number formats | Have | Ctrl+Shift+1 number, 2 time, 3 date, 4 currency, 5 percent, and 6 scientific | M | - | collab-edit |
 | Ctrl+\ clear formatting | Have | Clears formatting on the selection. Values stay | M | - | collab-edit |
 | Ctrl+; insert date / Ctrl+Shift+; insert time / Ctrl+Alt+Shift+; date time | Partial | Ctrl+; inserts the date and Ctrl+Shift+; inserts the time. No combined date-time chord | M | S | collab-edit |
 | Ctrl+K insert link | Missing | Not handled | M | S | collab-edit |
