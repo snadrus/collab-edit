@@ -223,6 +223,40 @@ test("math and stats functions", () => {
   assert.equal(show("=LARGE(A1:A4,9)"), "#NUM!");
 });
 
+test("mode, rank, percentile, and quartile", () => {
+  const show = (raw: string) => displayValue(evaluate(read(emptyBook()), "Sheet1", raw));
+  assert.equal(show("=MODE(1,2,2,3)"), "2");
+  assert.equal(show("=MODE(1,2,3)"), "#N/A");
+  assert.equal(show("=MODE(2,2,1,1)"), "2");
+  assert.equal(show("=MODE(1,1,2,2)"), "1");
+  assert.equal(show("=RANK(3,A1)"), "#N/A");
+  assert.equal(show("=PERCENTILE(1,2,3,4,0)"), "1");
+  assert.equal(show("=PERCENTILE(1,2,3,4,1)"), "4");
+  assert.equal(show("=PERCENTILE(1,2,3,4,0.5)"), "2.5");
+  assert.equal(show("=PERCENTILE(1,2,3,4,0.25)"), "1.75");
+  assert.equal(show("=PERCENTILE(1,3,2,4,0.3)"), "1.9");
+  assert.equal(show("=PERCENTILE(1,2,-0.1)"), "#NUM!");
+  assert.equal(show("=PERCENTILE(1,2,1.1)"), "#NUM!");
+  assert.equal(show("=QUARTILE(1,2,3,4,0)"), "1");
+  assert.equal(show("=QUARTILE(1,2,3,4,1)"), "1.75");
+  assert.equal(show("=QUARTILE(1,2,3,4,1.9)"), "1.75");
+  assert.equal(show("=QUARTILE(1,2,3,4,2)"), "2.5");
+  assert.equal(show("=QUARTILE(1,2,3,4,4)"), "4");
+  assert.equal(show("=QUARTILE(1,2,3,4,5)"), "#NUM!");
+  let book = emptyBook();
+  [7, 3.5, 3.5, 1].forEach((v, r) => {
+    book = put(book, "Sheet1", r, 0, String(v));
+  });
+  const shown = (raw: string) => displayValue(evaluate(read(book), "Sheet1", raw));
+  assert.equal(shown("=MODE(A1:A4)"), "3.5");
+  assert.equal(shown("=RANK(7,A1:A4)"), "1");
+  assert.equal(shown("=RANK(3.5,A1:A4)"), "2");
+  assert.equal(shown("=RANK(1,A1:A4)"), "4");
+  assert.equal(shown("=RANK(3.5,A1:A4,1)"), "2");
+  assert.equal(shown("=RANK(9,A1:A4)"), "#N/A");
+  assert.equal(shown("=PERCENTILE(A1:A4,0.5)"), "3.5");
+});
+
 test("text, regex, and date-value functions", () => {
   const show = (raw: string) => displayValue(evaluate(read(emptyBook()), "Sheet1", raw));
   assert.equal(show("=CHAR(65)"), "A");
@@ -400,6 +434,10 @@ test("new function names round-trip through xlsx", () => {
     "=IRR(A1:A5)",
     "=RATE(48,-200,8000)",
     '=JOIN(",",A1:A3)',
+    "=MODE(A1:A4)",
+    "=RANK(A1,A1:A4,1)",
+    "=PERCENTILE(A1:A4,0.25)",
+    "=QUARTILE(A1:A4,3)",
   ];
   formulas.forEach((v, i) => {
     book = put(book, "Sheet1", i, 2, v);

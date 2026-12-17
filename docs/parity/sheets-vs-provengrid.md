@@ -22,12 +22,12 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Toolbar | 3 | 6 | 4 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
 | Keyboard shortcuts (Google help 181110) | 17 | 3 | 27 |
-| Functions (Google Sheets function list) | 20 | 4 | 6 |
+| Functions (Google Sheets function list) | 21 | 3 | 6 |
 | Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 10 | 4 | 6 |
 | Comments, notes, version history, sharing | 4 | 2 | 6 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **83** | **48** | **107** |
+| **Total (238 rows)** | **84** | **47** | **107** |
 
 ## File menu
 
@@ -254,7 +254,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Conditional aggregates: COUNTIF, SUMIF | Have | formula.ts | H | - | collab-edit |
 | SUMIFS, COUNTIFS, AVERAGEIF, AVERAGEIFS, MAXIFS, MINIFS | Have | formula.ts | H | - | collab-edit |
 | COUNTBLANK, COUNTUNIQUE | Have | formula.ts | M | - | collab-edit |
-| STDEV, STDEVP, VAR, VARP, MODE, LARGE, SMALL, RANK, PERCENTILE, QUARTILE | Partial | STDEV, STDEVP, VAR, VARP, LARGE and SMALL are in formula.ts. MODE, RANK, PERCENTILE and QUARTILE are not | M | S | collab-edit |
+| STDEV, STDEVP, VAR, VARP, MODE, LARGE, SMALL, RANK, PERCENTILE, QUARTILE | Have | formula.ts. PERCENTILE and QUARTILE use the inclusive interpolation. MODE returns the first most frequent number | M | - | collab-edit |
 | Logical: IF, AND, OR, NOT, TRUE, FALSE, IFERROR | Have | formula.ts | H | - | collab-edit |
 | IFS, SWITCH, IFNA, XOR | Have | formula.ts | H | - | collab-edit |
 | Info: ISBLANK, ISNUMBER, ISTEXT, ISERROR, ISNA, ISLOGICAL, NA | Have | formula.ts | M | - | collab-edit |

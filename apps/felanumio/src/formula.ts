@@ -757,6 +757,33 @@ function stdevValue(ns: number[], population: boolean): Value {
   return { t: "n", n: Math.sqrt(square / div) };
 }
 
+/** Inclusive percentile, the Sheets PERCENTILE / PERCENTILE.INC interpolation. */
+function percentileInc(ns: number[], p: number): number | null {
+  if (!ns.length || p < 0 || p > 1 || !Number.isFinite(p)) return null;
+  const sorted = [...ns].sort((a, b) => a - b);
+  const k = p * (sorted.length - 1);
+  const lo = Math.floor(k);
+  const hi = Math.ceil(k);
+  if (lo === hi) return sorted[lo]!;
+  return sorted[lo]! + (k - lo) * (sorted[hi]! - sorted[lo]!);
+}
+
+/** First most-frequent number. Null when nothing repeats. */
+function modeValue(ns: number[]): number | null {
+  const counts = new Map<number, number>();
+  let best: number | null = null;
+  let bestCount = 1;
+  for (const n of ns) {
+    const count = (counts.get(n) ?? 0) + 1;
+    counts.set(n, count);
+    if (count > bestCount) {
+      best = n;
+      bestCount = count;
+    }
+  }
+  return best;
+}
+
 function dateValueOf(raw: string): Value {
   const body = raw.trim();
   let match = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(body);
@@ -1642,6 +1669,45 @@ export function evaluate(grid: GridRead, sheet: string, raw: string, stack: stri
       const ns = numbers(args.slice(0, -1), seen).sort((a, b) => (name === "LARGE" ? b - a : a - b));
       const at = Math.trunc(k);
       return at > ns.length ? { t: "e", e: "#NUM!" } : { t: "n", n: ns[at - 1] };
+    }
+    if (name === "MODE") {
+      const result = modeValue(numbers(args, seen));
+      return result == null ? { t: "e", e: "#N/A" } : { t: "n", n: result };
+    }
+    if (name === "RANK") {
+      if (!args[0] || !args[1]) return { t: "e", e: "#VALUE!" };
+      const raw = evalExpr(args[0], seen);
+      if (raw.t === "e") return raw;
+      const value = num(raw);
+      if (value == null) return { t: "e", e: "#VALUE!" };
+      let ascending = false;
+      if (args[2]) {
+        const flag = evalExpr(args[2], seen);
+        if (flag.t === "e") return flag;
+        const parsed = num(flag);
+        if (parsed == null) return { t: "e", e: "#VALUE!" };
+        ascending = parsed !== 0;
+      }
+      const ns = numbers([args[1]], seen);
+      if (!ns.includes(value)) return { t: "e", e: "#N/A" };
+      let better = 0;
+      for (const n of ns) if (ascending ? n < value : n > value) better++;
+      return { t: "n", n: better + 1 };
+    }
+    if (name === "PERCENTILE" || name === "QUARTILE") {
+      if (args.length < 2) return { t: "e", e: "#VALUE!" };
+      const raw = evalExpr(args[args.length - 1], seen);
+      if (raw.t === "e") return raw;
+      const point = num(raw);
+      if (point == null) return { t: "e", e: "#VALUE!" };
+      let p = point;
+      if (name === "QUARTILE") {
+        const quart = Math.trunc(point);
+        if (quart < 0 || quart > 4) return { t: "e", e: "#NUM!" };
+        p = quart / 4;
+      }
+      const result = percentileInc(numbers(args.slice(0, -1), seen), p);
+      return result == null ? { t: "e", e: "#NUM!" } : { t: "n", n: result };
     }
     if (name === "CHAR") {
       const n = oneNum();
