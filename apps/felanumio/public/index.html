@@ -134,6 +134,7 @@
           <button type="button" data-act="sort-az">Sort sheet A to Z</button>
           <button type="button" data-act="sort-za">Sort sheet Z to A</button>
           <button type="button" data-act="filter">Create a filter</button>
+          <button type="button" data-act="filter-views">Filter views</button>
           <label class="menu-check"><input type="checkbox" id="sort-header" checked> Has header row</label>
           <button type="button" data-act="sort-range-az">Sort range A to Z</button>
           <button type="button" data-act="sort-range-za">Sort range Z to A</button>
@@ -223,6 +224,7 @@
       <button type="button" class="tool" id="merge-tool" title="Merge cells" aria-label="Merge cells" aria-pressed="false"><span class="material-symbols-outlined">cell_merge</span></button>
       <button type="button" class="tool" id="fn-sigma" title="Functions" aria-label="Functions" aria-haspopup="menu" aria-expanded="false"><span class="material-symbols-outlined">functions</span></button>
       <button type="button" class="tool" id="link-tool" title="Insert link" aria-label="Insert link"><span class="material-symbols-outlined">link</span></button>
+      <button type="button" class="tool" id="filter-tool" title="Filter" aria-label="Filter" aria-pressed="false"><span class="material-symbols-outlined">filter_alt</span></button>
       <button type="button" class="tool" id="chart-tool" title="Chart" aria-label="Chart"><span class="material-symbols-outlined">bar_chart</span></button>
       <button type="button" class="tool" id="side-toggle" title="Comments" aria-label="Comments" aria-expanded="false"><span class="material-symbols-outlined">comment</span></button>
       <div class="toolbar-overflow" id="toolbar-overflow" hidden>
@@ -278,6 +280,15 @@
     </div>
     <nav id="tabs"></nav>
     <div id="filter-pop" hidden></div>
+    <div id="view-dialog" class="sheet-dialog" role="dialog" aria-label="Filter views" hidden>
+      <p>Filter views</p>
+      <label>Name <input id="view-name" type="text" value="View 1"></label>
+      <div class="dialog-actions">
+        <button type="button" id="view-save">Save current filter</button>
+        <button type="button" id="view-close">Close</button>
+      </div>
+      <div id="view-list"></div>
+    </div>
     <div id="note-pop" role="tooltip" hidden></div>
     <div id="cell-dialog" role="dialog" aria-modal="true" aria-labelledby="cell-dialog-title" hidden>
       <p id="cell-dialog-title">Link</p>

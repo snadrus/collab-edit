@@ -5,7 +5,7 @@ import { caretColor, selectionColor } from "../../../packages/core/src/presence.
 import { hexAlpha } from "../../../packages/core/src/palette.ts";
 import { a1ToIndex, canonicalNumber, cycleRefAt, displayValue, evaluate, formatSerial, indexToCol, nowSerial, parseTyped, shiftFormula, shiftFormulaStructure, todaySerial, type GridRead } from "./formula.ts";
 import { bookOds, bookXlsx, chartPoints, convertField, defaultImportOptions, detectSeparator, importBytes, parseDelimited, parseHtmlTable, sheetCsv, sheetPdf, sheetPrintHtml, sheetTsv, uniqueComments, type ImportOptions } from "./import.ts";
-import { type Book, type Cell, type CellStyle, type CfRule, type ChartMark, type GridOp, type Merge, type Sheet, type Validation, cellKey } from "./ot.ts";
+import { type Book, type Cell, type CellStyle, type CfRule, type ChartMark, type FilterView, type GridOp, type Merge, type Sheet, type Validation, cellKey } from "./ot.ts";
 import { GridClient } from "./sync.ts";
 import type { Thread } from "../../../packages/core/src/threads.ts";
 
@@ -191,6 +191,11 @@ function mount(id: string, share: string): void {
       if (op.t === "names") {
         const target = book().sheets.find((item) => item.id === op.sheet);
         out.unshift({ t: "names", sheet: op.sheet, names: (target?.names || []).map((item) => ({ ...item })) });
+        continue;
+      }
+      if (op.t === "views") {
+        const target = book().sheets.find((item) => item.id === op.sheet);
+        out.unshift({ t: "views", sheet: op.sheet, views: (target?.views || []).map((view) => ({ ...view, allow: view.allow.map((item) => ({ col: item.col, values: [...item.values] })), cond: view.cond.map((item) => ({ ...item })) })) });
         continue;
       }
       if (op.t === "resize" && op.index != null) {
@@ -935,6 +940,7 @@ function mount(id: string, share: string): void {
     host.replaceChildren();
     const label = document.querySelector("[data-act=filter]");
     if (label) label.textContent = filterOn ? "Turn off filter" : "Create a filter";
+    document.querySelector("#filter-tool")?.setAttribute("aria-pressed", String(filterOn));
     if (!filterOn) return;
     const s = sheet();
     let maxC = 0;
@@ -4015,6 +4021,62 @@ function mount(id: string, share: string): void {
     if (selectionInsideMerge() && (single || exact)) unmergeSelection();
     else mergeSelection("all");
   }
+  function toggleFilter(): void {
+    filterOn = !filterOn;
+    if (!filterOn) {
+      filterAllow.clear();
+      filterCond.clear();
+    }
+    (document.querySelector("#filter-pop") as HTMLElement).hidden = true;
+    paint();
+  }
+  function currentFilterView(name: string, id: string): FilterView {
+    return {
+      id,
+      name,
+      allow: [...filterAllow].map(([col, values]) => ({ col, values: [...values].sort() })),
+      cond: [...filterCond].map(([col, cond]) => ({ col, op: cond.op, text: cond.text })),
+    };
+  }
+  function applyFilterView(view: FilterView): void {
+    filterOn = true;
+    filterAllow.clear();
+    filterCond.clear();
+    for (const item of view.allow) filterAllow.set(item.col, new Set(item.values));
+    for (const item of view.cond) filterCond.set(item.col, { op: item.op, text: item.text });
+    (document.querySelector("#filter-pop") as HTMLElement).hidden = true;
+    (document.querySelector("#view-dialog") as HTMLElement).hidden = true;
+    paint();
+    formula.focus();
+  }
+  function renderFilterViews(): void {
+    const list = document.querySelector("#view-list") as HTMLElement;
+    list.replaceChildren();
+    for (const view of sheet().views || []) {
+      const row = document.createElement("div");
+      row.className = "dialog-actions";
+      const apply = document.createElement("button");
+      apply.type = "button";
+      apply.textContent = view.name;
+      apply.addEventListener("click", () => applyFilterView(view));
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Delete";
+      remove.setAttribute("aria-label", "Delete " + view.name);
+      remove.addEventListener("click", () => {
+        const next = (sheet().views || []).filter((item) => item.id !== view.id);
+        submit([{ t: "views", sheet: sheet().id, views: next }]);
+        renderFilterViews();
+      });
+      row.append(apply, remove);
+      list.append(row);
+    }
+  }
+  function openFilterViews(): void {
+    renderFilterViews();
+    (document.querySelector("#view-dialog") as HTMLElement).hidden = false;
+    (document.querySelector("#view-name") as HTMLInputElement).focus();
+  }
   const actions: Record<string, () => void> = {
     insrow: () => { const span = rowSpan(); structure("insrow", span.index, span.n); },
     insrowbelow: () => { const span = rowSpan(); structure("insrow", span.index + span.n, span.n); },
@@ -4118,15 +4180,8 @@ function mount(id: string, share: string): void {
     },
     "sort-az": () => sortSheet("az"),
     "sort-za": () => sortSheet("za"),
-    filter: () => {
-      filterOn = !filterOn;
-      if (!filterOn) {
-        filterAllow.clear();
-        filterCond.clear();
-      }
-      (document.querySelector("#filter-pop") as HTMLElement).hidden = true;
-      paint();
-    },
+    filter: () => toggleFilter(),
+    "filter-views": () => openFilterViews(),
     shortcuts: () => openGridShortcuts(),
     undo: () => undoRedo(false),
     redo: () => undoRedo(true),
@@ -4211,6 +4266,20 @@ function mount(id: string, share: string): void {
     },
   };
   document.querySelector("#link-tool")!.addEventListener("click", () => actions.link());
+  document.querySelector("#filter-tool")!.addEventListener("click", () => toggleFilter());
+  document.querySelector("#view-save")!.addEventListener("click", () => {
+    const name = (document.querySelector("#view-name") as HTMLInputElement).value.trim();
+    if (!name) return;
+    const existing = (sheet().views || []).find((item) => item.name.toLowerCase() === name.toLowerCase());
+    const view = currentFilterView(name, existing?.id || "v" + Math.random().toString(36).slice(2, 8));
+    const next = [...(sheet().views || []).filter((item) => item.id !== view.id), view];
+    submit([{ t: "views", sheet: sheet().id, views: next }]);
+    renderFilterViews();
+  });
+  document.querySelector("#view-close")!.addEventListener("click", () => {
+    (document.querySelector("#view-dialog") as HTMLElement).hidden = true;
+    formula.focus();
+  });
   document.querySelector("#chart-tool")!.addEventListener("click", () => actions.chart());
   document.querySelector("#merge-tool")!.addEventListener("click", () => toggleMerge());
 
@@ -4746,6 +4815,7 @@ function mount(id: string, share: string): void {
     rowHeight: (r: number) => rowH(sheet(), r),
     merges: () => sheet().merges || [],
     validations: () => sheet().validations || [],
+    views: () => sheet().views || [],
     rules: () => sheet().rules || [],
     charts: () => book().charts,
     scrollToRow: (r: number) => {

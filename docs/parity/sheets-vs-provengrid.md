@@ -17,17 +17,17 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | View menu | 3 | 2 | 1 |
 | Insert menu | 3 | 7 | 7 |
 | Format menu | 10 | 3 | 7 |
-| Data menu | 7 | 0 | 6 |
+| Data menu | 8 | 0 | 5 |
 | Tools, Extensions, Help | 5 | 0 | 5 |
-| Toolbar | 9 | 3 | 1 |
+| Toolbar | 10 | 3 | 0 |
 | Context menu (right click on cells, row/column headers, tabs) | 5 | 2 | 1 |
 | Keyboard shortcuts (Google help 181110) | 42 | 1 | 4 |
 | Functions (Google Sheets function list) | 24 | 2 | 4 |
-| Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 12 | 2 | 6 |
+| Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 13 | 2 | 4 |
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **148** | **35** | **55** |
+| **Total (238 rows)** | **151** | **35** | **52** |
 
 ## File menu
 
@@ -132,7 +132,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 |---|---|---|---|---|---|
 | Sort sheet A-Z / Z-A | Have | Data > Sort sheet A to Z / Z to A | H | - | collab-edit |
 | Sort range (advanced, header row, multiple columns) | Have | Data > Sort range... sorts by up to three columns, each A to Z or Z to A, and can keep a header row. The one-column items remain | H | - | collab-edit |
-| Create a filter / filter views | Missing | Not offered | H | L | collab-edit |
+| Create a filter / filter views | Have | Data > Create a filter and the toolbar filter button turn on header dropdowns for values and conditions. Data > Filter views saves that filter under a name and applies it on this client | H | - | collab-edit |
 | Slicer | Missing | Not offered | L | L | collab-edit |
 | Protect sheets and ranges | Missing | Not offered | M | L | collab-edit |
 | Named ranges | Have | Data > Named ranges names the selection. SUM(Total) and a one-cell name both use it, and inserting a row moves the name with the cells | M | - | collab-edit |
@@ -173,7 +173,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Fill color / borders / merge | Have | Fill, borders, and Merge cells are toolbar buttons. Merge joins the selection. Clicking it again on that merge splits the cells | M | - | collab-edit |
 | Horizontal align / vertical align / wrapping / rotation | Partial | Horizontal and vertical align, and overflow / wrap / clip. No rotation | M | M | collab-edit |
 | Insert link / comment / chart | Have | The toolbar Insert link button opens the link dialog, the Chart button adds a bar chart for the selection, and the comments button opens the comments panel | M | - | collab-edit |
-| Filter / filter views | Missing | Not offered | H | L | collab-edit |
+| Filter / filter views | Have | The toolbar filter button turns the filter on and off. Named views are saved from Data > Filter views | H | - | collab-edit |
 | Functions (sigma) | Have | The toolbar Functions button writes SUM, AVERAGE, COUNT, MAX, or MIN over the cells above the cursor, the cells to its left, or the selection | L | - | collab-edit |
 | Phone toolbar overflow | Have | ... overflow on phones | M | - | collab-edit |
 
@@ -289,7 +289,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Data validation: list from range, number, date, text, checkbox, custom formula | Have | The editor writes a list from a range, a checkbox, a number (greater, less, equal, between), a date (before, after, on), text (contains or equals), or a custom formula | M | - | collab-edit |
 | Data validation: invalid-data warning / reject | Have | The editor chooses reject or warning | M | - | collab-edit |
 | Basic filter (header dropdowns, filter by value / condition) | Have | Data > Create a filter adds header dropdowns. Each column can hide values or keep rows greater than, less than, or containing a phrase | H | - | collab-edit |
-| Filter views (per-user) | Missing | Not offered | M | L | collab-edit |
+| Filter views (per-user) | Have | Data > Filter views saves the current value and condition filters. Applying a view filters this client. The criteria stay on the sheet | M | - | collab-edit |
 | Sort range A-Z / Z-A | Have | Data > Sort range, one undo step, header row optional | H | - | collab-edit |
 | Freeze rows / columns | Have | Format > Freeze up to here; freezeR/freezeC render (ot.ts) | H | - | collab-edit |
 | Unfreeze | Partial | Freeze at A1 to clear; no explicit item | L | S | collab-edit |

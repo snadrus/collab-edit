@@ -80,6 +80,14 @@ export interface NamedRange {
   c2: number;
 }
 
+/** A saved filter. Applying it filters this client. The criteria stay on the sheet. */
+export interface FilterView {
+  id: string;
+  name: string;
+  allow: { col: number; values: string[] }[];
+  cond: { col: number; op: "gt" | "lt" | "contains"; text: string }[];
+}
+
 export interface Sheet {
   id: string;
   name: string;
@@ -95,6 +103,8 @@ export interface Sheet {
   rules?: CfRule[];
   /** Sheet-scoped names. A formula can use the name in place of the range. */
   names?: NamedRange[];
+  /** Named filter views. The active view is local; these criteria are shared. */
+  views?: FilterView[];
   /** Hidden sheets stay in the book and drop out of the tab bar. */
   hidden?: boolean;
 }
@@ -132,7 +142,7 @@ export interface Book {
 }
 
 export interface GridOp {
-  t: "set" | "insrow" | "delrow" | "inscol" | "delcol" | "resize" | "freeze" | "merge" | "valid" | "cfrule" | "names" | "addsheet" | "rensheet" | "delsheet" | "dupsheet" | "hidesheet" | "chart" | "unchart" | "load";
+  t: "set" | "insrow" | "delrow" | "inscol" | "delcol" | "resize" | "freeze" | "merge" | "valid" | "cfrule" | "names" | "views" | "addsheet" | "rensheet" | "delsheet" | "dupsheet" | "hidesheet" | "chart" | "unchart" | "load";
   sheet: string;
   mode?: "replace" | "insert" | "append" | "patch";
   book?: Book;
@@ -163,6 +173,7 @@ export interface GridOp {
   validations?: Validation[];
   rules?: CfRule[];
   names?: NamedRange[];
+  views?: FilterView[];
 }
 
 export interface GridDelta {
@@ -201,6 +212,7 @@ function normalizeBook(book: Book): Book {
       validations: (sheet.validations || []).map((rule) => ({ ...rule, list: [...rule.list] })),
       rules: (sheet.rules || []).map((rule) => ({ ...rule })),
       names: (sheet.names || []).map((item) => ({ ...item })),
+      views: copyViews(sheet.views || []),
     })),
   };
 }
@@ -269,6 +281,7 @@ function shallowBook(book: Book): Book {
       validations: (sheet.validations || []).map((rule) => ({ ...rule, list: [...rule.list] })),
       rules: (sheet.rules || []).map((rule) => ({ ...rule })),
       names: (sheet.names || []).map((item) => ({ ...item })),
+      views: copyViews(sheet.views || []),
     })),
   };
 }
@@ -371,6 +384,10 @@ function applyOp(book: Book, op: GridOp): void {
     sheet.names = (op.names || []).map((item) => ({ ...item }));
     return;
   }
+  if (op.t === "views") {
+    sheet.views = copyViews(op.views || []);
+    return;
+  }
   if (op.t === "resize" && op.index != null && "size" in op) {
     const map = op.axis === "col" ? sheet.colW : sheet.rowH;
     const key = String(op.index);
@@ -388,6 +405,7 @@ function applyOp(book: Book, op: GridOp): void {
     sheet.validations = shiftRects(sheet.validations || [], axis, at, n, del);
     sheet.rules = shiftRects(sheet.rules || [], axis, at, n, del);
     sheet.names = shiftRects(sheet.names || [], axis, at, n, del);
+    sheet.views = shiftFilterViews(sheet.views || [], axis, at, n, del);
     for (const chart of book.charts) {
       if (chart.sheet !== sheet.id) continue;
       const axis = op.t.endsWith("row") ? "r" : "c";
@@ -457,6 +475,7 @@ function adoptSheet(src: Sheet): Sheet {
     validations: (src.validations || []).map((rule) => ({ ...rule, list: [...rule.list] })),
     rules: (src.rules || []).map((rule) => ({ ...rule })),
     names: (src.names || []).map((item) => ({ ...item })),
+    views: copyViews(src.views || []),
   };
 }
 
@@ -510,6 +529,31 @@ function mapSpan(a: number, b: number, at: number, n: number, del: boolean): [nu
   }
   const keep = (p: number) => (p >= at + n ? p - n : p < at ? p : at);
   return [keep(lo), Math.max(keep(lo), keep(hi))];
+}
+
+function copyViews(views: FilterView[]): FilterView[] {
+  return views.map((view) => ({
+    id: view.id,
+    name: view.name,
+    allow: view.allow.map((item) => ({ col: item.col, values: [...item.values] })),
+    cond: view.cond.map((item) => ({ ...item })),
+  }));
+}
+
+function shiftFilterViews(views: FilterView[], axis: "row" | "col", at: number, n: number, del: boolean): FilterView[] {
+  if (axis === "row") return copyViews(views);
+  return views.map((view) => ({
+    id: view.id,
+    name: view.name,
+    allow: view.allow.flatMap((item) => {
+      const col = mapPoint(item.col, at, n, del);
+      return col == null ? [] : [{ col, values: [...item.values] }];
+    }),
+    cond: view.cond.flatMap((item) => {
+      const col = mapPoint(item.col, at, n, del);
+      return col == null ? [] : [{ ...item, col }];
+    }),
+  }));
 }
 
 function mapPoint(index: number, at: number, n: number, del: boolean): number | null {
@@ -589,7 +633,12 @@ function transformOp(applied: GridOp, ours: GridOp, weWin: boolean): GridOp[] {
     if (ours.t === "names") return [{ ...ours, names: shiftRects(ours.names || [], axis, at, n, del) }];
     return [{ ...ours, rules: shiftRects(ours.rules || [], axis, at, n, del) }];
   }
-  if ((ours.t === "valid" && applied.t === "valid") || (ours.t === "cfrule" && applied.t === "cfrule") || (ours.t === "names" && applied.t === "names")) return weWin ? [ours] : [];
+  if (ours.t === "views" && structAxis(applied.t)) {
+    const axis = structAxis(applied.t);
+    if (!axis) return [ours];
+    return [{ ...ours, views: shiftFilterViews(ours.views || [], axis, applied.index || 0, applied.n || 1, applied.t.startsWith("del")) }];
+  }
+  if ((ours.t === "valid" && applied.t === "valid") || (ours.t === "cfrule" && applied.t === "cfrule") || (ours.t === "names" && applied.t === "names") || (ours.t === "views" && applied.t === "views")) return weWin ? [ours] : [];
   if (ours.t === "merge" && structAxis(applied.t)) {
     const axis = structAxis(applied.t);
     if (!axis) return [ours];
@@ -631,6 +680,7 @@ function shiftSheetCells(sheet: Sheet, axis: "row" | "col", at: number, n: numbe
     validations: shiftRects(sheet.validations || [], axis, at, n, del),
     rules: shiftRects(sheet.rules || [], axis, at, n, del),
     names: shiftRects(sheet.names || [], axis, at, n, del),
+    views: shiftFilterViews(sheet.views || [], axis, at, n, del),
   };
 }
 
