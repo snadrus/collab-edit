@@ -125,6 +125,8 @@ export class Editor {
   preview: Doc | null = null;
   previewMarks: { start: number; end: number; color: string }[] = [];
   invisibles = false;
+  /** Tools > Line numbers. A view preference; it is not stored in the document. */
+  lineNumbers = false;
   /** Offscreen document mirror for screen readers. On until the reader turns it off. */
   screenReader = screenReaderPref();
   autocorrect = true;
@@ -162,6 +164,9 @@ export class Editor {
 
   constructor(sid: string, pagesEl: HTMLElement, overlay: HTMLElement, input: HTMLElement, color: string, hooks: EditorHooks) {
     this.sync = new ClientSync(sid);
+    try {
+      this.lineNumbers = localStorage.getItem("fipen:line-numbers") === "1";
+    } catch { /* private mode */ }
     this.pagesEl = pagesEl;
     this.overlay = overlay;
     this.input = input;
@@ -714,6 +719,7 @@ export class Editor {
         spell: this.preview ? [] : this.spellSpans(doc),
         invisibles: this.invisibles && !this.preview,
         suggest: this.suggestColors(),
+        lineNumbers: this.lineNumbers && !this.preview,
       });
     }
     this.placeCarets();
