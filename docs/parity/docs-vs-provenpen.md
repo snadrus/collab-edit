@@ -16,7 +16,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Edit menu | 6 | 0 | 1 |
 | View menu | 8 | 0 | 2 |
 | Insert menu | 23 | 2 | 5 |
-| Format menu | 18 | 3 | 11 |
+| Format menu | 18 | 4 | 10 |
 | Tools menu | 5 | 4 | 5 |
 | Extensions and Help | 1 | 1 | 2 |
 | Toolbar | 6 | 3 | 0 |
@@ -26,7 +26,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Version history and sharing | 5 | 3 | 3 |
 | Import and export | 2 | 2 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **148** | **29** | **53** |
+| **Total (230 rows)** | **148** | **30** | **52** |
 
 ## File menu
 
@@ -142,7 +142,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Keep with next / keep lines together / prevent single lines | Missing | Not offered | L | M | collab-edit |
 | Columns (1/2/3, options) | Partial | Format > Columns 1/2/3; no spacing or line-between options | L | S | collab-edit |
 | Bullets & numbering (bulleted, numbered, checklist) | Have | Format menu, Ctrl+Shift+7/8/9 | H | - | collab-edit |
-| List options (restart numbering, custom bullets) | Missing | Not offered | M | M | collab-edit |
+| List options (restart numbering, custom bullets) | Partial | Format > Restart numbering, or the context menu, starts a numbered item at a chosen number. Continue numbering clears it. Custom bullets are still missing | M | M | collab-edit |
 | Headers & footers options (different first page, odd/even) | Missing | Header/footer exist; no options dialog | L | M | collab-edit |
 | Page orientation | Have | Page setup | L | - | collab-edit |
 | Table > Table properties (borders, cell padding, alignment, colors) | Missing | Table tools bar only adds/removes rows/columns | M | M | collab-edit |

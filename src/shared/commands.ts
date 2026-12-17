@@ -9,7 +9,7 @@ export type Command =
   | { ty: "mlti"; mts: Command[] }
   | { ty: "null" };
 
-const LIST_KEYS = new Set(["list", "lv"]);
+const LIST_KEYS = new Set(["list", "lv", "ls"]);
 const PARA_SET = new Set<string>(PARA_KEYS);
 
 function toSm(attrs: Attrs): StyleMap {

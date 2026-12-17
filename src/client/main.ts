@@ -384,6 +384,7 @@ function mountEditor(id: string, shareToken = ""): void {
     threads: () => editor.threads.map((t) => ({ id: t.id, text: t.text, resolved: t.resolved, replies: t.replies.map((r) => r.text), name: t.name })),
     insertTable: (rows: number, cols: number) => editor.insertTable(rows, cols),
     tableRows: () => editor.tableRowCount(),
+    listMarkers: () => editor.listMarkers(),
     nameVersion: (label: string) =>
       new Promise<number>((resolve) => {
         nameWait = resolve;
@@ -862,6 +863,8 @@ function mountEditor(id: string, shareToken = ""): void {
     "align-right": () => editor.setAlign("right"),
     bullet: () => editor.toggleList("bullet"),
     numbered: () => editor.toggleList("numbered"),
+    "restart-numbering": () => openRestartNumbering(),
+    "continue-numbering": () => editor.setListStart(null),
     clear: () => editor.clearFormatting(),
   });
 
@@ -2064,6 +2067,21 @@ function mountEditor(id: string, shareToken = ""): void {
     window.setTimeout(() => search.focus(), 0);
   }
 
+  function openRestartNumbering(): void {
+    const wrap = document.createElement("div");
+    wrap.className = "setup";
+    wrap.innerHTML = `<label>Start numbering at <input id="list-start" type="number" min="1" max="999" step="1" value="1"></label>
+      <button type="button" id="list-start-apply">Apply</button>`;
+    openDialog("Restart numbering", wrap);
+    const input = wrap.querySelector("#list-start") as HTMLInputElement;
+    wrap.querySelector("#list-start-apply")!.addEventListener("click", () => {
+      editor.setListStart(Number(input.value));
+      closeDialog();
+      editor.focus();
+    });
+    window.setTimeout(() => input.focus(), 0);
+  }
+
   function openSpacing(): void {
     const cur = editor.paragraphSpacing();
     const wrap = document.createElement("div");
@@ -2612,6 +2630,10 @@ function mountEditor(id: string, shareToken = ""): void {
       addCtx(menu, "Rotate 90°", () => editor.setImageRotation(index, ((style.rot || 0) + 90) % 360));
     }
     if (style.embed === "eq") addCtx(menu, "Edit equation", () => openEquation(index));
+    if (editor.paraAt(index).list === "numbered") {
+      addCtx(menu, "Restart numbering", () => openRestartNumbering());
+      addCtx(menu, "Continue numbering", () => editor.setListStart(null));
+    }
     if (editor.inTable()) {
       addCtx(menu, "Add row", () => editor.addRow());
       addCtx(menu, "Remove row", () => editor.removeRow());
