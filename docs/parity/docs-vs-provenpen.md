@@ -13,20 +13,20 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Section | Have | Partial | Missing |
 |---|---:|---:|---:|
 | File menu | 13 | 7 | 8 |
-| Edit menu | 5 | 1 | 1 |
-| View menu | 7 | 1 | 2 |
+| Edit menu | 6 | 0 | 1 |
+| View menu | 8 | 0 | 2 |
 | Insert menu | 23 | 2 | 5 |
-| Format menu | 16 | 5 | 11 |
-| Tools menu | 2 | 6 | 6 |
+| Format menu | 17 | 4 | 11 |
+| Tools menu | 4 | 4 | 6 |
 | Extensions and Help | 1 | 1 | 2 |
-| Toolbar | 5 | 3 | 1 |
+| Toolbar | 6 | 3 | 0 |
 | Context menu (right click) | 7 | 0 | 5 |
-| Keyboard shortcuts (Google help 179738) | 28 | 3 | 15 |
-| Comments, suggestions, mentions | 4 | 3 | 6 |
+| Keyboard shortcuts (Google help 179738) | 34 | 2 | 10 |
+| Comments, suggestions, mentions | 6 | 3 | 4 |
 | Version history and sharing | 5 | 3 | 3 |
 | Import and export | 2 | 2 | 1 |
-| Offline, mobile web, accessibility | 4 | 2 | 3 |
-| **Total (230 rows)** | **122** | **39** | **69** |
+| Offline, mobile web, accessibility | 6 | 3 | 0 |
+| **Total (230 rows)** | **138** | **34** | **58** |
 
 ## File menu
 
@@ -71,13 +71,13 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Select all | Have | Ctrl+A | H | - | collab-edit |
 | Select none (Ctrl+Alt+U, A) | Missing | Not offered | L | S | collab-edit |
 | Delete | Have | Edit > Delete | M | - | collab-edit |
-| Find and replace (match case, regex, replace all) | Partial | Find bar with regex, prev/next, Replace, All (public/index.html:290); no "match case" toggle | H | S | collab-edit |
+| Find and replace (match case, regex, replace all) | Have | Find bar with regex, Match case, prev/next, Replace, All | H | - | collab-edit |
 
 ## View menu
 
 | Google Docs feature | Status | Notes | Impact | Effort | Owner |
 |---|---|---|---|---|---|
-| Mode: Editing / Suggesting / Viewing | Partial | Mode banner and Ctrl+Alt+Shift+X cycle; visible mode control is in progress (top six) | H | - | collab-edit |
+| Mode: Editing / Suggesting / Viewing | Have | Mode banner, toolbar toggles, and Ctrl+Alt+Shift+X cycle | H | - | collab-edit |
 | Show print layout / Pageless | Have | View > Pageless | M | - | collab-edit |
 | Show ruler | Have | View > Show ruler | L | - | collab-edit |
 | Show tabs & outlines | Have | View > Show tabs & outlines | M | - | collab-edit |
@@ -132,7 +132,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Text > Size increase / decrease | Have | Ctrl+Shift+. / Ctrl+Shift+, | M | - | collab-edit |
 | Text > Capitalization (lower, UPPER, Title) | Have | Format > Text submenu | L | - | collab-edit |
 | Small caps | Have | Format > Text, Ctrl+Shift+K | L | - | collab-edit |
-| Paragraph styles > Normal / Title / Subtitle | Partial | Normal text present; no Title or Subtitle styles | M | S | collab-edit |
+| Paragraph styles > Normal / Title / Subtitle | Have | Style menu: Normal text, Title, Subtitle | M | - | collab-edit |
 | Paragraph styles > Heading 1-6 | Have | Format menu, Ctrl+Alt+1-6 | H | - | collab-edit |
 | Paragraph styles > Update style to match / save as default | Missing | Styles are fixed | L | M | collab-edit |
 | Align left / center / right / justified | Have | Toolbar and Ctrl+Shift+L/E/R/J | H | - | collab-edit |
@@ -166,12 +166,12 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 |---|---|---|---|---|---|
 | Spelling and grammar check | Partial | Spelling with suggestions and personal dictionary; no grammar | M | L | collab-edit |
 | Word count (+ display while typing) | Partial | Tools > Word count, Ctrl+Shift+C; no "display word count while typing" option | M | S | collab-edit |
-| Review suggested edits (accept/reject all) | Partial | Accept/reject per card (chrome.ts:132-138); no bulk accept/reject all | M | S | collab-edit |
+| Review suggested edits (accept/reject all) | Have | Tools > Review suggested edits, Accept all and Reject all | M | - | collab-edit |
 | Compare documents | Have | Tools > Compare versions (word diff) | L | - | collab-edit |
 | Citations sidebar | Partial | Insert > Citation exists; no sidebar | L | M | collab-edit |
 | Line numbers | Missing | Not offered | L | M | collab-edit |
 | Linked objects | Missing | Not offered | L | L | collab-edit |
-| Dictionary (Ctrl+Shift+Y) | Partial | Tools > Dictionary; no shortcut | L | S | collab-edit |
+| Dictionary (Ctrl+Shift+Y) | Have | Tools > Dictionary and Ctrl+Shift+Y | L | - | collab-edit |
 | Translate document | Missing | Not offered | L | M | collab-edit |
 | Voice typing (Ctrl+Shift+S) | Missing | Not offered | L | M | collab-edit |
 | Notification settings | Missing | Not offered | L | M | collab-edit |
@@ -198,7 +198,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Insert link / comment / image | Have | Toolbar buttons | H | - | collab-edit |
 | Align / line spacing / checklist / bullets / numbered / indent | Have | Toolbar buttons | H | - | collab-edit |
 | Clear formatting | Have | Toolbar button | M | - | collab-edit |
-| Mode dropdown (Editing/Suggesting/Viewing) | Missing | In progress (top six) | H | - | collab-edit |
+| Mode dropdown (Editing/Suggesting/Viewing) | Have | Toolbar mode toggles and the #mode select | H | - | collab-edit |
 | Hide menus caret | Partial | View > Hide the menus; no toolbar caret | L | S | collab-edit |
 | Phone toolbar overflow | Have | Toolbar ... overflow on phones | M | - | collab-edit |
 
@@ -227,13 +227,13 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Ctrl+Shift+V paste without formatting | Have | editor.ts handleShortcut | M | - | collab-edit |
 | Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y | Have | editor.ts | H | - | collab-edit |
 | Ctrl+K insert or edit link | Have | editor.ts | M | - | collab-edit |
-| Alt+Enter open link | Missing | No handler | M | S | collab-edit |
+| Alt+Enter open link | Have | editor.ts followLink | M | - | collab-edit |
 | Ctrl+/ show shortcuts | Have | editor.ts | M | - | collab-edit |
 | Ctrl+S save (no-op in Google) | Have | Saves on p2p (boot.ts:1234) | L | - | collab-edit |
 | Ctrl+P print | Have | editor.ts | M | - | collab-edit |
 | Ctrl+O open | Have | editor.ts | L | - | collab-edit |
 | Ctrl+F find / Ctrl+H replace / Ctrl+G and Ctrl+Shift+G next/previous | Have | editor.ts | H | - | collab-edit |
-| Ctrl+Alt+Shift+H version history | Missing | No handler | M | S | collab-edit |
+| Ctrl+Alt+Shift+H version history | Have | editor.ts onCommand history | M | - | collab-edit |
 | Ctrl+Alt+Shift+Z / X switch to editing / suggesting | Partial | Ctrl+Alt+Shift+X cycles modes; Google uses Ctrl+Alt+Shift+Z (editing) and X (suggesting) | M | S | collab-edit |
 | Ctrl+Shift+F compact mode | Missing | View item only | L | S | collab-edit |
 | Alt+/ search menus | Have | editor.ts | M | - | collab-edit |
@@ -242,7 +242,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Ctrl+Alt+F footnote | Have | editor.ts | L | - | collab-edit |
 | Ctrl+Enter page break | Have | editor.ts | M | - | collab-edit |
 | Ctrl+Shift+C word count | Have | editor.ts | L | - | collab-edit |
-| Ctrl+Shift+Y dictionary | Missing | No handler | L | S | collab-edit |
+| Ctrl+Shift+Y dictionary | Have | editor.ts | L | - | collab-edit |
 | Ctrl+Shift+S voice typing | Missing | No voice typing | L | M | collab-edit |
 | Ctrl+' / Ctrl+; next/previous misspelling | Missing | No handler | L | S | collab-edit |
 | Ctrl+B / I / U | Have | editor.ts | H | - | collab-edit |
@@ -255,9 +255,9 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Ctrl+] / Ctrl+[ indent | Have | editor.ts | M | - | collab-edit |
 | Ctrl+Shift+L / E / R / J align | Have | editor.ts | M | - | collab-edit |
 | Ctrl+Shift+7 / 8 / 9 lists | Have | editor.ts | H | - | collab-edit |
-| Ctrl+Alt+Enter insert checkbox (toggle checked) | Missing | No handler | L | S | collab-edit |
+| Ctrl+Alt+Enter insert checkbox (toggle checked) | Have | editor.ts | L | - | collab-edit |
 | Ctrl+Shift+Up / Down move paragraph | Have | editor.ts | L | - | collab-edit |
-| Ctrl+Backspace / Ctrl+Delete delete word | Missing | Backspace/Delete remove one character regardless of Ctrl (editor.ts onKey) | H | S | collab-edit |
+| Ctrl+Backspace / Ctrl+Delete delete word | Have | editor.ts deleteWord | H | - | collab-edit |
 | Ctrl+Left / Right word jump, Ctrl+Up / Down paragraph | Have | editor.ts | H | - | collab-edit |
 | Home / End / Ctrl+Home / Ctrl+End / PageUp / PageDown (+Shift) | Have | editor.ts | H | - | collab-edit |
 | Ctrl+Alt+N/P then H (next/previous heading) and 1-6 | Missing | No navigation chords | M | M | collab-edit |
@@ -267,7 +267,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Ctrl+Alt+O, Ctrl+Alt+Shift+O header and footer move / edit | Missing | No handler | L | S | collab-edit |
 | Alt+F / E / V / I / O / T / N / H open menus (Chrome) | Missing | No menu access keys | M | S | collab-edit |
 | Ctrl+Shift+X context menu | Partial | Shift+F10 works; Ctrl+Shift+X not bound | L | S | collab-edit |
-| Comment card J / K / R / E / U | Partial | J/K/R/E (chrome.ts:89); no U (resolve) | L | S | collab-edit |
+| Comment card J / K / R / E / U | Have | J/K move, R reply, E edit, U resolve | L | - | collab-edit |
 | Ctrl+Alt+Y image alt text | Missing | Context menu only | L | S | collab-edit |
 
 ## Comments, suggestions, mentions
@@ -277,14 +277,14 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Add comment on a selection | Have | Insert > Comment, toolbar, Ctrl+Alt+M | H | - | collab-edit |
 | Reply to a comment | Have | chrome.ts | H | - | collab-edit |
 | Resolve / reopen | Partial | Present; on p2p only the owner resolves (p2p/src/docs-hub.ts:22) | M | S | collab-edit |
-| Edit / delete own comment | Missing | No edit or delete action on comment cards (chrome.ts) | M | S | collab-edit |
+| Edit / delete own comment | Have | Card menu Edit and Delete, author only | M | - | collab-edit |
 | @mention people in comments | Have | chrome.ts ProvenPerson suggestions | M | - | collab-edit |
 | Assign comment (action item) | Missing | Not offered | M | M | collab-edit |
 | Emoji reactions on comments | Missing | Not offered | L | S | collab-edit |
 | Comment history / show all comments panel | Partial | Side list of open comments; no resolved-history filter | M | S | collab-edit |
 | Notifications for comments and mentions | Missing | No email or push notifications | M | L | collab-edit |
 | Suggesting mode (tracked insert/delete) | Have | Suggestion ops plus accept/reject cards | H | - | collab-edit |
-| Accept / reject all suggestions | Missing | Per card only | M | S | collab-edit |
+| Accept / reject all suggestions | Have | Tools > Review suggested edits | M | - | collab-edit |
 | Preview accept all / reject all | Missing | Not offered | L | S | collab-edit |
 | Suggested formatting changes | Partial | Text edits tracked; formatting suggestions limited | L | M | collab-edit |
 
@@ -323,7 +323,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Mobile web editing (touch caret, selection handles) | Have | Touch selection, long-press, handles, selection bar | H | - | collab-edit |
 | Mobile menus | Have | More overflow, toolbar overflow | M | - | collab-edit |
 | Mobile phone reflow / print layout toggle | Have | Phone reflow | M | - | collab-edit |
-| Screen reader reads document content | Missing | Pages are canvas (editor.ts:648); only the hidden #input textbox is exposed (public/index.html:363) | H | L | collab-edit |
-| Live region announcements (format applied, comment added) | Missing | No aria-live regions in main.ts/chrome.ts | M | M | collab-edit |
-| Keyboard-only menu navigation (arrow keys in menus) | Missing | Menus open by click; no ArrowUp/ArrowDown handling in main.ts; Alt+/ search is the only keyboard route | M | S | collab-edit |
+| Screen reader reads document content | Have | Offscreen #sr-mirror stays in sync with the canvas document, caret, and selection | H | - | collab-edit |
+| Live region announcements (format applied, comment added) | Partial | #sr-live announces Bold, Heading 2, and the screen-reader toggle. Adding a comment is not announced | M | M | collab-edit |
+| Keyboard-only menu navigation (arrow keys in menus) | Have | ArrowUp/Down move, Right/Left open and close submenus, Enter runs the item, Escape closes | M | - | collab-edit |
 | High contrast / zoom without layout break | Partial | Zoom works; no high-contrast check | L | S | collab-edit |

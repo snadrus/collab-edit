@@ -175,7 +175,7 @@ button { cursor: pointer; }
 .menu-sub > .sub-label { justify-content: space-between; }
 .menu-sub > .sub-label::after { content: "›"; color: var(--muted); margin-left: 16px; }
 .menu-pop.sub { display: none; top: 0; left: 100%; min-width: 220px; }
-.menu-sub:hover > .menu-pop.sub, .menu-sub:focus-within > .menu-pop.sub { display: block; }
+.menu-sub:hover > .menu-pop.sub, .menu-sub:focus-within > .menu-pop.sub, .menu-sub.open > .menu-pop.sub { display: block; }
 .menu-pop button.tog { padding-left: 32px; position: relative; }
 .menu-pop button.tog[aria-pressed="true"]::before {
   content: "check";
@@ -185,7 +185,8 @@ button { cursor: pointer; }
   left: 8px;
   top: 7px;
 }
-.menu-pop button:hover, .menu-sub > .sub-label:hover { background: var(--hover); }
+.menu-pop button:hover, .menu-sub > .sub-label:hover, .menu-pop button.menu-active { background: var(--hover); outline: none; }
+.menu-pop button.menu-active { outline: 2px solid #1a73e8; }
 .menu-pop button:active, .menu-btn:active { background: var(--press); }
 body.compact .menubar, body.compact .toolbar { display: none; }
 #ruler.off, #vruler.off { display: none; }

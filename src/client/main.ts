@@ -2832,12 +2832,33 @@ function bindMenus(editor: Editor, actions: Record<string, () => void>): void {
   const scrim = document.createElement("div");
   scrim.className = "menu-scrim";
   bar.append(scrim);
+  let menuCursor = -1;
   const close = () => {
     for (const pop of bar.querySelectorAll<HTMLElement>(".menu-pop[data-pop]")) pop.hidden = true;
     for (const btn of bar.querySelectorAll(".menu-btn")) btn.setAttribute("aria-expanded", "false");
     for (const sub of bar.querySelectorAll(".menu-sub.open")) sub.classList.remove("open");
+    for (const el of bar.querySelectorAll(".menu-active")) el.classList.remove("menu-active");
+    menuCursor = -1;
     closeToolbarMore();
     document.body.classList.remove("menu-open");
+  };
+  const menuItems = (pop: HTMLElement): HTMLButtonElement[] => {
+    const openSub = pop.querySelector<HTMLElement>(":scope > .menu-sub.open");
+    const subPop = openSub?.querySelector<HTMLElement>(":scope > .menu-pop.sub");
+    if (subPop) return [...subPop.querySelectorAll<HTMLButtonElement>(":scope > button")];
+    const items: HTMLButtonElement[] = [];
+    for (const child of pop.children) {
+      if (child instanceof HTMLButtonElement) items.push(child);
+      else {
+        const label = child.querySelector<HTMLButtonElement>(":scope > .sub-label");
+        if (label) items.push(label);
+      }
+    }
+    return items;
+  };
+  const paintMenuCursor = (items: HTMLButtonElement[]) => {
+    items.forEach((el, i) => el.classList.toggle("menu-active", i === menuCursor));
+    items[menuCursor]?.scrollIntoView({ block: "nearest" });
   };
   const openMenu = (name: string) => {
     const pop = bar.querySelector<HTMLElement>(`[data-pop="${name}"]`);
@@ -2966,6 +2987,61 @@ function bindMenus(editor: Editor, actions: Record<string, () => void>): void {
     const target = ev.target as HTMLElement;
     if (!target.closest("#menubar, #toolbar-more-pop, #toolbar-overflow")) close();
   });
+  document.addEventListener("keydown", (ev) => {
+    const pop = bar.querySelector<HTMLElement>(".menu-pop[data-pop]:not([hidden])");
+    if (!pop) return;
+    const items = menuItems(pop);
+    if (!items.length) return;
+    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      menuCursor = ev.key === "ArrowDown" ? Math.min(items.length - 1, menuCursor + 1) : Math.max(0, menuCursor - 1);
+      paintMenuCursor(items);
+    } else if (ev.key === "ArrowRight") {
+      const current = items[menuCursor];
+      const wrap = current?.closest(".menu-sub");
+      if (!current || !wrap || !current.classList.contains("sub-label")) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      wrap.classList.add("open");
+      menuCursor = 0;
+      paintMenuCursor(menuItems(pop));
+    } else if (ev.key === "ArrowLeft") {
+      const openSub = pop.querySelector<HTMLElement>(":scope > .menu-sub.open");
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (openSub) {
+        openSub.classList.remove("open");
+        const label = openSub.querySelector<HTMLButtonElement>(":scope > .sub-label");
+        const top = menuItems(pop);
+        menuCursor = label ? Math.max(0, top.indexOf(label)) : 0;
+        paintMenuCursor(top);
+      } else close();
+    } else if (ev.key === "Enter" && menuCursor >= 0) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const current = items[menuCursor];
+      if (current.classList.contains("sub-label")) {
+        current.closest(".menu-sub")?.classList.add("open");
+        menuCursor = 0;
+        paintMenuCursor(menuItems(pop));
+      } else current.click();
+    } else if (ev.key === "Escape") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const openSub = pop.querySelector<HTMLElement>(":scope > .menu-sub.open");
+      if (openSub) {
+        openSub.classList.remove("open");
+        const label = openSub.querySelector<HTMLButtonElement>(":scope > .sub-label");
+        const top = menuItems(pop);
+        menuCursor = label ? Math.max(0, top.indexOf(label)) : 0;
+        paintMenuCursor(top);
+      } else {
+        close();
+        editor.focus();
+      }
+    }
+  }, true);
   const relayout = () => {
     layoutOverflow();
     layoutToolbarOverflow();
