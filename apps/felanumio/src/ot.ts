@@ -47,7 +47,7 @@ export interface CfRule {
   c1: number;
   r2: number;
   c2: number;
-  op?: "gt" | "lt" | "eq" | "gte" | "lte" | "contains" | "empty" | "formula";
+  op?: "gt" | "lt" | "eq" | "gte" | "lte" | "contains" | "empty" | "formula" | "dateBefore" | "dateAfter" | "dateOn";
   value?: number;
   /** Text for "contains", or a formula such as `=A1="yes"` for "formula". */
   text?: string;

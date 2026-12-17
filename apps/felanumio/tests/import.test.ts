@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { displayValue, evaluate, type GridRead } from "../src/formula.ts";
+import { dateSerial, displayValue, evaluate, type GridRead } from "../src/formula.ts";
 import {
   chartPoints,
   convertField,
@@ -220,6 +220,16 @@ test("xlsx keeps a conditional formatting rule", () => {
   assert.equal(rule?.value, 3);
   assert.equal(rule?.r2, 4);
   assert.ok(rule?.fill && rule.fill.toLowerCase() !== "#ffffff");
+});
+
+test("xlsx keeps a date conditional formatting rule", () => {
+  const book = importText("tiny.csv", "2026-01-10\n", defaultImportOptions(), ["s1"]);
+  book.sheets[0].rules = [{ kind: "cell", r1: 0, c1: 0, r2: 1, c2: 0, op: "dateBefore", value: dateSerial(2026, 1, 15), text: "2026-01-15", fill: "#b7e1cd" }];
+  const again = importBytes("tiny.xlsx", bookXlsx(book), defaultImportOptions(), ["s1"]);
+  const rule = again.sheets[0].rules?.[0];
+  assert.equal(rule?.op, "dateBefore");
+  assert.equal(rule?.value, dateSerial(2026, 1, 15));
+  assert.equal(rule?.text, "2026-01-15");
 });
 
 test("tsv export of a 2x2 sheet", () => {

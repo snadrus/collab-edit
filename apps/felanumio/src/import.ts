@@ -590,7 +590,16 @@ function parseWorksheet(xml: string, rels: string, files: Record<string, Uint8Ar
         if (type === "cellIs") {
           const op = attr(open, "operator");
           const mapped = op === "greaterThan" ? "gt" : op === "lessThan" ? "lt" : op === "greaterThanOrEqual" ? "gte" : op === "lessThanOrEqual" ? "lte" : "eq";
-          rules.push({ kind: "cell", ...range, op: mapped, value: Number(formulaText || "0"), fill });
+          const dateFormula = /^DATE\((\d+),(\d+),(\d+)\)$/i.exec(formulaText.trim());
+          if (dateFormula && (mapped === "gt" || mapped === "lt" || mapped === "eq")) {
+            const y = Number(dateFormula[1]);
+            const m = Number(dateFormula[2]);
+            const d = Number(dateFormula[3]);
+            const serial = dateSerial(y, m, d);
+            const dateOp = mapped === "lt" ? "dateBefore" : mapped === "gt" ? "dateAfter" : "dateOn";
+            const text = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+            rules.push({ kind: "cell", ...range, op: dateOp, value: serial, text, fill });
+          } else rules.push({ kind: "cell", ...range, op: mapped, value: Number(formulaText || "0"), fill });
         } else if (type === "containsText") {
           rules.push({ kind: "cell", ...range, op: "contains", text: formulaText.replace(/^"|"$/g, ""), fill });
         } else if (type === "containsBlanks") {
@@ -1120,6 +1129,13 @@ function sheetParts(sheet: Sheet, styleAt: (cell: Cell) => number, fills: string
     if (rule.op === "contains") return `<conditionalFormatting sqref="${sqref}"><cfRule type="containsText" operator="containsText" dxfId="${dxf}"><formula>${escXml(rule.text || "")}</formula></cfRule></conditionalFormatting>`;
     if (rule.op === "empty") return `<conditionalFormatting sqref="${sqref}"><cfRule type="containsBlanks" dxfId="${dxf}"></cfRule></conditionalFormatting>`;
     if (rule.op === "formula") return `<conditionalFormatting sqref="${sqref}"><cfRule type="expression" dxfId="${dxf}"><formula>${escXml((rule.text || "").replace(/^=/, ""))}</formula></cfRule></conditionalFormatting>`;
+    if (rule.op === "dateBefore" || rule.op === "dateAfter" || rule.op === "dateOn") {
+      const whole = Math.floor((rule.value ?? 0) + 1e-8);
+      const day = new Date(Date.UTC(1899, 11, 30) + whole * 86400000);
+      const formula = `DATE(${day.getUTCFullYear()},${day.getUTCMonth() + 1},${day.getUTCDate()})`;
+      const operator = rule.op === "dateBefore" ? "lessThan" : rule.op === "dateAfter" ? "greaterThan" : "equal";
+      return `<conditionalFormatting sqref="${sqref}"><cfRule type="cellIs" operator="${operator}" dxfId="${dxf}"><formula>${formula}</formula></cfRule></conditionalFormatting>`;
+    }
     return `<conditionalFormatting sqref="${sqref}"><cfRule type="cellIs" operator="${opName[rule.op || "eq"]}" dxfId="${dxf}"><formula>${rule.value ?? 0}</formula></cfRule></conditionalFormatting>`;
   }).join("");
   const xml = `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetData>${rows.join("")}</sheetData>${mergeXml}${linkXml}${cf}</worksheet>`;

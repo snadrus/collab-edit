@@ -3,7 +3,7 @@ import { mountOfflineChip } from "../../../src/shared/offline.ts";
 import { hostBase, routePath, shareLink, withKeptQuery } from "../../../p2p/src/host-base.ts";
 import { caretColor, selectionColor } from "../../../packages/core/src/presence.ts";
 import { hexAlpha } from "../../../packages/core/src/palette.ts";
-import { a1ToIndex, canonicalNumber, displayValue, evaluate, indexToCol, nowSerial, parseTyped, shiftFormula, shiftFormulaStructure, todaySerial, type GridRead } from "./formula.ts";
+import { a1ToIndex, canonicalNumber, displayValue, evaluate, formatSerial, indexToCol, nowSerial, parseTyped, shiftFormula, shiftFormulaStructure, todaySerial, type GridRead } from "./formula.ts";
 import { bookOds, bookXlsx, chartPoints, convertField, defaultImportOptions, detectSeparator, importBytes, parseDelimited, parseHtmlTable, sheetCsv, sheetPdf, sheetPrintHtml, sheetTsv, uniqueComments, type ImportOptions } from "./import.ts";
 import { type Book, type Cell, type CellStyle, type CfRule, type ChartMark, type GridOp, type Merge, type Sheet, type Validation, cellKey } from "./ot.ts";
 import { GridClient } from "./sync.ts";
@@ -390,6 +390,13 @@ function mount(id: string, share: string): void {
       if (value.t === "n") return value.n !== 0;
       if (value.t === "s") return value.s !== "";
       return false;
+    }
+    if (rule.op === "dateBefore" || rule.op === "dateAfter" || rule.op === "dateOn") {
+      const day = cellNumber(s, r, c);
+      if (day == null) return false;
+      const left = Math.floor(day + 1e-8);
+      const right = Math.floor((rule.value ?? 0) + 1e-8);
+      return rule.op === "dateBefore" ? left < right : rule.op === "dateAfter" ? left > right : left === right;
     }
     const n = cellNumber(s, r, c);
     if (n == null) return false;
@@ -2115,14 +2122,21 @@ function mount(id: string, share: string): void {
     const kind = (document.querySelector("#cf-kind") as HTMLSelectElement).value;
     const op = (document.querySelector("#cf-op") as HTMLSelectElement).value as CfRule["op"];
     const entered = (document.querySelector("#cf-value") as HTMLInputElement).value;
+    const fill = (document.querySelector("#cf-fill") as HTMLInputElement).value;
+    let dated: { value: number; text: string } | null = null;
+    if (op === "dateBefore" || op === "dateAfter" || op === "dateOn") {
+      const typed = parseTyped(entered.trim());
+      if (!typed || typed.format !== "date") return;
+      dated = { value: Number(typed.v), text: entered.trim() };
+    }
     const rule: CfRule = kind === "scale"
       ? { kind: "scale", ...range, minColor: "#f8696b", maxColor: "#63be7b" }
       : {
           kind: "cell",
           ...range,
           op,
-          ...(op === "contains" || op === "formula" ? { text: entered } : op === "empty" ? {} : { value: Number(entered || 0) }),
-          fill: (document.querySelector("#cf-fill") as HTMLInputElement).value,
+          ...(dated ? dated : op === "contains" || op === "formula" ? { text: entered } : op === "empty" ? {} : { value: Number(entered || 0) }),
+          fill,
         };
     submit([{ t: "cfrule", sheet: sheet().id, rules: [...(sheet().rules || []), rule] }]);
     renderRules();
@@ -2684,7 +2698,20 @@ function mount(id: string, share: string): void {
       const li = document.createElement("li");
       const label = document.createElement("span");
       const ref = indexToCol(rule.c1) + (rule.r1 + 1) + ":" + indexToCol(rule.c2) + (rule.r2 + 1);
-      const detail = rule.op === "contains" ? "contains " + (rule.text || "") : rule.op === "empty" ? "is empty" : rule.op === "formula" ? (rule.text || "") : (rule.op || "eq") + " " + (rule.value ?? 0);
+      const dateText = rule.text || (rule.value != null ? formatSerial(rule.value, "yyyy-mm-dd") : "");
+      const detail = rule.op === "contains"
+        ? "contains " + (rule.text || "")
+        : rule.op === "empty"
+          ? "is empty"
+          : rule.op === "formula"
+            ? (rule.text || "")
+            : rule.op === "dateBefore"
+              ? "date before " + dateText
+              : rule.op === "dateAfter"
+                ? "date after " + dateText
+                : rule.op === "dateOn"
+                  ? "date is " + dateText
+                  : (rule.op || "eq") + " " + (rule.value ?? 0);
       label.textContent = rule.kind === "scale" ? ref + " color scale" : ref + " " + detail;
       const remove = document.createElement("button");
       remove.type = "button";

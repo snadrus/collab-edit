@@ -23,11 +23,11 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
 | Keyboard shortcuts (Google help 181110) | 17 | 3 | 27 |
 | Functions (Google Sheets function list) | 21 | 3 | 6 |
-| Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 10 | 4 | 6 |
+| Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 11 | 3 | 6 |
 | Comments, notes, version history, sharing | 4 | 2 | 6 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **84** | **47** | **107** |
+| **Total (238 rows)** | **85** | **46** | **107** |
 
 ## File menu
 
@@ -282,7 +282,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Google Sheets feature | Status | Notes | Impact | Effort | Owner |
 |---|---|---|---|---|---|
 | Conditional formatting: single color, greater/less/equal | Have | Format > Conditional formatting writes CfRule kind "cell" and exports it | H | - | collab-edit |
-| Conditional formatting: text contains / is empty / date / custom formula | Partial | Text contains, is empty, and a custom formula are in the sidebar and round-trip through xlsx. A date rule is not | M | S | collab-edit |
+| Conditional formatting: text contains / is empty / date / custom formula | Have | Text contains, is empty, a custom formula, and date is / before / after are in the sidebar and round-trip through xlsx | M | - | collab-edit |
 | Conditional formatting: color scale | Have | The same sidebar adds a color-scale rule | M | - | collab-edit |
 | Conditional formatting: rules sidebar (add, edit, delete, order) | Have | Format > Conditional formatting adds and deletes rules | H | - | collab-edit |
 | Data validation: dropdown list | Have | Data > Data validation writes a list, and the cell dropdown picks from it | H | - | collab-edit |
