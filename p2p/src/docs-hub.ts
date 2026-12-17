@@ -115,6 +115,8 @@ export class DocSession {
       this.persist();
     } else if (t === "anchor") this.onAnchor(conn, msg);
     else if (t === "thread") this.onThread(conn, msg);
+    else if (t === "threadedit") this.onThreadEdit(conn, msg);
+    else if (t === "threaddelete") this.onThreadDelete(conn, msg);
     else if (t === "reply") this.onReply(conn, msg);
     else if (t === "resolve") this.onResolve(conn, msg);
   }
@@ -142,6 +144,24 @@ export class DocSession {
     if (!clean) return;
     this.threads.set(id, clean);
     this.publishThread(clean);
+  }
+
+  onThreadEdit(conn: DocConn, msg: Record<string, unknown>): void {
+    const id = validId(msg.id);
+    const text = typeof msg.text === "string" ? msg.text.trim().slice(0, 2000) : "";
+    const thread = id ? this.threads.get(id) : undefined;
+    if (!thread || !text || thread.sid !== conn.sid) return;
+    thread.text = text;
+    this.publishThread(thread);
+  }
+
+  onThreadDelete(conn: DocConn, msg: Record<string, unknown>): void {
+    const id = validId(msg.id);
+    const thread = id ? this.threads.get(id) : undefined;
+    if (!id || !thread || thread.sid !== conn.sid) return;
+    this.threads.delete(id);
+    this.broadcast({ t: "threadgone", id }, null);
+    this.persist();
   }
 
   onReply(conn: DocConn, msg: Record<string, unknown>): void {

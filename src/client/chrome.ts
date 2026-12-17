@@ -22,6 +22,7 @@ export interface Person {
 export interface Chrome {
   setThreads(threads: Thread[]): void;
   upsert(thread: Thread): void;
+  remove(id: string): void;
   openFind(replace: boolean): void;
   openLink(): void;
   openComment(): void;
@@ -76,12 +77,13 @@ export function mountChrome(
   let atIndex = 0;
   let atItems: AtItem[] = [];
   let composerFor: string | null = null;
+  let editingId: string | null = null;
 
   notes.addEventListener("keydown", (ev) => {
     const target = ev.target as HTMLElement;
     if (target.closest("textarea, input")) return;
     const key = ev.key.toLowerCase();
-    if (!["j", "k", "r", "e"].includes(key) || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (!["j", "k", "r", "e", "u"].includes(key) || ev.metaKey || ev.ctrlKey || ev.altKey) return;
     const cards = [...notes.querySelectorAll<HTMLElement>(".note")];
     const cur = cards.findIndex((card) => card === document.activeElement || card.contains(document.activeElement));
     if (cur < 0) return;
@@ -92,7 +94,7 @@ export function mountChrome(
     } else if (key === "r") {
       ev.preventDefault();
       card.querySelector<HTMLButtonElement>(".reply-btn")?.click();
-    } else if (key === "e") {
+    } else if (key === "e" || key === "u") {
       ev.preventDefault();
       card.querySelector<HTMLButtonElement>(".resolve-btn")?.click();
     }
@@ -155,16 +157,48 @@ export function mountChrome(
       const who = el("span", "note-name", thread.name);
       who.style.color = thread.color;
       head.append(who, el("time", "", new Date(thread.ts).toLocaleString()));
-      card.append(head, renderText(thread.text));
+      card.append(head);
+      if (editingId === thread.id && thread.sid === editor.sync.sid) {
+        card.append(editBox(thread));
+      } else {
+        card.append(renderText(thread.text));
+      }
       for (const reply of thread.replies) {
         const row = el("div", "note-reply");
         const name = el("span", "note-name", reply.name);
         row.append(name, renderText(reply.text));
         card.append(row);
       }
-      if (composerFor === thread.id && !thread.resolved) card.append(replyBox(thread));
+      if (composerFor === thread.id && !thread.resolved && editingId !== thread.id) card.append(replyBox(thread));
       const actions = el("div", "note-actions");
-      if (!thread.resolved) {
+      if (!thread.resolved && editingId !== thread.id && thread.sid === editor.sync.sid) {
+        const more = el("button", "note-menu", "⋮");
+        more.type = "button";
+        more.setAttribute("aria-label", "Comment actions");
+        more.setAttribute("aria-expanded", "false");
+        const menu = el("div", "note-menu-pop");
+        menu.hidden = true;
+        const edit = el("button", "", "Edit");
+        edit.type = "button";
+        edit.addEventListener("click", () => {
+          editingId = thread.id;
+          renderNotes();
+        });
+        const del = el("button", "", "Delete");
+        del.type = "button";
+        del.addEventListener("click", () => {
+          opts.send({ t: "threaddelete", id: thread.id });
+          editor.removeThread(thread.id, true);
+          renderNotes();
+        });
+        menu.append(edit, del);
+        more.addEventListener("click", () => {
+          menu.hidden = !menu.hidden;
+          more.setAttribute("aria-expanded", menu.hidden ? "false" : "true");
+        });
+        actions.append(more, menu);
+      }
+      if (!thread.resolved && editingId !== thread.id) {
         const reply = el("button", "reply-btn", "Reply");
         reply.type = "button";
         reply.addEventListener("click", () => {
@@ -199,6 +233,27 @@ export function mountChrome(
       } else node.append(part);
     }
     return node;
+  }
+
+  function editBox(thread: Thread): HTMLElement {
+    const box = el("form", "note-edit");
+    const input = el("textarea") as HTMLTextAreaElement;
+    input.rows = 3;
+    input.value = thread.text;
+    const save = el("button", "", "Save");
+    save.type = "submit";
+    box.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+      editor.upsertThread({ ...thread, text });
+      opts.send({ t: "threadedit", id: thread.id, text });
+      editingId = null;
+      renderNotes();
+    });
+    box.append(input, save);
+    window.setTimeout(() => input.focus(), 0);
+    return box;
   }
 
   function replyBox(thread: Thread): HTMLElement {
@@ -436,7 +491,11 @@ export function mountChrome(
       ["Suggesting mode", "Ctrl+Alt+Shift+X"],
       ["Footnote", "Ctrl+Alt+F"],
       ["Next / previous comment", "J / K"],
-      ["Reply / resolve comment", "R / E"],
+      ["Reply / resolve comment", "R / U"],
+      ["Delete word", "Ctrl+Backspace / Ctrl+Delete"],
+      ["Checklist", "Ctrl+Alt+Enter"],
+      ["Open link", "Alt+Enter"],
+      ["Dictionary", "Ctrl+Shift+Y"],
       ["Lists", "Ctrl+Shift+7 / 8 / 9"],
       ["Align", "Ctrl+Shift+L E R J"],
       ["Page break", "Ctrl+Enter"],
@@ -490,6 +549,11 @@ export function mountChrome(
   });
   document.querySelector("#find-regex")?.addEventListener("change", (ev) => {
     editor.findRegex = (ev.target as HTMLInputElement).checked;
+    editor.setFind(findQ.value, 0);
+    refreshFindCount();
+  });
+  document.querySelector("#find-case")?.addEventListener("change", (ev) => {
+    editor.findCase = (ev.target as HTMLInputElement).checked;
     editor.setFind(findQ.value, 0);
     refreshFindCount();
   });
@@ -571,6 +635,10 @@ export function mountChrome(
     },
     upsert(thread) {
       editor.upsertThread(thread);
+      renderNotes();
+    },
+    remove(id) {
+      editor.removeThread(id);
       renderNotes();
     },
     openFind,
