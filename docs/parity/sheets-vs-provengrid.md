@@ -19,7 +19,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Format menu | 10 | 3 | 7 |
 | Data menu | 7 | 0 | 6 |
 | Tools, Extensions, Help | 5 | 0 | 5 |
-| Toolbar | 8 | 4 | 1 |
+| Toolbar | 9 | 3 | 1 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
 | Keyboard shortcuts (Google help 181110) | 19 | 4 | 24 |
 | Functions (Google Sheets function list) | 24 | 2 | 4 |
@@ -27,7 +27,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **117** | **38** | **83** |
+| **Total (238 rows)** | **118** | **37** | **83** |
 
 ## File menu
 
@@ -170,7 +170,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Font / size | Have | Toolbar font and size selects. The cell text uses that face and size | M | - | collab-edit |
 | Bold / Italic | Have | Toolbar | H | - | collab-edit |
 | Strikethrough / text color | Partial | Text color yes; no strikethrough | M | S | collab-edit |
-| Fill color / borders / merge | Partial | Fill and a border toggle; no merge button | M | M | collab-edit |
+| Fill color / borders / merge | Have | Fill, borders, and Merge cells are toolbar buttons. Merge joins the selection. Clicking it again on that merge splits the cells | M | - | collab-edit |
 | Horizontal align / vertical align / wrapping / rotation | Partial | Horizontal and vertical align, and overflow / wrap / clip. No rotation | M | M | collab-edit |
 | Insert link / comment / chart | Have | The toolbar Insert link button opens the link dialog, the Chart button adds a bar chart for the selection, and the comments button opens the comments panel | M | - | collab-edit |
 | Filter / filter views | Missing | Not offered | H | L | collab-edit |

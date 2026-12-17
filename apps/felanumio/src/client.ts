@@ -1058,6 +1058,7 @@ function mount(id: string, share: string): void {
     paintFilters();
     announceCell();
     syncFontControls();
+    syncMergeButton();
     (window as unknown as { __sheet: unknown }).__sheet = api;
   }
 
@@ -3878,6 +3879,23 @@ function mount(id: string, share: string): void {
     submit([{ t: "merge", sheet: sheet().id, merges: next }]);
     formula.focus();
   }
+  function selectionInsideMerge(): boolean {
+    const box = bounds();
+    return (sheet().merges || []).some((merge) => box.r1 >= merge.r1 && box.r2 <= merge.r2 && box.c1 >= merge.c1 && box.c2 <= merge.c2 && (merge.r2 > merge.r1 || merge.c2 > merge.c1));
+  }
+  function syncMergeButton(): void {
+    const button = document.querySelector("#merge-tool");
+    if (!button) return;
+    button.setAttribute("aria-pressed", String(selectionInsideMerge()));
+  }
+  function toggleMerge(): void {
+    if (!canEdit()) return;
+    const box = bounds();
+    const single = box.r1 === box.r2 && box.c1 === box.c2;
+    const exact = (sheet().merges || []).some((merge) => merge.r1 === box.r1 && merge.c1 === box.c1 && merge.r2 === box.r2 && merge.c2 === box.c2);
+    if (selectionInsideMerge() && (single || exact)) unmergeSelection();
+    else mergeSelection("all");
+  }
   const actions: Record<string, () => void> = {
     insrow: () => { const span = rowSpan(); structure("insrow", span.index, span.n); },
     insrowbelow: () => { const span = rowSpan(); structure("insrow", span.index + span.n, span.n); },
@@ -4080,6 +4098,7 @@ function mount(id: string, share: string): void {
   };
   document.querySelector("#link-tool")!.addEventListener("click", () => actions.link());
   document.querySelector("#chart-tool")!.addEventListener("click", () => actions.chart());
+  document.querySelector("#merge-tool")!.addEventListener("click", () => toggleMerge());
 
   document.addEventListener("fullscreenchange", () => {
     const on = String(!!document.fullscreenElement);
