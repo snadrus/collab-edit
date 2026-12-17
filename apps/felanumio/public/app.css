@@ -24,7 +24,11 @@ button { cursor: pointer; }
 #valid { position: absolute; z-index: 4; height: 24px; max-width: 160px; }
 #side { width: 280px; background: white; border-left: 1px solid var(--line); overflow: auto; padding: 12px; }
 #side h3 { margin: 8px 0; font-size: 14px; }
-.formula-bar { display: flex; gap: 8px; align-items: center; padding: 4px 12px; background: white; border-bottom: 1px solid var(--line); }
+.formula-bar { position: relative; display: flex; gap: 8px; align-items: center; padding: 4px 12px; background: white; border-bottom: 1px solid var(--line); }
+#fn-pop { position: absolute; z-index: 40; left: 8px; right: 8px; top: calc(100% - 2px); max-height: 240px; overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); }
+#fn-pop button { display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 36px; padding: 6px 12px; text-align: left; background: transparent; overflow: hidden; }
+#fn-pop .fn-hint { color: var(--muted); font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#fn-pop button.on, #fn-pop button:hover { background: var(--hover); }
 #namebox { min-width: 64px; font-weight: 650; color: var(--muted); }
 #formula { flex: 1; height: 32px; border: 1px solid #747775; border-radius: 4px; padding: 0 8px; }
 #formula:focus { outline: 2px solid var(--green); border-color: transparent; }
