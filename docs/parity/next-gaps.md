@@ -149,10 +149,10 @@ These are not batched yet:
 - Hide and group rows/columns
 - Protected and named ranges
 - Font family and size in Grid
-- Pen image wrap modes
+- Pen image wrap modes — done for inline, wrap text, and break text. Behind text and in front of text are not offered. `p2p/e2e/pen-image-wrap.spec.ts`
 - Pen indentation options (left, right, first line, hanging) — done. Format > Indentation options. `p2p/e2e/pen-indent-dialog.spec.ts`
 - Table properties and cell merge in Pen — done. Format > Table properties sets border, padding, vertical alignment, and cell color. Merge cells, Merge down, and Unmerge cells keep colspan and rowspan on the row. `p2p/e2e/pen-table-props.spec.ts`, `p2p/e2e/pen-cell-merge.spec.ts`
 - Pen grammar check
-- Document tabs
+- Document tabs — done. The outline sidebar adds, renames, reorders, and deletes tabs, including on a phone. `p2p/e2e/tabs.spec.ts`
 - Comment assignment — done. A comment card can assign a person. Notifications are still missing. `p2p/e2e/pen-assign-comment.spec.ts`
 - Service-worker offline first load for both apps

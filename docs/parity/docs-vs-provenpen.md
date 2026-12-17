@@ -15,18 +15,18 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | File menu | 16 | 6 | 6 |
 | Edit menu | 7 | 0 | 0 |
 | View menu | 8 | 0 | 2 |
-| Insert menu | 24 | 2 | 4 |
+| Insert menu | 25 | 1 | 4 |
 | Format menu | 25 | 1 | 6 |
 | Tools menu | 6 | 4 | 4 |
 | Extensions and Help | 1 | 2 | 1 |
 | Toolbar | 7 | 2 | 0 |
 | Context menu (right click) | 10 | 0 | 2 |
-| Keyboard shortcuts (Google help 179738) | 43 | 1 | 2 |
+| Keyboard shortcuts (Google help 179738) | 44 | 1 | 1 |
 | Comments, suggestions, mentions | 9 | 2 | 2 |
 | Version history and sharing | 8 | 1 | 2 |
 | Import and export | 3 | 1 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **174** | **24** | **32** |
+| **Total (230 rows)** | **176** | **23** | **31** |
 
 ## File menu
 
@@ -108,7 +108,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Symbols > Emoji | Have | Insert > Emoji opens a picker of common emoji and inserts the one you choose | L | - | collab-edit |
 | Symbols > Special characters | Have | Insert > Special characters | L | - | collab-edit |
 | Symbols > Equation | Have | Insert > Equation | L | - | collab-edit |
-| Tabs (document tabs) | Partial | Outline sidebar only; no multi-tab documents | M | L | collab-edit |
+| Tabs (document tabs) | Have | The outline sidebar adds, renames, reorders, and deletes tabs, and each tab keeps its own text and headings. A phone tap closes the drawer | M | - | collab-edit |
 | Horizontal line | Have | Insert > Horizontal line | L | - | collab-edit |
 | Break > Page break | Have | Insert > Break, Ctrl+Enter | M | - | collab-edit |
 | Break > Section break (next page / continuous) | Have | Insert > Break submenu | L | - | collab-edit |
@@ -262,7 +262,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Home / End / Ctrl+Home / Ctrl+End / PageUp / PageDown (+Shift) | Have | editor.ts | H | - | collab-edit |
 | Ctrl+Alt+N/P then H (next/previous heading) and 1-6 | Have | Ctrl+Alt+N or P, then H or 1-6, moves the caret to the next or previous heading | M | - | collab-edit |
 | Ctrl+Alt+N/P then L, I, O, K, B, M, C, G (lists, items, links, bookmarks, comments, image, misspellings) | Partial | Ctrl+Alt+N or P, then O list, I list item, L link, B bookmark, C comment, or G image. Misspellings stay on Ctrl+' and Ctrl+;. the current Google list does not use K or M for those jumps | L | - | collab-edit |
-| Ctrl+Alt+Shift+T / D table navigation chords | Missing | No handler | L | M | collab-edit |
+| Ctrl+Alt+Shift+T / D table navigation chords | Have | Ctrl+Alt+Shift+T, then S or D, jumps to the start or end of the table. I and K are the column, J and L the row, B and V the next and previous column, M and G the next and previous row, and E leaves the table | L | - | collab-edit |
 | Tab / Shift+Tab move between table cells | Have | editor.ts | H | - | collab-edit |
 | Ctrl+Alt+O, Ctrl+Alt+Shift+O header and footer move / edit | Have | Ctrl+Alt+O opens the header and Ctrl+Alt+Shift+O opens the footer | L | - | collab-edit |
 | Alt+F / E / V / I / O / T / N / H open menus (Chrome) | Have | Alt+F/E/V/I/O/T/N/H open File, Edit, View, Insert, Format, Tools, Extensions, Help | M | - | collab-edit |
