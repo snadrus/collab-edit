@@ -22,11 +22,11 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Toolbar | 7 | 2 | 0 |
 | Context menu (right click) | 10 | 0 | 2 |
 | Keyboard shortcuts (Google help 179738) | 43 | 0 | 3 |
-| Comments, suggestions, mentions | 8 | 2 | 3 |
+| Comments, suggestions, mentions | 9 | 2 | 2 |
 | Version history and sharing | 8 | 1 | 2 |
 | Import and export | 3 | 1 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **173** | **22** | **35** |
+| **Total (230 rows)** | **174** | **22** | **34** |
 
 ## File menu
 
@@ -280,7 +280,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Edit / delete own comment | Have | Card menu Edit and Delete, author only | M | - | collab-edit |
 | @mention people in comments | Have | chrome.ts ProvenPerson suggestions | M | - | collab-edit |
 | Assign comment (action item) | Have | Assign on a comment card names a person, and the card shows "Assigned to". Clearing the name removes it | M | - | collab-edit |
-| Emoji reactions on comments | Missing | Not offered | L | S | collab-edit |
+| Emoji reactions on comments | Have | A comment card has thumbs-up, heart, party, and eyes. Clicking one toggles that reaction for you | L | - | collab-edit |
 | Comment history / show all comments panel | Have | Side list of open comments, plus Show resolved to bring resolved comments back | M | - | collab-edit |
 | Notifications for comments and mentions | Missing | No email or push notifications | M | L | collab-edit |
 | Suggesting mode (tracked insert/delete) | Have | Suggestion ops plus accept/reject cards | H | - | collab-edit |

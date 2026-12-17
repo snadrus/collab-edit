@@ -307,6 +307,9 @@ body.compact .menubar, body.compact .toolbar { display: none; }
 .note-head, .note-actions, .reply-box, .note-assign { display: flex; gap: 8px; align-items: center; }
 .note-assign input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 4px; font: inherit; padding: 6px; }
 .note-assigned { margin: 4px 0; font-size: 12px; }
+.note-reacts { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.note-react { border: 1px solid var(--line); background: transparent; border-radius: 12px; padding: 2px 8px; cursor: pointer; }
+.note-react[aria-pressed="true"] { background: var(--blue-soft); border-color: transparent; }
 .note-actions { position: relative; flex-wrap: wrap; }
 .note-menu-pop {
   position: absolute;

@@ -198,6 +198,7 @@ export class Hub {
     else if (t === "reply") this.onReply(room, conn, msg);
     else if (t === "resolve") this.onResolve(room, conn, msg);
     else if (t === "assign") this.onAssign(room, conn, msg);
+    else if (t === "react") this.onReact(room, conn, msg);
     else if (t === "history") this.onHistory(room, conn);
     else if (t === "preview") this.onPreview(room, conn, msg);
     else if (t === "compare") this.onCompare(room, conn, msg);
@@ -364,6 +365,20 @@ export class Hub {
     const name = msg.assignee.trim().slice(0, 40);
     if (name) thread.assignee = name;
     else delete thread.assignee;
+    this.publishThread(room, thread);
+  }
+
+  onReact(room: Room, conn: Conn, msg: Record<string, unknown>): void {
+    const id = validId(msg.id);
+    const thread = id ? room.threads.get(id) : undefined;
+    const emoji = typeof msg.emoji === "string" ? msg.emoji : "";
+    if (!thread || !["👍", "❤️", "🎉", "👀"].includes(emoji)) return;
+    const list = thread.reactions ? [...thread.reactions] : [];
+    const at = list.findIndex((hit) => hit.sid === conn.sid && hit.emoji === emoji);
+    if (at >= 0) list.splice(at, 1);
+    else list.push({ emoji, sid: conn.sid, name: conn.name });
+    if (list.length) thread.reactions = list.slice(0, 24);
+    else delete thread.reactions;
     this.publishThread(room, thread);
   }
 
