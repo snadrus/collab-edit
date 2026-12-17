@@ -71,6 +71,8 @@ Done. Format can merge all, horizontally, or vertically and unmerge, in one undo
 
 ## Batch 5: Grid sort and data validation editor (about 3h)
 
+Done. Data > Sort range A to Z / Z to A sorts the selection by the active column, keeps a header row when that box is checked, and moves whole rows in one undo step. Whole-sheet sort from the earlier pass is unchanged. Data validation can be a list of items, a list from a range, or a checkbox, and invalid input is rejected or warned. Format > Conditional formatting adds, edits, and deletes single-color and color-scale rules, and those rules export to xlsx. `p2p/e2e/grid-sort-validate.spec.ts`.
+
 1. **Sort range.** Add Data > Sort range A-Z / Z-A by the active column, with a "has header row" option, as one undoable op that moves whole rows.
    - Acceptance (e2e): A1:B4 = header, then (c,3), (a,1), (b,2). Select A1:B4, sort A-Z with a header, and the rows read header, a, b, c. B follows A. Ctrl+Z restores the order.
 2. **Data validation editor.** Add Data > Data validation with list-of-items criteria, list from a range, and a checkbox, plus a "reject input" or "show warning" choice. Write to Sheet.validations.

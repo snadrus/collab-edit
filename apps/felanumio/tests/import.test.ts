@@ -207,3 +207,15 @@ test("xlsx keeps merges, links and notes", () => {
   assert.equal(again.sheets[0].cells["0,0"].link, "https://example.com");
   assert.equal(again.sheets[0].cells["0,1"].note, "a note");
 });
+
+test("xlsx keeps a conditional formatting rule", () => {
+  const book = importText("tiny.csv", "1\n4\n5\n", defaultImportOptions(), ["s1"]);
+  book.sheets[0].rules = [{ kind: "cell", r1: 0, c1: 0, r2: 4, c2: 0, op: "gt", value: 3, fill: "#b7e1cd" }];
+  const again = importBytes("tiny.xlsx", bookXlsx(book), defaultImportOptions(), ["s1"]);
+  const rule = again.sheets[0].rules?.[0];
+  assert.equal(rule?.kind, "cell");
+  assert.equal(rule?.op, "gt");
+  assert.equal(rule?.value, 3);
+  assert.equal(rule?.r2, 4);
+  assert.ok(rule?.fill && rule.fill.toLowerCase() !== "#ffffff");
+});

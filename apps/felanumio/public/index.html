@@ -78,6 +78,7 @@
           <button type="button" data-act="mergeh">Merge horizontally</button>
           <button type="button" data-act="mergev">Merge vertically</button>
           <button type="button" data-act="unmerge">Unmerge</button>
+          <button type="button" data-act="cf">Conditional formatting</button>
           <button type="button" data-act="freeze">Freeze up to here</button>
         </div>
       </div>
@@ -96,6 +97,10 @@
           <button type="button" data-act="sort-az">Sort sheet A to Z</button>
           <button type="button" data-act="sort-za">Sort sheet Z to A</button>
           <button type="button" data-act="filter">Create a filter</button>
+          <label class="menu-check"><input type="checkbox" id="sort-header" checked> Has header row</label>
+          <button type="button" data-act="sort-range-az">Sort range A to Z</button>
+          <button type="button" data-act="sort-range-za">Sort range Z to A</button>
+          <button type="button" data-act="validate">Data validation</button>
         </div>
       </div>
       <div class="menu"><button type="button" class="menu-btn" data-menu="help">Help</button>
@@ -156,6 +161,7 @@
         <button type="button" id="find-close" aria-label="Close find"><span class="material-symbols-outlined">close</span></button>
       </div>
       <select id="valid" hidden></select>
+      <p id="valid-error" role="alert" hidden></p>
       <div id="stage"><div id="sizer"><canvas id="grid"></canvas></div></div>
       <aside id="side">
         <button type="button" id="side-close" class="tool" title="Close" aria-label="Close comments"><span class="material-symbols-outlined">close</span></button>
@@ -204,6 +210,52 @@
       <button type="button" role="menuitem" id="sheet-duplicate">Duplicate</button>
       <button type="button" role="menuitem" id="sheet-delete">Delete</button>
     </div>
+    <div id="valid-dialog" class="sheet-dialog" role="dialog" aria-label="Data validation" hidden>
+      <p>Data validation</p>
+      <label>Criteria
+        <select id="valid-kind">
+          <option value="items">List of items</option>
+          <option value="range">List from a range</option>
+          <option value="checkbox">Checkbox</option>
+        </select>
+      </label>
+      <label>Items <input id="valid-items" type="text" placeholder="yes, no"></label>
+      <label>Range <input id="valid-range" type="text" placeholder="D1:D3"></label>
+      <label>On invalid
+        <select id="valid-mode">
+          <option value="reject">Reject input</option>
+          <option value="warn">Show warning</option>
+        </select>
+      </label>
+      <div class="dialog-actions">
+        <button type="button" id="valid-ok">Apply</button>
+        <button type="button" id="valid-cancel">Cancel</button>
+      </div>
+    </div>
+    <aside id="cf-side" aria-label="Conditional formatting" hidden>
+      <p>Conditional formatting</p>
+      <label>Range <input id="cf-range" type="text" value="A1"></label>
+      <label>Rule
+        <select id="cf-kind">
+          <option value="cell">Single color</option>
+          <option value="scale">Color scale</option>
+        </select>
+      </label>
+      <label>Comparison
+        <select id="cf-op">
+          <option value="gt">greater than</option>
+          <option value="lt">less than</option>
+          <option value="eq">equal to</option>
+          <option value="gte">greater or equal</option>
+          <option value="lte">less or equal</option>
+        </select>
+      </label>
+      <label>Value <input id="cf-value" type="number" value="0"></label>
+      <label>Fill <input id="cf-fill" type="color" value="#b7e1cd"></label>
+      <button type="button" id="cf-add">Add rule</button>
+      <ul id="cf-list"></ul>
+      <button type="button" id="cf-close">Close</button>
+    </aside>
     <div id="banner" hidden></div>
   </div>
   <div id="dialog" hidden><div class="card" id="dialog-card"></div></div>

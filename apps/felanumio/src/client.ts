@@ -5,7 +5,7 @@ import { caretColor, selectionColor } from "../../../packages/core/src/presence.
 import { hexAlpha } from "../../../packages/core/src/palette.ts";
 import { a1ToIndex, canonicalNumber, displayValue, evaluate, indexToCol, parseTyped, shiftFormula, shiftFormulaStructure, type GridRead } from "./formula.ts";
 import { bookOds, bookXlsx, chartPoints, convertField, defaultImportOptions, detectSeparator, importBytes, parseDelimited, parseHtmlTable, sheetCsv, sheetPdf, uniqueComments, type ImportOptions } from "./import.ts";
-import { type Book, type Cell, type CellStyle, type ChartMark, type GridOp, type Merge, type Sheet, cellKey } from "./ot.ts";
+import { type Book, type Cell, type CellStyle, type CfRule, type ChartMark, type GridOp, type Merge, type Sheet, type Validation, cellKey } from "./ot.ts";
 import { GridClient } from "./sync.ts";
 import type { Thread } from "../../../packages/core/src/threads.ts";
 
@@ -179,6 +179,12 @@ function mount(id: string, share: string): void {
       if (op.t === "merge") {
         const target = book().sheets.find((item) => item.id === op.sheet);
         out.unshift({ t: "merge", sheet: op.sheet, merges: (target?.merges || []).map((merge) => ({ ...merge })) });
+        continue;
+      }
+      if (op.t === "valid" || op.t === "cfrule") {
+        const target = book().sheets.find((item) => item.id === op.sheet);
+        if (op.t === "valid") out.unshift({ t: "valid", sheet: op.sheet, validations: (target?.validations || []).map((rule) => ({ ...rule, list: [...rule.list] })) });
+        else out.unshift({ t: "cfrule", sheet: op.sheet, rules: (target?.rules || []).map((rule) => ({ ...rule })) });
         continue;
       }
       if (op.t !== "set" || op.r == null || op.c == null) return null;
@@ -374,11 +380,36 @@ function mount(id: string, share: string): void {
     }
     return null;
   }
+  function parseA1Range(text: string): { r1: number; c1: number; r2: number; c2: number } | null {
+    const [a, b] = text.split(":");
+    const start = a1ToIndex((a || "").trim());
+    const end = a1ToIndex((b || a || "").trim());
+    if (!start || !end) return null;
+    return { r1: Math.min(start.r, end.r), c1: Math.min(start.c, end.c), r2: Math.max(start.r, end.r), c2: Math.max(start.c, end.c) };
+  }
+  function rangeValues(s: Sheet, text: string): string[] {
+    const range = parseA1Range(text);
+    if (!range) return [];
+    const out: string[] = [];
+    for (let r = range.r1; r <= range.r2; r++) {
+      for (let c = range.c1; c <= range.c2; c++) {
+        const value = s.cells[cellKey(r, c)]?.v || "";
+        if (value) out.push(value.replace(/^'/, ""));
+      }
+    }
+    return out;
+  }
   function listFor(s: Sheet, r: number, c: number): string[] | null {
     for (const rule of s.validations || []) {
-      if (r >= rule.r1 && r <= rule.r2 && c >= rule.c1 && c <= rule.c2 && rule.list.length) return rule.list;
+      if (rule.check || r < rule.r1 || r > rule.r2 || c < rule.c1 || c > rule.c2) continue;
+      const from = rule.from ? rangeValues(s, rule.from) : [];
+      const list = from.length ? from : rule.list;
+      if (list.length) return list;
     }
     return null;
+  }
+  function checkboxAt(s: Sheet, r: number, c: number): boolean {
+    return (s.validations || []).some((rule) => rule.check && r >= rule.r1 && r <= rule.r2 && c >= rule.c1 && c <= rule.c2);
   }
 
   function layout(s: Sheet): void {
@@ -444,6 +475,22 @@ function mount(id: string, share: string): void {
     o.lineTo(x + w - 1, y + 8);
     o.closePath();
     o.fill();
+    o.restore();
+  }
+  function drawBox(o: CanvasRenderingContext2D, on: boolean, x: number, y: number, h: number): void {
+    const bx = x + 6;
+    const by = y + Math.max(4, h / 2 - 6);
+    o.save();
+    o.strokeStyle = "#202124";
+    o.lineWidth = 1.5;
+    o.strokeRect(bx + 0.5, by + 0.5, 12, 12);
+    if (on) {
+      o.beginPath();
+      o.moveTo(bx + 2, by + 6);
+      o.lineTo(bx + 5, by + 10);
+      o.lineTo(bx + 11, by + 2);
+      o.stroke();
+    }
     o.restore();
   }
 
@@ -533,6 +580,7 @@ function mount(id: string, share: string): void {
           drawLabel(o, text, cell, px, py, cw, rh);
         }
         markNote(o, cell, px, py, cw);
+        if (checkboxAt(s, r, c)) drawBox(o, /^(true|1)$/i.test(cell?.v || ""), px, py, rh);
         px += cw;
       }
       py += rh;
@@ -597,6 +645,7 @@ function mount(id: string, share: string): void {
         drawLabel(ctx, text, cell, x, y, w, h);
       }
       markNote(ctx, cell, x, y, w);
+      if (checkboxAt(s, r, c)) drawBox(ctx, /^(true|1)$/i.test(cell?.v || ""), x, y, h);
     };
     const blit = (r0: number, r1: number, c0: number, c1: number) => {
       if (r0 > r1 || c0 > c1) return;
@@ -1237,6 +1286,23 @@ function mount(id: string, share: string): void {
   function commitFormula(): void {
     if (!editing) return;
     editing = false;
+    const err = document.querySelector("#valid-error") as HTMLElement | null;
+    const rule = (sheet().validations || []).find((item) => !item.check && head.r >= item.r1 && head.r <= item.r2 && head.c >= item.c1 && head.c <= item.c2);
+    if (rule && err) {
+      const value = formula.value.trim();
+      const allowed = rule.from ? rangeValues(sheet(), rule.from) : rule.list;
+      const list = allowed.length ? allowed : rule.list;
+      if (value && !list.includes(value)) {
+        if (rule.reject !== false) {
+          err.hidden = false;
+          err.textContent = `Rejected: ${value} is not in the list`;
+          formula.value = sheet().cells[cellKey(head.r, head.c)]?.v || "";
+          return;
+        }
+        err.hidden = false;
+        err.textContent = `Warning: ${value} is not in the list`;
+      } else err.hidden = true;
+    } else if (err) err.hidden = true;
     const style = styleOf();
     const typed = !style.format || style.format === "general" ? parseTyped(formula.value) : null;
     if (typed) submit([{ t: "set", sheet: sheet().id, r: head.r, c: head.c, v: typed.v, style: { ...style, format: typed.format, ...(typed.numFmt ? { numFmt: typed.numFmt } : {}) } }]);
@@ -1469,6 +1535,15 @@ function mount(id: string, share: string): void {
     const cell = hit(x, y);
     if (cell.edge) {
       resizing = { edge: cell.edge, index: cell.edge === "col" ? cell.c : cell.r, start: cell.edge === "col" ? x : y, size: cell.edge === "col" ? colW(s, cell.c) : rowH(s, cell.r) };
+      return;
+    }
+    if (checkboxAt(s, cell.r, cell.c) && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && canEdit()) {
+      const cur = s.cells[cellKey(cell.r, cell.c)]?.v || "";
+      const next = /^(true|1)$/i.test(cur.trim()) ? "FALSE" : "TRUE";
+      head = { r: cell.r, c: cell.c };
+      anchor = { ...head };
+      submit([{ t: "set", sheet: s.id, r: cell.r, c: cell.c, v: next }]);
+      formula.focus();
       return;
     }
     const link = s.cells[cellKey(cell.r, cell.c)]?.link;
@@ -1783,6 +1858,51 @@ function mount(id: string, share: string): void {
   document.querySelector("#wrap")!.addEventListener("change", (ev) => {
     const value = (ev.target as HTMLSelectElement).value;
     setStyle({ wrap: value === "wrap" || value === "clip" ? value : undefined });
+  });
+  document.querySelector("#valid-ok")!.addEventListener("click", () => {
+    const dialog = document.querySelector("#valid-dialog") as HTMLElement;
+    const kind = (document.querySelector("#valid-kind") as HTMLSelectElement).value;
+    const items = (document.querySelector("#valid-items") as HTMLInputElement).value.split(",").map((item) => item.trim()).filter(Boolean);
+    const from = (document.querySelector("#valid-range") as HTMLInputElement).value.trim();
+    const reject = (document.querySelector("#valid-mode") as HTMLSelectElement).value !== "warn";
+    const rule: Validation = {
+      r1: Number(dialog.dataset.r1 || head.r),
+      c1: Number(dialog.dataset.c1 || head.c),
+      r2: Number(dialog.dataset.r2 || head.r),
+      c2: Number(dialog.dataset.c2 || head.c),
+      list: kind === "items" ? items : [],
+      ...(kind === "range" && from ? { from } : {}),
+      ...(kind === "checkbox" ? { check: true } : {}),
+      reject,
+    };
+    const next = [...(sheet().validations || []), rule];
+    dialog.hidden = true;
+    submit([{ t: "valid", sheet: sheet().id, validations: next }]);
+    formula.focus();
+  });
+  document.querySelector("#valid-cancel")!.addEventListener("click", () => {
+    (document.querySelector("#valid-dialog") as HTMLElement).hidden = true;
+    formula.focus();
+  });
+  document.querySelector("#cf-add")!.addEventListener("click", () => {
+    const range = parseA1Range((document.querySelector("#cf-range") as HTMLInputElement).value.trim());
+    if (!range) return;
+    const kind = (document.querySelector("#cf-kind") as HTMLSelectElement).value;
+    const rule: CfRule = kind === "scale"
+      ? { kind: "scale", ...range, minColor: "#f8696b", maxColor: "#63be7b" }
+      : {
+          kind: "cell",
+          ...range,
+          op: (document.querySelector("#cf-op") as HTMLSelectElement).value as CfRule["op"],
+          value: Number((document.querySelector("#cf-value") as HTMLInputElement).value || 0),
+          fill: (document.querySelector("#cf-fill") as HTMLInputElement).value,
+        };
+    submit([{ t: "cfrule", sheet: sheet().id, rules: [...(sheet().rules || []), rule] }]);
+    renderRules();
+  });
+  document.querySelector("#cf-close")!.addEventListener("click", () => {
+    (document.querySelector("#cf-side") as HTMLElement).hidden = true;
+    formula.focus();
   });
   document.querySelector("#cell-dialog-ok")!.addEventListener("click", () => applyCellDialog());
   document.querySelector("#cell-dialog-cancel")!.addEventListener("click", () => closeCellDialog());
@@ -2194,6 +2314,73 @@ function mount(id: string, share: string): void {
     }
     if (ops.length) submit(ops);
   }
+  function sortRange(dir: "az" | "za"): void {
+    if (!canEdit()) return;
+    const s = sheet();
+    const box = bounds();
+    const header = (document.querySelector("#sort-header") as HTMLInputElement | null)?.checked !== false;
+    const start = header ? box.r1 + 1 : box.r1;
+    if (start > box.r2) return;
+    const col = Math.min(box.c2, Math.max(box.c1, head.c));
+    const rows: { r: number; cells: { c: number; cell?: Cell }[] }[] = [];
+    for (let r = start; r <= box.r2; r++) {
+      const cells: { c: number; cell?: Cell }[] = [];
+      for (let c = box.c1; c <= box.c2; c++) cells.push({ c, cell: s.cells[cellKey(r, c)] });
+      rows.push({ r, cells });
+    }
+    const keyOf = (row: { cells: { c: number; cell?: Cell }[] }) => row.cells.find((item) => item.c === col)?.cell?.v || "";
+    rows.sort((a, b) => {
+      const av = keyOf(a);
+      const bv = keyOf(b);
+      if (!av && !bv) return a.r - b.r;
+      if (!av) return 1;
+      if (!bv) return -1;
+      const cmp = av.localeCompare(bv, undefined, { numeric: true, sensitivity: "base" });
+      return dir === "az" ? cmp : -cmp;
+    });
+    const ops: GridOp[] = [];
+    rows.forEach((row, i) => {
+      const nr = start + i;
+      for (const item of row.cells) {
+        const cur = s.cells[cellKey(nr, item.c)];
+        const nextV = item.cell?.v || "";
+        const same = nextV === (cur?.v || "") && JSON.stringify(item.cell?.style || null) === JSON.stringify(cur?.style || null) && (item.cell?.link || "") === (cur?.link || "") && (item.cell?.note || "") === (cur?.note || "");
+        if (same) continue;
+        ops.push({
+          t: "set",
+          sheet: s.id,
+          r: nr,
+          c: item.c,
+          v: nextV,
+          style: item.cell?.style ? { ...item.cell.style } : null,
+          link: item.cell?.link ?? null,
+          note: item.cell?.note ?? null,
+        });
+      }
+    });
+    if (ops.length) submit(ops);
+    formula.focus();
+  }
+  function renderRules(): void {
+    const list = document.querySelector("#cf-list") as HTMLElement;
+    list.innerHTML = "";
+    (sheet().rules || []).forEach((rule, index) => {
+      const li = document.createElement("li");
+      const label = document.createElement("span");
+      const ref = indexToCol(rule.c1) + (rule.r1 + 1) + ":" + indexToCol(rule.c2) + (rule.r2 + 1);
+      label.textContent = rule.kind === "scale" ? ref + " color scale" : ref + " " + (rule.op || "eq") + " " + (rule.value ?? 0);
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Delete";
+      remove.addEventListener("click", () => {
+        const next = (sheet().rules || []).filter((_, at) => at !== index);
+        submit([{ t: "cfrule", sheet: sheet().id, rules: next }]);
+        renderRules();
+      });
+      li.append(label, remove);
+      list.appendChild(li);
+    });
+  }
 
   let clip: { grid: string[][] } | null = null;
   let cutDepth = -1;
@@ -2377,6 +2564,25 @@ function mount(id: string, share: string): void {
     unmerge: () => unmergeSelection(),
     link: () => openCellDialog("link"),
     note: () => openCellDialog("note"),
+    "sort-range-az": () => sortRange("az"),
+    "sort-range-za": () => sortRange("za"),
+    validate: () => {
+      const box = bounds();
+      (document.querySelector("#valid-dialog") as HTMLElement).hidden = false;
+      (document.querySelector("#valid-items") as HTMLInputElement).value = "";
+      (document.querySelector("#valid-range") as HTMLInputElement).value = "";
+      (document.querySelector("#valid-dialog") as HTMLElement).dataset.r1 = String(box.r1);
+      (document.querySelector("#valid-dialog") as HTMLElement).dataset.c1 = String(box.c1);
+      (document.querySelector("#valid-dialog") as HTMLElement).dataset.r2 = String(box.r2);
+      (document.querySelector("#valid-dialog") as HTMLElement).dataset.c2 = String(box.c2);
+    },
+    cf: () => {
+      const side = document.querySelector("#cf-side") as HTMLElement;
+      const box = bounds();
+      (document.querySelector("#cf-range") as HTMLInputElement).value = indexToCol(box.c1) + (box.r1 + 1) + ":" + indexToCol(box.c2) + (box.r2 + 1);
+      side.hidden = false;
+      renderRules();
+    },
     "sort-az": () => sortSheet("az"),
     "sort-za": () => sortSheet("za"),
     filter: () => {

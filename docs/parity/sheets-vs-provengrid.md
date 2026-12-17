@@ -17,17 +17,17 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | View menu | 0 | 2 | 4 |
 | Insert menu | 0 | 8 | 9 |
 | Format menu | 4 | 4 | 12 |
-| Data menu | 0 | 1 | 12 |
+| Data menu | 1 | 2 | 10 |
 | Tools, Extensions, Help | 0 | 0 | 10 |
 | Toolbar | 2 | 6 | 5 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
 | Keyboard shortcuts (Google help 181110) | 10 | 2 | 35 |
 | Functions (Google Sheets function list) | 8 | 1 | 21 |
-| Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 3 | 5 | 11 |
+| Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 9 | 3 | 7 |
 | Comments, notes, version history, sharing | 4 | 2 | 6 |
 | Import and export | 4 | 0 | 2 |
 | Offline, mobile web, accessibility | 2 | 1 | 5 |
-| **Total (238 rows)** | **46** | **41** | **151** |
+| **Total (238 rows)** | **53** | **40** | **145** |
 
 ## File menu
 
@@ -130,8 +130,8 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 
 | Google Sheets feature | Status | Notes | Impact | Effort | Owner |
 |---|---|---|---|---|---|
-| Sort sheet A-Z / Z-A | Missing | Not offered | H | M | collab-edit |
-| Sort range (advanced, header row, multiple columns) | Missing | Not offered | H | M | collab-edit |
+| Sort sheet A-Z / Z-A | Have | Data > Sort sheet A to Z / Z to A | H | - | collab-edit |
+| Sort range (advanced, header row, multiple columns) | Partial | Data > Sort range by the active column, with a header-row checkbox; one column, not several sort keys | H | M | collab-edit |
 | Create a filter / filter views | Missing | Not offered | H | L | collab-edit |
 | Slicer | Missing | Not offered | L | L | collab-edit |
 | Protect sheets and ranges | Missing | Not offered | M | L | collab-edit |
@@ -139,7 +139,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Named functions | Missing | Not offered | L | L | collab-edit |
 | Randomize range | Missing | Not offered | L | S | collab-edit |
 | Column stats | Missing | Not offered | L | M | collab-edit |
-| Data validation (list, list from range, number, text, date, checkbox, custom formula; reject or warn) | Partial | Imported list-of-items validations render and pick (client.ts ~610-634); no editor, no other criteria | H | M | collab-edit |
+| Data validation (list, list from range, number, text, date, checkbox, custom formula; reject or warn) | Partial | Data > Data validation edits a list, a list from a range, or a checkbox, and can reject or warn. No number, text, date, or custom-formula criteria | H | M | collab-edit |
 | Data cleanup (remove duplicates, trim whitespace, suggestions) | Missing | Not offered | M | S | collab-edit |
 | Split text to columns | Missing | Not offered | M | S | collab-edit |
 | Data extraction / data connectors | Missing | Not offered | L | L | collab-edit |
@@ -281,16 +281,16 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 
 | Google Sheets feature | Status | Notes | Impact | Effort | Owner |
 |---|---|---|---|---|---|
-| Conditional formatting: single color, greater/less/equal | Partial | CfRule kind "cell" renders; import only | H | M | collab-edit |
+| Conditional formatting: single color, greater/less/equal | Have | Format > Conditional formatting writes CfRule kind "cell" and exports it | H | - | collab-edit |
 | Conditional formatting: text contains / is empty / date / custom formula | Missing | Only numeric comparisons in CfRule.op | M | M | collab-edit |
-| Conditional formatting: color scale | Partial | CfRule kind "scale" renders; import only | M | S | collab-edit |
-| Conditional formatting: rules sidebar (add, edit, delete, order) | Missing | No UI | H | M | collab-edit |
-| Data validation: dropdown list | Partial | Render and pick; import only | H | M | collab-edit |
-| Data validation: list from range, number, date, text, checkbox, custom formula | Missing | Not in Validation model | M | M | collab-edit |
-| Data validation: invalid-data warning / reject | Missing | Not offered | M | S | collab-edit |
+| Conditional formatting: color scale | Have | The same sidebar adds a color-scale rule | M | - | collab-edit |
+| Conditional formatting: rules sidebar (add, edit, delete, order) | Have | Format > Conditional formatting adds and deletes rules | H | - | collab-edit |
+| Data validation: dropdown list | Have | Data > Data validation writes a list, and the cell dropdown picks from it | H | - | collab-edit |
+| Data validation: list from range, number, date, text, checkbox, custom formula | Partial | List from a range and checkbox are in the editor. Number, date, text, and custom formula are not | M | M | collab-edit |
+| Data validation: invalid-data warning / reject | Have | The editor chooses reject or warning | M | - | collab-edit |
 | Basic filter (header dropdowns, filter by value / condition) | Missing | Not offered | H | L | collab-edit |
 | Filter views (per-user) | Missing | Not offered | M | L | collab-edit |
-| Sort range A-Z / Z-A | Missing | Not offered | H | M | collab-edit |
+| Sort range A-Z / Z-A | Have | Data > Sort range, one undo step, header row optional | H | - | collab-edit |
 | Freeze rows / columns | Have | Format > Freeze up to here; freezeR/freezeC render (ot.ts) | H | - | collab-edit |
 | Unfreeze | Partial | Freeze at A1 to clear; no explicit item | L | S | collab-edit |
 | Merge cells (render) | Have | mergeOf in client.ts; imported from xlsx | M | - | collab-edit |

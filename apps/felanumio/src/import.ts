@@ -996,15 +996,16 @@ function fontKey(style?: CellStyle): string {
   return `${style?.b ? 1 : 0}${style?.i ? 1 : 0}${style?.u ? 1 : 0}${style?.strike ? 1 : 0}`;
 }
 
-function stylesXml(keys: string[]): string {
+function stylesXml(keys: string[], fills: string[]): string {
   const fonts = keys
     .map((key) => `<font>${key[0] === "1" ? "<b/>" : ""}${key[1] === "1" ? "<i/>" : ""}${key[2] === "1" ? "<u/>" : ""}${key[3] === "1" ? "<strike/>" : ""}<sz val="11"/><name val="Calibri"/></font>`)
     .join("");
   const xfs = keys.map((_, i) => `<xf numFmtId="0" fontId="${i}" fillId="0" borderId="0" xfId="0" applyFont="1"/>`).join("");
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="${keys.length}">${fonts}</fonts><fills count="1"><fill><patternFill patternType="none"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${keys.length}">${xfs}</cellXfs></styleSheet>`;
+  const dxfs = fills.map((color) => `<dxf><fill><patternFill patternType="solid"><fgColor rgb="FF${color.replace("#", "")}"/></patternFill></fill></dxf>`).join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="${keys.length}">${fonts}</fonts><fills count="1"><fill><patternFill patternType="none"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${keys.length}">${xfs}</cellXfs><dxfs count="${fills.length}">${dxfs}</dxfs></styleSheet>`;
 }
 
-function sheetParts(sheet: Sheet, styleAt: (cell: Cell) => number): { xml: string; rels: string; comments: string } {
+function sheetParts(sheet: Sheet, styleAt: (cell: Cell) => number, fills: string[]): { xml: string; rels: string; comments: string } {
   const rows: string[] = [];
   const links: string[] = [];
   const rels: string[] = [];
@@ -1036,7 +1037,23 @@ function sheetParts(sheet: Sheet, styleAt: (cell: Cell) => number): { xml: strin
     ? `<mergeCells count="${merges.length}">${merges.map((merge) => `<mergeCell ref="${colName(merge.c1)}${merge.r1 + 1}:${colName(merge.c2)}${merge.r2 + 1}"/>`).join("")}</mergeCells>`
     : "";
   const linkXml = links.length ? `<hyperlinks>${links.join("")}</hyperlinks>` : "";
-  const xml = `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetData>${rows.join("")}</sheetData>${mergeXml}${linkXml}</worksheet>`;
+  const opName: Record<string, string> = { gt: "greaterThan", lt: "lessThan", eq: "equal", gte: "greaterThanOrEqual", lte: "lessThanOrEqual" };
+  const cf = (sheet.rules || []).map((rule) => {
+    const sqref = `${colName(rule.c1)}${rule.r1 + 1}:${colName(rule.c2)}${rule.r2 + 1}`;
+    if (rule.kind === "scale") {
+      const min = (rule.minColor || "#f8696b").replace("#", "");
+      const max = (rule.maxColor || "#63be7b").replace("#", "");
+      return `<conditionalFormatting sqref="${sqref}"><cfRule type="colorScale"><colorScale><cfvo type="min"/><cfvo type="max"/><color rgb="FF${min}"/><color rgb="FF${max}"/></colorScale></cfRule></conditionalFormatting>`;
+    }
+    const color = rule.fill || "#b7e1cd";
+    let dxf = fills.indexOf(color);
+    if (dxf < 0) {
+      fills.push(color);
+      dxf = fills.length - 1;
+    }
+    return `<conditionalFormatting sqref="${sqref}"><cfRule type="cellIs" operator="${opName[rule.op || "eq"]}" dxfId="${dxf}"><formula>${rule.value ?? 0}</formula></cfRule></conditionalFormatting>`;
+  }).join("");
+  const xml = `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetData>${rows.join("")}</sheetData>${mergeXml}${linkXml}${cf}</worksheet>`;
   const commentsXml = comments.length
     ? `<?xml version="1.0" encoding="UTF-8"?><comments xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><authors><author>ProvenGrid</author></authors><commentList>${comments.join("")}</commentList></comments>`
     : "";
@@ -1059,10 +1076,11 @@ export function bookXlsx(book: Book): Uint8Array {
       if (key !== "0000" && !keys.includes(key)) keys.push(key);
     }
   }
-  files["xl/styles.xml"] = strToU8(stylesXml(keys));
+  const fills: string[] = [];
   const styleAt = (cell: Cell) => Math.max(0, keys.indexOf(fontKey(cell.style)));
-  book.sheets.forEach((sheet, i) => {
-    const parts = sheetParts(sheet, styleAt);
+  const partsBySheet = book.sheets.map((sheet) => sheetParts(sheet, styleAt, fills));
+  files["xl/styles.xml"] = strToU8(stylesXml(keys, fills));
+  partsBySheet.forEach((parts, i) => {
     files[`xl/worksheets/sheet${i + 1}.xml`] = strToU8(parts.xml);
     const relBits = [parts.rels];
     if (parts.comments) {

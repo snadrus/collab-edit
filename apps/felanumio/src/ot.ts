@@ -33,6 +33,12 @@ export interface Validation {
   r2: number;
   c2: number;
   list: string[];
+  /** A1 range whose values are the list, such as D1:D3. */
+  from?: string;
+  /** A checkbox that toggles TRUE/FALSE. */
+  check?: boolean;
+  /** false shows a warning and still accepts the value. */
+  reject?: boolean;
 }
 
 export interface CfRule {
@@ -96,7 +102,7 @@ export interface Book {
 }
 
 export interface GridOp {
-  t: "set" | "insrow" | "delrow" | "inscol" | "delcol" | "resize" | "freeze" | "merge" | "addsheet" | "rensheet" | "delsheet" | "dupsheet" | "chart" | "unchart" | "load";
+  t: "set" | "insrow" | "delrow" | "inscol" | "delcol" | "resize" | "freeze" | "merge" | "valid" | "cfrule" | "addsheet" | "rensheet" | "delsheet" | "dupsheet" | "chart" | "unchart" | "load";
   sheet: string;
   mode?: "replace" | "insert" | "append" | "patch";
   book?: Book;
@@ -123,6 +129,8 @@ export interface GridOp {
   note?: string | null;
   link?: string | null;
   merges?: Merge[];
+  validations?: Validation[];
+  rules?: CfRule[];
 }
 
 export interface GridDelta {
@@ -305,6 +313,14 @@ function applyOp(book: Book, op: GridOp): void {
   }
   if (op.t === "merge") {
     sheet.merges = (op.merges || []).map((merge) => ({ ...merge }));
+    return;
+  }
+  if (op.t === "valid") {
+    sheet.validations = (op.validations || []).map((rule) => ({ ...rule, list: [...rule.list] }));
+    return;
+  }
+  if (op.t === "cfrule") {
+    sheet.rules = (op.rules || []).map((rule) => ({ ...rule }));
     return;
   }
   if (op.t === "resize" && op.index != null && op.size) {
@@ -511,6 +527,16 @@ function transformOp(applied: GridOp, ours: GridOp, weWin: boolean): GridOp[] {
     return weWin ? [ours] : [];
   }
   if (ours.sheet !== applied.sheet) return [ours];
+  if ((ours.t === "valid" || ours.t === "cfrule") && structAxis(applied.t)) {
+    const axis = structAxis(applied.t);
+    if (!axis) return [ours];
+    const at = applied.index || 0;
+    const n = applied.n || 1;
+    const del = applied.t.startsWith("del");
+    if (ours.t === "valid") return [{ ...ours, validations: shiftRects(ours.validations || [], axis, at, n, del) }];
+    return [{ ...ours, rules: shiftRects(ours.rules || [], axis, at, n, del) }];
+  }
+  if ((ours.t === "valid" && applied.t === "valid") || (ours.t === "cfrule" && applied.t === "cfrule")) return weWin ? [ours] : [];
   if (ours.t === "merge" && structAxis(applied.t)) {
     const axis = structAxis(applied.t);
     if (!axis) return [ours];
