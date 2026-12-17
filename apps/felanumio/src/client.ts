@@ -212,6 +212,10 @@ function mount(id: string, share: string): void {
         out.unshift({ t: "delsheet", sheet: op.sheet });
         continue;
       }
+      if (op.t === "movesheet") {
+        out.unshift({ t: "movesheet", sheet: op.sheet, order: book().sheets.map((item) => item.id) });
+        continue;
+      }
       if (op.t === "resize" && op.index != null) {
         const target = book().sheets.find((item) => item.id === op.sheet);
         const prev = op.axis === "col" ? target?.colW[String(op.index)] : target?.rowH[String(op.index)];
@@ -1215,7 +1219,21 @@ function mount(id: string, share: string): void {
     del.disabled = book().sheets.length <= 1;
     const hide = document.querySelector("#sheet-hide") as HTMLButtonElement;
     hide.disabled = book().sheets.filter((item) => !item.hidden).length <= 1;
+    const sheets = book().sheets;
+    const from = sheets.findIndex((item) => item.id === id);
+    const canMove = (dir: number) => {
+      let to = from + dir;
+      while (to >= 0 && to < sheets.length && sheets[to].hidden) to += dir;
+      return to >= 0 && to < sheets.length;
+    };
+    (document.querySelector("#sheet-move-left") as HTMLButtonElement).disabled = !canMove(-1);
+    (document.querySelector("#sheet-move-right") as HTMLButtonElement).disabled = !canMove(1);
     menu.hidden = false;
+    if (window.matchMedia("(max-width: 640px)").matches) {
+      menu.style.left = "";
+      menu.style.top = "";
+      return;
+    }
     const rect = anchor.getBoundingClientRect();
     const width = menu.offsetWidth;
     const height = menu.offsetHeight;
@@ -1314,6 +1332,28 @@ function mount(id: string, share: string): void {
     (document.querySelector("#unhide-dialog") as HTMLElement).hidden = true;
     formula.focus();
   });
+  function moveSheet(dir: -1 | 1): void {
+    const id = sheetMenuId;
+    const sheets = book().sheets;
+    const from = sheets.findIndex((item) => item.id === id);
+    let to = from + dir;
+    while (to >= 0 && to < sheets.length && sheets[to]?.hidden) to += dir;
+    closeSheetMenu();
+    if (!id || from < 0 || to < 0 || to >= sheets.length || !canEdit()) return;
+    const order = sheets.map((item) => item.id);
+    const [moved] = order.splice(from, 1);
+    order.splice(to, 0, moved);
+    submit([{ t: "movesheet", sheet: id, order }]);
+    const index = book().sheets.findIndex((item) => item.id === id);
+    if (index >= 0) {
+      sheetIndex = index;
+      anchor = { r: 0, c: 0 };
+      head = { ...anchor };
+      paint();
+    }
+  }
+  document.querySelector("#sheet-move-left")!.addEventListener("click", () => moveSheet(-1));
+  document.querySelector("#sheet-move-right")!.addEventListener("click", () => moveSheet(1));
   document.querySelector("#sheet-delete")!.addEventListener("click", () => {
     if (!sheetMenuId || book().sheets.length <= 1 || !canEdit()) return;
     const id = sheetMenuId;

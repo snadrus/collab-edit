@@ -165,7 +165,7 @@ export interface Book {
 }
 
 export interface GridOp {
-  t: "set" | "insrow" | "delrow" | "inscol" | "delcol" | "resize" | "freeze" | "merge" | "valid" | "cfrule" | "names" | "views" | "protect" | "hide" | "addsheet" | "rensheet" | "delsheet" | "dupsheet" | "hidesheet" | "chart" | "unchart" | "load";
+  t: "set" | "insrow" | "delrow" | "inscol" | "delcol" | "resize" | "freeze" | "merge" | "valid" | "cfrule" | "names" | "views" | "protect" | "hide" | "addsheet" | "rensheet" | "delsheet" | "dupsheet" | "hidesheet" | "movesheet" | "chart" | "unchart" | "load";
   sheet: string;
   mode?: "replace" | "insert" | "append" | "patch";
   book?: Book;
@@ -184,6 +184,8 @@ export interface GridOp {
   id?: string;
   /** Snapshot copied by a dupsheet op, so the copy does not depend on later edits. */
   copy?: Sheet;
+  /** Sheet ids in tab order. Sheets missing from the list stay at the end. */
+  order?: string[];
   r1?: number;
   c1?: number;
   r2?: number;
@@ -368,6 +370,20 @@ function applyOp(book: Book, op: GridOp): void {
     if (book.sheets.length <= 1) return;
     book.sheets = book.sheets.filter((sheet) => sheet.id !== op.sheet);
     book.charts = book.charts.filter((chart) => chart.sheet !== op.sheet);
+    return;
+  }
+  if (op.t === "movesheet" && op.order) {
+    const byId = new Map(book.sheets.map((sheet) => [sheet.id, sheet]));
+    const next: Sheet[] = [];
+    const seen = new Set<string>();
+    for (const id of op.order) {
+      const sheet = byId.get(id);
+      if (!sheet || seen.has(id)) continue;
+      next.push(sheet);
+      seen.add(id);
+    }
+    for (const sheet of book.sheets) if (!seen.has(sheet.id)) next.push(sheet);
+    book.sheets = next;
     return;
   }
   if (op.t === "rensheet") {
@@ -657,7 +673,17 @@ function transformOp(applied: GridOp, ours: GridOp, weWin: boolean): GridOp[] {
     if (applied.t === "delsheet" && ours.t === "dupsheet" && ours.id === applied.sheet) return [];
     return [ours];
   }
-  if (applied.t === "delsheet" && ours.sheet === applied.sheet && ours.t !== "addsheet") return [];
+  if (applied.t === "delsheet" && ours.sheet === applied.sheet && ours.t !== "addsheet" && ours.t !== "movesheet") return [];
+  if (ours.t === "movesheet") {
+    if (applied.t === "movesheet") return weWin ? [ours] : [];
+    let order = [...(ours.order || [])];
+    if (applied.t === "delsheet") order = order.filter((id) => id !== applied.sheet);
+    if ((applied.t === "addsheet" && applied.sheet) || (applied.t === "dupsheet" && applied.id)) {
+      const id = applied.t === "dupsheet" ? applied.id || "" : applied.sheet;
+      if (id && !order.includes(id)) order.push(id);
+    }
+    return [{ ...ours, order }];
+  }
   if (ours.t === "addsheet" || applied.t === "addsheet") {
     if (ours.t === "addsheet" && applied.t === "addsheet" && ours.sheet === applied.sheet) return weWin ? [ours] : [];
     return [ours];

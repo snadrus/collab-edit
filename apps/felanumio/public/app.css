@@ -206,11 +206,11 @@ button { cursor: pointer; }
     border-radius: 16px 16px 0 0; padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 71;
   }
   .menu-pop button { height: 48px; font-size: 15px; padding: 0 20px; }
-  #cell-menu, #header-menu {
+  #cell-menu, #header-menu, #sheet-menu {
     left: 0; right: 0; top: auto; bottom: 0; min-width: 0; max-height: 72vh; overflow-y: auto;
     border-radius: 16px 16px 0 0; padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 71;
   }
-  #cell-menu button, #header-menu button { height: 48px; font-size: 15px; padding: 0 20px; }
+  #cell-menu button, #header-menu button, #sheet-menu button { height: 48px; font-size: 15px; padding: 0 20px; }
   #sigma-pop, #border-pop {
     left: 0; right: 0; top: auto; bottom: 0; min-width: 0; max-height: 72vh; overflow-y: auto;
     border-radius: 16px 16px 0 0; padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px));

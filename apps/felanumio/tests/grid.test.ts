@@ -693,6 +693,24 @@ test("a named range sums, a one-cell name returns the cell, and a row insert mov
   assert.equal(show(book, "=Price"), "2");
 });
 
+test("moving a sheet reorders the tabs and still converges with a delete", () => {
+  let book = emptyBook();
+  const first = book.sheets[0].id;
+  book = applyBook(book, { ops: [{ t: "addsheet", sheet: "s2", name: "Sheet2" }, { t: "addsheet", sheet: "s3", name: "Sheet3" }] });
+  const move: GridDelta = { ops: [{ t: "movesheet", sheet: "s3", order: ["s3", first, "s2"] }] };
+  const del: GridDelta = { ops: [{ t: "delsheet", sheet: "s2" }] };
+  const left = applyBook(applyBook(book, move), transformGrid(del, move, false));
+  const right = applyBook(applyBook(book, del), transformGrid(move, del, true));
+  assert.deepEqual(left.sheets.map((sheet) => sheet.id), ["s3", first]);
+  assert.equal(bookEqual(left, right), true);
+  const added = applyBook(book, { ops: [{ t: "addsheet", sheet: "s4", name: "Sheet4" }] });
+  const moved = applyBook(book, move);
+  const withAdd = applyBook(moved, transformGrid({ ops: [{ t: "addsheet", sheet: "s4", name: "Sheet4" }] }, move, false));
+  const withMove = applyBook(added, transformGrid(move, { ops: [{ t: "addsheet", sheet: "s4", name: "Sheet4" }] }, true));
+  assert.deepEqual(withAdd.sheets.map((sheet) => sheet.id), ["s3", first, "s2", "s4"]);
+  assert.equal(bookEqual(withAdd, withMove), true);
+});
+
 test("a sheet can hide unless it is the last visible one", () => {
   let book = emptyBook();
   const first = book.sheets[0].id;
