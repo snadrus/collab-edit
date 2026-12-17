@@ -4,6 +4,7 @@ import type { Thread } from "../shared/threads.ts";
 import type { Editor } from "./editor.ts";
 import { loadImages } from "./images.ts";
 import { contentWidth } from "./layout.ts";
+import { speak } from "./screen-reader.ts";
 
 interface AtItem {
   label: string;
@@ -310,6 +311,13 @@ export function mountChrome(
     }
   }
 
+  function placeThread(thread: Thread): void {
+    const fresh = !editor.threads.some((item) => item.id === thread.id);
+    editor.upsertThread(thread);
+    renderNotes();
+    if (fresh && editor.screenReader) speak("Comment added");
+  }
+
   function openComposer(): void {
     if (editor.selectionPoint().collapsed) {
       opts.toast("Select text to comment");
@@ -354,10 +362,9 @@ export function mountChrome(
         resolved: false,
         replies: [],
       };
-      editor.upsertThread(thread);
+      placeThread(thread);
       opts.send({ t: "thread", id, text, quote });
       card.remove();
-      renderNotes();
     });
     row.append(cancel, save);
     card.append(input, mentions, row);
@@ -696,8 +703,7 @@ export function mountChrome(
       renderNotes();
     },
     upsert(thread) {
-      editor.upsertThread(thread);
-      renderNotes();
+      placeThread(thread);
     },
     remove(id) {
       editor.removeThread(id);
