@@ -21,13 +21,13 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Tools, Extensions, Help | 5 | 0 | 5 |
 | Toolbar | 9 | 3 | 1 |
 | Context menu (right click on cells, row/column headers, tabs) | 5 | 2 | 1 |
-| Keyboard shortcuts (Google help 181110) | 21 | 4 | 22 |
+| Keyboard shortcuts (Google help 181110) | 22 | 4 | 21 |
 | Functions (Google Sheets function list) | 24 | 2 | 4 |
 | Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 12 | 2 | 6 |
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **126** | **38** | **74** |
+| **Total (238 rows)** | **127** | **38** | **73** |
 
 ## File menu
 
@@ -225,7 +225,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Ctrl+\ clear formatting | Have | Clears formatting on the selection. Values stay | M | - | collab-edit |
 | Ctrl+; insert date / Ctrl+Shift+; insert time / Ctrl+Alt+Shift+; date time | Partial | Ctrl+; inserts the date and Ctrl+Shift+; inserts the time. No combined date-time chord | M | S | collab-edit |
 | Ctrl+K insert link | Missing | Not handled | M | S | collab-edit |
-| Ctrl+Alt+M insert comment / Shift+F2 insert note | Missing | Not handled | M | S | collab-edit |
+| Ctrl+Alt+M insert comment / Shift+F2 insert note | Have | Ctrl+Alt+M opens a comment on the active cell. Shift+F2 opens the note dialog | M | - | collab-edit |
 | Ctrl+Alt+= insert rows/columns / Ctrl+Alt+- delete | Missing | Not handled | M | S | collab-edit |
 | Ctrl+Alt+9 / 0 hide row / column, Ctrl+Shift+9 / 0 unhide | Missing | No hidden rows/columns | L | M | collab-edit |
 | Alt+Shift+Right / Left group rows/columns | Missing | Not handled | L | L | collab-edit |

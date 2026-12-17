@@ -2310,6 +2310,10 @@ function mount(id: string, share: string): void {
       ev.preventDefault();
       if (editing) commitFormula();
       openCellDialog("link");
+    } else if ((ev.ctrlKey || ev.metaKey) && ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === "m") {
+      ev.preventDefault();
+      if (editing) commitFormula();
+      openComment();
     } else if (ev.key === "F2") {
       ev.preventDefault();
       editing = true;
@@ -3257,6 +3261,7 @@ function mount(id: string, share: string): void {
       ["Clear formatting", "Ctrl+\\"],
       ["Link", "Ctrl+K"],
       ["Note", "Shift+F2"],
+      ["Comment", "Ctrl+Alt+M"],
       ["Show formulas", "Ctrl+`"],
       ["Print", "Ctrl+P"],
       ["Next sheet", "Ctrl+Shift+PageDown"],
@@ -3848,6 +3853,14 @@ function mount(id: string, share: string): void {
     ? { index: head.c, n: 1 }
     : { index: Math.min(anchor.c, head.c), n: Math.abs(head.c - anchor.c) + 1 };
   let dialogKind: "link" | "note" = "link";
+  function openComment(): void {
+    composer = { kind: "new", cell: indexToCol(head.c) + (head.r + 1), draft: "" };
+    focusComposer = true;
+    (document.querySelector("#history") as HTMLElement).hidden = true;
+    (document.querySelector("#notes") as HTMLElement).hidden = false;
+    setSide(true);
+    paintThreads();
+  }
   function insertCheckbox(): void {
     if (!canEdit()) return;
     const box = bounds();
@@ -4099,14 +4112,7 @@ function mount(id: string, share: string): void {
     pdf: () => download("pdf"),
     tsv: () => download("tsv"),
     print: () => openPrint(),
-    comment: () => {
-      composer = { kind: "new", cell: indexToCol(head.c) + (head.r + 1), draft: "" };
-      focusComposer = true;
-      (document.querySelector("#history") as HTMLElement).hidden = true;
-      (document.querySelector("#notes") as HTMLElement).hidden = false;
-      setSide(true);
-      paintThreads();
-    },
+    comment: () => openComment(),
     addsheet: () => addBlankSheet(),
     chart: () => {
       const box = bounds();
