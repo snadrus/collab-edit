@@ -17,7 +17,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | View menu | 8 | 0 | 2 |
 | Insert menu | 23 | 2 | 5 |
 | Format menu | 17 | 4 | 11 |
-| Tools menu | 5 | 3 | 6 |
+| Tools menu | 5 | 4 | 5 |
 | Extensions and Help | 1 | 1 | 2 |
 | Toolbar | 6 | 3 | 0 |
 | Context menu (right click) | 8 | 1 | 3 |
@@ -26,7 +26,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Version history and sharing | 5 | 3 | 3 |
 | Import and export | 2 | 2 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **147** | **29** | **54** |
+| **Total (230 rows)** | **147** | **30** | **53** |
 
 ## File menu
 
