@@ -3848,6 +3848,14 @@ function mount(id: string, share: string): void {
     ? { index: head.c, n: 1 }
     : { index: Math.min(anchor.c, head.c), n: Math.abs(head.c - anchor.c) + 1 };
   let dialogKind: "link" | "note" = "link";
+  function insertCheckbox(): void {
+    if (!canEdit()) return;
+    const box = bounds();
+    const next = (sheet().validations || []).filter((rule) => rule.r2 < box.r1 || rule.r1 > box.r2 || rule.c2 < box.c1 || rule.c1 > box.c2);
+    next.push({ r1: box.r1, c1: box.c1, r2: box.r2, c2: box.c2, list: [], check: true });
+    submit([{ t: "valid", sheet: sheet().id, validations: next }]);
+    formula.focus();
+  }
   function openCellDialog(kind: "link" | "note"): void {
     dialogKind = kind;
     const dialog = document.querySelector("#cell-dialog") as HTMLElement;
@@ -3964,6 +3972,7 @@ function mount(id: string, share: string): void {
     unmerge: () => unmergeSelection(),
     link: () => openCellDialog("link"),
     note: () => openCellDialog("note"),
+    checkbox: () => insertCheckbox(),
     "sort-range-az": () => sortRange("az"),
     randomize: () => randomizeRange(),
     "sort-range-za": () => sortRange("za"),

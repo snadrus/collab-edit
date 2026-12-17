@@ -15,7 +15,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | File menu | 10 | 6 | 5 |
 | Edit menu | 4 | 2 | 2 |
 | View menu | 3 | 2 | 1 |
-| Insert menu | 2 | 7 | 8 |
+| Insert menu | 3 | 7 | 7 |
 | Format menu | 10 | 3 | 7 |
 | Data menu | 7 | 0 | 6 |
 | Tools, Extensions, Help | 5 | 0 | 5 |
@@ -27,7 +27,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **125** | **38** | **75** |
+| **Total (238 rows)** | **126** | **38** | **74** |
 
 ## File menu
 
@@ -93,7 +93,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Drawing | Missing | Not offered | L | M | collab-edit |
 | Function (menu of functions) | Have | Insert > Function writes SUM, AVERAGE, COUNT, MAX, or MIN over the cells above the cursor, the cells to its left, or the selection | L | - | collab-edit |
 | Link (Ctrl+K) | Partial | Imported links render blue and open (client.ts:1013); no way to add one | M | S | collab-edit |
-| Checkbox | Missing | Not offered | M | M | collab-edit |
+| Checkbox | Have | Insert > Checkbox marks the selection as checkboxes. A click toggles TRUE and FALSE | M | - | collab-edit |
 | Dropdown | Partial | Imported list validations render as a select (client.ts ~610-634); no UI to create | M | M | collab-edit |
 | Smart chips (people, file, date, place, finance) | Missing | Not offered | L | M | collab-edit |
 | Comment (Ctrl+Alt+M) | Partial | Insert > Comment uses window.prompt (client.ts:1435); reply/resolve in progress | H | - | collab-edit |
