@@ -1,5 +1,5 @@
 import { personIconUrl } from "provenperson/people";
-import { type Doc, type Heading, chipLabel, dropOptions, paragraphStyle, voteMap } from "../shared/doc.ts";
+import { type Doc, type Heading, bulletGlyph, chipLabel, dropOptions, paragraphStyle, voteMap } from "../shared/doc.ts";
 import { CELL, EMBED, ROW, isBreak } from "../shared/delta.ts";
 import { type EqNode, parseEquation } from "../shared/equation.ts";
 import { COLLAB_PALETTE, hexAlpha } from "../shared/palette.ts";
@@ -543,7 +543,7 @@ export function layoutDoc(doc: Doc, ctx: CanvasRenderingContext2D): Layout {
     if (para.list === "bullet") {
       numberRun = 0;
       numberLv = -1;
-      marker = "•";
+      marker = bulletGlyph(para.bu);
     } else if (para.list === "numbered") {
       if ((para.lv || 0) !== numberLv) {
         numberRun = 0;
