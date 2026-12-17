@@ -2374,6 +2374,11 @@ export class Editor {
       this.navChord = key === "n" ? "next" : "prev";
       return true;
     }
+    if (meta && !e.altKey && !e.shiftKey && (code === "Quote" || code === "Semicolon")) {
+      e.preventDefault();
+      this.jumpMisspelling(code === "Quote" ? 1 : -1);
+      return true;
+    }
     if (meta && e.altKey && e.shiftKey && key === "z") {
       e.preventDefault();
       this.setMode("edit");
@@ -2790,6 +2795,23 @@ export class Editor {
 
   spellList(): { start: number; end: number; word: string }[] {
     return this.spellSpans(this.doc).slice();
+  }
+
+  /** Ctrl+' moves to the next misspelling and Ctrl+; to the previous one. The search wraps. */
+  private jumpMisspelling(dir: 1 | -1): void {
+    const hits = this.spellList();
+    if (!hits.length) {
+      if (this.screenReader) speak("No misspellings");
+      return;
+    }
+    const lo = Math.min(this.anchor, this.head);
+    const hi = Math.max(this.anchor, this.head);
+    const target = dir > 0
+      ? hits.find((hit) => hit.start >= hi) ?? hits[0]
+      : [...hits].reverse().find((hit) => hit.end <= lo) ?? hits[hits.length - 1];
+    this.setSelection(target.start, target.end);
+    this.revealCaret();
+    if (this.screenReader) speak(target.word);
   }
 
   suggestionsFor(word: string): string[] {
