@@ -371,10 +371,11 @@ function applyOp(book: Book, op: GridOp): void {
     sheet.names = (op.names || []).map((item) => ({ ...item }));
     return;
   }
-  if (op.t === "resize" && op.index != null && op.size) {
-    const size = Math.max(20, Math.min(400, Math.round(op.size)));
-    if (op.axis === "col") sheet.colW[String(op.index)] = size;
-    else sheet.rowH[String(op.index)] = size;
+  if (op.t === "resize" && op.index != null && "size" in op) {
+    const map = op.axis === "col" ? sheet.colW : sheet.rowH;
+    const key = String(op.index);
+    if (!op.size) delete map[key];
+    else map[key] = Math.max(20, Math.min(400, Math.round(op.size)));
     return;
   }
   if (op.t === "insrow" || op.t === "delrow" || op.t === "inscol" || op.t === "delcol") {

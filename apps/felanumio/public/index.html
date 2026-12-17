@@ -105,6 +105,8 @@
           <button type="button" data-act="band">Alternating colors</button>
           <button type="button" data-act="cf">Conditional formatting</button>
           <button type="button" data-act="freeze">Freeze up to here</button>
+          <button type="button" data-act="row-height">Row height</button>
+          <button type="button" data-act="col-width">Column width</button>
         </div>
       </div>
       <div class="menu"><button type="button" class="menu-btn" data-menu="view">View</button>
@@ -310,6 +312,15 @@
       <div class="dialog-actions">
         <button type="button" id="name-ok">Save</button>
         <button type="button" id="name-cancel">Close</button>
+      </div>
+    </div>
+    <div id="size-dialog" class="sheet-dialog" role="dialog" aria-label="Resize" hidden>
+      <p id="size-title">Column width</p>
+      <label>Pixels <input id="size-input" type="number" min="20" max="400"></label>
+      <div class="dialog-actions">
+        <button type="button" id="size-fit">Fit to data</button>
+        <button type="button" id="size-ok">OK</button>
+        <button type="button" id="size-cancel">Cancel</button>
       </div>
     </div>
     <div id="band-dialog" class="sheet-dialog" role="dialog" aria-label="Alternating colors" hidden>

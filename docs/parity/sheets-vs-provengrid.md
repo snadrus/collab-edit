@@ -16,7 +16,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Edit menu | 4 | 2 | 2 |
 | View menu | 3 | 2 | 1 |
 | Insert menu | 1 | 7 | 9 |
-| Format menu | 9 | 4 | 7 |
+| Format menu | 10 | 3 | 7 |
 | Data menu | 7 | 0 | 6 |
 | Tools, Extensions, Help | 5 | 0 | 5 |
 | Toolbar | 5 | 6 | 2 |
@@ -27,7 +27,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **112** | **40** | **86** |
+| **Total (238 rows)** | **113** | **39** | **86** |
 
 ## File menu
 
@@ -124,7 +124,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Alternating colors | Have | Format > Alternating colors paints a header and two band colors across the selection | L | - | collab-edit |
 | Clear formatting (Ctrl+\) | Have | Format > Clear formatting and Ctrl+\ remove styles from the selection. Values stay | M | - | collab-edit |
 | Paint format | Missing | Not offered | M | S | collab-edit |
-| Row height / column width (drag and dialog) | Partial | Drag resize (op "resize", client.ts:1065-1087); no "resize rows" dialog or fit to data | M | S | collab-edit |
+| Row height / column width (drag and dialog) | Have | Headers still drag. Format > Row height and Column width set pixels or fit the selection to its data | M | - | collab-edit |
 
 ## Data menu
 

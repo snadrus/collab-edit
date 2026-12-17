@@ -193,6 +193,12 @@ function mount(id: string, share: string): void {
         out.unshift({ t: "names", sheet: op.sheet, names: (target?.names || []).map((item) => ({ ...item })) });
         continue;
       }
+      if (op.t === "resize" && op.index != null) {
+        const target = book().sheets.find((item) => item.id === op.sheet);
+        const prev = op.axis === "col" ? target?.colW[String(op.index)] : target?.rowH[String(op.index)];
+        out.unshift({ t: "resize", sheet: op.sheet, axis: op.axis, index: op.index, size: prev || 0 });
+        continue;
+      }
       if (op.t === "hidesheet") {
         const target = book().sheets.find((item) => item.id === op.sheet);
         out.unshift({ t: "hidesheet", sheet: op.sheet, hidden: !!target?.hidden });
@@ -2617,6 +2623,12 @@ function mount(id: string, share: string): void {
     (document.querySelector("#name-dialog") as HTMLElement).hidden = true;
   });
   document.querySelector("#band-ok")!.addEventListener("click", () => applyBands());
+  document.querySelector("#size-fit")!.addEventListener("click", () => applySize(true));
+  document.querySelector("#size-ok")!.addEventListener("click", () => applySize(false));
+  document.querySelector("#size-cancel")!.addEventListener("click", () => {
+    (document.querySelector("#size-dialog") as HTMLElement).hidden = true;
+    formula.focus();
+  });
   document.querySelector("#band-cancel")!.addEventListener("click", () => {
     (document.querySelector("#band-dialog") as HTMLElement).hidden = true;
     formula.focus();
@@ -3389,6 +3401,60 @@ function mount(id: string, share: string): void {
       (document.querySelector("#sort-dir-" + i) as HTMLSelectElement).value = "az";
     }
   }
+  let sizeAxis: "row" | "col" = "col";
+  function openSizeDialog(axis: "row" | "col"): void {
+    sizeAxis = axis;
+    const s = sheet();
+    const current = axis === "col" ? s.colW[String(head.c)] || DEFAULT_W : s.rowH[String(head.r)] || DEFAULT_H;
+    (document.querySelector("#size-title") as HTMLElement).textContent = axis === "col" ? "Column width" : "Row height";
+    (document.querySelector("#size-input") as HTMLInputElement).value = String(current);
+    (document.querySelector("#size-dialog") as HTMLElement).hidden = false;
+    (document.querySelector("#size-input") as HTMLInputElement).focus();
+  }
+  function applySize(fit: boolean): void {
+    if (!canEdit()) return;
+    const s = sheet();
+    const box = bounds();
+    const ops: GridOp[] = [];
+    if (!fit) {
+      const n = Math.round(Number((document.querySelector("#size-input") as HTMLInputElement).value));
+      if (!Number.isFinite(n)) return;
+      const size = Math.max(20, Math.min(400, n));
+      if (sizeAxis === "col") for (let c = box.c1; c <= box.c2; c++) ops.push({ t: "resize", sheet: s.id, axis: "col", index: c, size });
+      else for (let r = box.r1; r <= box.r2; r++) ops.push({ t: "resize", sheet: s.id, axis: "row", index: r, size });
+    } else if (sizeAxis === "col") {
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      for (let c = box.c1; c <= box.c2; c++) {
+        let max = 20;
+        for (const [key, cell] of Object.entries(s.cells)) {
+          const comma = key.indexOf(",");
+          if (Number(key.slice(comma + 1)) !== c) continue;
+          const text = shown(s, Number(key.slice(0, comma)), c);
+          if (!text) continue;
+          ctx.font = cellFont(cell?.style);
+          max = Math.max(max, Math.ceil(ctx.measureText(text).width) + 16);
+        }
+        ops.push({ t: "resize", sheet: s.id, axis: "col", index: c, size: Math.max(20, Math.min(400, Math.round(max / zoom))) });
+      }
+    } else {
+      for (let r = box.r1; r <= box.r2; r++) {
+        let lines = 1;
+        for (const [key, cell] of Object.entries(s.cells)) {
+          const comma = key.indexOf(",");
+          if (Number(key.slice(0, comma)) !== r || cell?.style?.wrap !== "wrap" || !cell.v) continue;
+          const c = Number(key.slice(comma + 1));
+          const text = shown(s, r, c);
+          const width = Math.max(16, colW(s, c) - 10);
+          lines = Math.max(lines, Math.ceil((text.length * 7.2) / width));
+        }
+        ops.push({ t: "resize", sheet: s.id, axis: "row", index: r, size: Math.max(20, Math.min(400, DEFAULT_H * Math.min(lines, 12))) });
+      }
+    }
+    if (ops.length) submit(ops);
+    (document.querySelector("#size-dialog") as HTMLElement).hidden = true;
+    formula.focus();
+  }
   function applyBands(): void {
     if (!canEdit()) return;
     const box = bounds();
@@ -3810,6 +3876,8 @@ function mount(id: string, share: string): void {
     "valign-bottom": () => setStyle({ valign: "bottom" }),
     clearfmt: () => clearFormatting(),
     band: () => { (document.querySelector("#band-dialog") as HTMLElement).hidden = false; },
+    "row-height": () => openSizeDialog("row"),
+    "col-width": () => openSizeDialog("col"),
     "font-roboto": () => setStyle({ font: "Roboto" }),
     "font-georgia": () => setStyle({ font: "Georgia" }),
     "font-courier": () => setStyle({ font: "Courier New" }),
