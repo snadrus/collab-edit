@@ -134,6 +134,7 @@ function mount(id: string, share: string): void {
   let threads: Thread[] = [];
   let selfColor = "#0f9d58";
   let preview: Book | null = null;
+  let previewRev: number | null = null;
   let sizeVersion = 0;
   let prefixKey = "";
   let prefixR: number[] = [0];
@@ -1847,10 +1848,23 @@ function mount(id: string, share: string): void {
     });
   });
 
-  document.querySelector("#history-close")!.addEventListener("click", () => {
+  const historyRestore = document.querySelector("#history-restore") as HTMLButtonElement;
+  function clearPreview(): void {
     preview = null;
-    (document.querySelector("#history") as HTMLElement).hidden = true;
+    previewRev = null;
     (document.querySelector("#banner") as HTMLElement).hidden = true;
+    historyRestore.hidden = true;
+  }
+  historyRestore.addEventListener("click", () => {
+    if (previewRev == null || role !== "edit") return;
+    const rev = previewRev;
+    clearPreview();
+    send({ t: "restore", rev });
+    paint();
+  });
+  document.querySelector("#history-close")!.addEventListener("click", () => {
+    clearPreview();
+    (document.querySelector("#history") as HTMLElement).hidden = true;
     paint();
   });
 
@@ -1984,7 +1998,7 @@ function mount(id: string, share: string): void {
       } else if (msg.t === "reset") {
         client.load(msg.book as Book, Number(msg.rev));
         clearHistory();
-        preview = null;
+        clearPreview();
         sizeVersion++;
         paint();
       } else if (msg.t === "sel") {
@@ -2027,8 +2041,10 @@ function mount(id: string, share: string): void {
         }
       } else if (msg.t === "preview") {
         preview = msg.book as Book;
+        previewRev = Number(msg.rev);
         (document.querySelector("#banner") as HTMLElement).hidden = false;
         (document.querySelector("#banner") as HTMLElement).textContent = "Previewing version " + msg.rev;
+        historyRestore.hidden = false;
         paint();
       } else if (msg.t === "reject") {
         client.load(client.book, client.rev);
