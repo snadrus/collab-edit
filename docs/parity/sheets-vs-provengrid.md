@@ -118,7 +118,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Alignment > Vertical top / middle / bottom | Have | Format menu and the toolbar place the text at the top, middle, or bottom of the cell | L | - | collab-edit |
 | Wrapping > Overflow / Wrap / Clip | Missing | Text overflows only | M | M | collab-edit |
 | Rotation | Missing | Not offered | L | M | collab-edit |
-| Borders (all, inner, outer, each side, style, color) | Partial | One border toggle (CellStyle.border); no sides, styles or colors | M | M | collab-edit |
+| Borders (all, inner, outer, each side, style, color) | Partial | Format and the toolbar border menu set all borders, inner borders, the outer border, or one side of the selection. Line style and color stay a solid black line | M | M | collab-edit |
 | Merge cells > Merge all / horizontally / vertically / unmerge | Partial | Imported merges render (mergeOf); no UI to merge or unmerge | M | M | collab-edit |
 | Conditional formatting | Partial | CfRule cell (gt/lt/eq/gte/lte) and color scale render (client.ts ~292-319); rules come only from xlsx import, no editor | H | M | collab-edit |
 | Alternating colors | Have | Format > Alternating colors paints a header and two band colors across the selection | L | - | collab-edit |
@@ -220,7 +220,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Ctrl+U underline | Have | Ctrl+U toggles underline | M | - | collab-edit |
 | Alt+Shift+5 strikethrough | Have | Alt+Shift+5 toggles strikethrough | L | - | collab-edit |
 | Ctrl+Shift+E / L / R align | Have | Ctrl+Shift+L, E, and R align left, center, and right | M | - | collab-edit |
-| Alt+Shift+1-7 borders | Have | Alt+Shift+1 through 4 and 7 apply the cell border. Alt+Shift+6 clears it. Alt+Shift+5 stays strikethrough | L | - | collab-edit |
+| Alt+Shift+1-7 borders | Have | Alt+Shift+1 adds the top border, 2 the right, 3 the bottom, and 4 the left. Alt+Shift+7 adds the outer border. Alt+Shift+6 clears borders. Alt+Shift+5 stays strikethrough | L | - | collab-edit |
 | Ctrl+Shift+1-6 number formats | Have | Ctrl+Shift+1 number, 2 time, 3 date, 4 currency, 5 percent, and 6 scientific | M | - | collab-edit |
 | Ctrl+\ clear formatting | Have | Clears formatting on the selection. Values stay | M | - | collab-edit |
 | Ctrl+; insert date / Ctrl+Shift+; insert time / Ctrl+Alt+Shift+; date time | Have | Ctrl+; inserts the date, Ctrl+Shift+; inserts the time, and Ctrl+Alt+Shift+; inserts the date and time | M | - | collab-edit |

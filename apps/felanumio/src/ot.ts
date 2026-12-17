@@ -15,6 +15,11 @@ export interface CellStyle {
   /** Point size. Absent is 13. */
   size?: number;
   border?: boolean;
+  /** One edge, used when the cell does not have a full border. */
+  bt?: boolean;
+  br?: boolean;
+  bb?: boolean;
+  bl?: boolean;
   /** overflow draws past the cell, wrap grows the row, clip stays inside the column. */
   wrap?: "overflow" | "wrap" | "clip";
 }

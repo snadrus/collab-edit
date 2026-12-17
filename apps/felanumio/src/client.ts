@@ -285,6 +285,75 @@ function mount(id: string, share: string): void {
     paint();
   };
   const styleOf = (): CellStyle => sheet().cells[cellKey(head.r, head.c)]?.style || {};
+  type BorderKind = "all" | "inner" | "outer" | "top" | "right" | "bottom" | "left" | "none";
+  function cellEdges(style: CellStyle | undefined): { t: boolean; r: boolean; b: boolean; l: boolean } {
+    if (style?.border) return { t: true, r: true, b: true, l: true };
+    return { t: !!style?.bt, r: !!style?.br, b: !!style?.bb, l: !!style?.bl };
+  }
+  function styleWithEdges(prev: CellStyle | undefined, add: { t: boolean; r: boolean; b: boolean; l: boolean }, mode: "add" | "replace"): CellStyle | null {
+    const cur = mode === "add" ? cellEdges(prev) : { t: false, r: false, b: false, l: false };
+    const next = { t: cur.t || add.t, r: cur.r || add.r, b: cur.b || add.b, l: cur.l || add.l };
+    const out: CellStyle = { ...(prev || {}) };
+    delete out.border;
+    delete out.bt;
+    delete out.br;
+    delete out.bb;
+    delete out.bl;
+    if (next.t && next.r && next.b && next.l) out.border = true;
+    else {
+      if (next.t) out.bt = true;
+      if (next.r) out.br = true;
+      if (next.b) out.bb = true;
+      if (next.l) out.bl = true;
+    }
+    return Object.keys(out).length ? out : null;
+  }
+  function wantedEdges(kind: BorderKind, r: number, c: number, box: { r1: number; c1: number; r2: number; c2: number }): { t: boolean; r: boolean; b: boolean; l: boolean } {
+    if (kind === "none") return { t: false, r: false, b: false, l: false };
+    if (kind === "all") return { t: true, r: true, b: true, l: true };
+    if (kind === "inner") return { t: false, r: c < box.c2, b: r < box.r2, l: false };
+    const edge = kind === "outer";
+    return {
+      t: (edge || kind === "top") && r === box.r1,
+      r: (edge || kind === "right") && c === box.c2,
+      b: (edge || kind === "bottom") && r === box.r2,
+      l: (edge || kind === "left") && c === box.c1,
+    };
+  }
+  function applyBorders(kind: BorderKind, mode: "add" | "replace"): void {
+    if (!canEdit()) return;
+    if (editing) commitFormula();
+    const box = bounds();
+    const s = sheet();
+    const ops: GridOp[] = [];
+    for (let r = box.r1; r <= box.r2; r++) {
+      for (let c = box.c1; c <= box.c2; c++) {
+        const prev = s.cells[cellKey(r, c)];
+        const style = styleWithEdges(prev?.style, wantedEdges(kind, r, c, box), mode);
+        if (JSON.stringify(style) === JSON.stringify(prev?.style || null)) continue;
+        ops.push({ t: "set", sheet: s.id, r, c, style });
+      }
+    }
+    if (ops.length) submit(ops);
+    formula.focus();
+  }
+  function strokeCellFrame(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, style: CellStyle | undefined, grid: boolean): void {
+    const edges = cellEdges(style);
+    const dark = edges.t || edges.r || edges.b || edges.l;
+    if (!dark && !grid) return;
+    if (grid) {
+      ctx.strokeStyle = "#e1e3e1";
+      ctx.strokeRect(x + 0.5, y + 0.5, w, h);
+    }
+    if (!dark) return;
+    ctx.strokeStyle = "#202124";
+    ctx.beginPath();
+    if (edges.t) { ctx.moveTo(x, y + 0.5); ctx.lineTo(x + w, y + 0.5); }
+    if (edges.b) { ctx.moveTo(x, y + h - 0.5); ctx.lineTo(x + w, y + h - 0.5); }
+    if (edges.l) { ctx.moveTo(x + 0.5, y); ctx.lineTo(x + 0.5, y + h); }
+    if (edges.r) { ctx.moveTo(x + w - 0.5, y); ctx.lineTo(x + w - 0.5, y + h); }
+    ctx.stroke();
+  }
   const setStyle = (patch: CellStyle) => {
     submit([{ t: "set", sheet: sheet().id, r: head.r, c: head.c, style: { ...styleOf(), ...patch } }]);
     if (patch.format) {
@@ -747,11 +816,7 @@ function mount(id: string, share: string): void {
           o.fillRect(px + 1, py + 1, Math.max(0, cw - 2), Math.max(0, rh - 2));
           color = "";
         }
-        if (cell?.style?.border || showGridlines) {
-          o.strokeStyle = cell?.style?.border ? "#202124" : "#e1e3e1";
-          o.strokeRect(px + 0.5, py + 0.5, cw, rh);
-          o.strokeStyle = "#e1e3e1";
-        }
+        strokeCellFrame(o, px, py, cw, rh, cell?.style, false);
         const text = shown(s, r, c);
         if (text) {
           texts.push(text);
@@ -827,10 +892,7 @@ function mount(id: string, share: string): void {
         ctx.fillStyle = fill;
         ctx.fillRect(x + 1, y + 1, Math.max(0, w - 2), Math.max(0, h - 2));
       }
-      if (cell?.style?.border || showGridlines) {
-        ctx.strokeStyle = cell?.style?.border ? "#202124" : "#e1e3e1";
-        ctx.strokeRect(x + 0.5, y + 0.5, w, h);
-      }
+      strokeCellFrame(ctx, x, y, w, h, cell?.style, showGridlines);
       // While a cell is being typed into, show what is in the formula bar (the tile cache keeps committed values).
       const text = editing && r === head.r && c === head.c ? formula.value : shown(s, r, c);
       if (text) {
@@ -2574,8 +2636,8 @@ function mount(id: string, share: string): void {
       setStyle({ strike: !styleOf().strike });
     } else if (ev.altKey && ev.shiftKey && !ev.ctrlKey && !ev.metaKey && ["Digit1", "Digit2", "Digit3", "Digit4", "Digit6", "Digit7"].includes(ev.code)) {
       ev.preventDefault();
-      if (editing) commitFormula();
-      setStyle({ border: ev.code !== "Digit6" });
+      const kind: BorderKind = ev.code === "Digit1" ? "top" : ev.code === "Digit2" ? "right" : ev.code === "Digit3" ? "bottom" : ev.code === "Digit4" ? "left" : ev.code === "Digit6" ? "none" : "outer";
+      applyBorders(kind, ev.code === "Digit6" ? "replace" : "add");
     } else if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && !ev.altKey && (ev.code === "KeyL" || ev.code === "KeyE" || ev.code === "KeyR")) {
       ev.preventDefault();
       if (editing) commitFormula();
@@ -2626,7 +2688,6 @@ function mount(id: string, share: string): void {
   document.querySelector("#valign")!.addEventListener("change", (ev) => setStyle({ valign: (ev.target as HTMLSelectElement).value as CellStyle["valign"] }));
   document.querySelector("#color")!.addEventListener("change", (ev) => setStyle({ color: (ev.target as HTMLInputElement).value }));
   document.querySelector("#fill")!.addEventListener("change", (ev) => setStyle({ fill: (ev.target as HTMLInputElement).value === "#ffffff" ? undefined : (ev.target as HTMLInputElement).value }));
-  document.querySelector("#border")!.addEventListener("click", () => setStyle({ border: !styleOf().border }));
   const decimalsOf = (style: CellStyle, raw: string): number => {
     const fmt = style.numFmt || "";
     if (fmt.includes(".")) return (fmt.split(".")[1] || "").replace(/[^0#]/g, "").length;
@@ -3457,7 +3518,8 @@ function mount(id: string, share: string): void {
       ["Open", "Ctrl+O"],
       ["Version history", "Ctrl+Alt+Shift+H"],
       ["Compact controls", "Ctrl+Shift+F"],
-      ["Apply / clear border", "Alt+Shift+1-4, 7 / 6"],
+      ["Top / right / bottom / left border", "Alt+Shift+1 / 2 / 3 / 4"],
+      ["Outer border / clear borders", "Alt+Shift+7 / 6"],
       ["Select all", "Ctrl+A"],
       ["Select row", "Shift+Space"],
       ["Select column", "Ctrl+Space"],
@@ -4639,6 +4701,14 @@ function mount(id: string, share: string): void {
     datetime: () => setStyle({ format: "datetime", numFmt: "yyyy-mm-dd hh:mm" }),
     duration: () => setStyle({ format: "duration", numFmt: "[h]:mm:ss" }),
     numfmt: () => openNumFmt(),
+    "border-all": () => applyBorders("all", "replace"),
+    "border-inner": () => applyBorders("inner", "replace"),
+    "border-outer": () => applyBorders("outer", "replace"),
+    "border-top": () => applyBorders("top", "replace"),
+    "border-right": () => applyBorders("right", "replace"),
+    "border-bottom": () => applyBorders("bottom", "replace"),
+    "border-left": () => applyBorders("left", "replace"),
+    "border-none": () => applyBorders("none", "replace"),
     freeze: () => submit([{ t: "freeze", sheet: sheet().id, rows: head.r, cols: head.c }]),
     freeze0r: () => submit([{ t: "freeze", sheet: sheet().id, rows: 0, cols: sheet().freezeC }]),
     freeze1r: () => submit([{ t: "freeze", sheet: sheet().id, rows: 1, cols: sheet().freezeC }]),
@@ -4915,6 +4985,11 @@ function mount(id: string, share: string): void {
     if (pop) pop.hidden = true;
     document.querySelector("#fn-sigma")?.setAttribute("aria-expanded", "false");
   };
+  const closeBorder = () => {
+    const pop = document.querySelector("#border-pop") as HTMLElement | null;
+    if (pop) pop.hidden = true;
+    document.querySelector("#border")?.setAttribute("aria-expanded", "false");
+  };
   const closeMenus = () => {
     for (const el of document.querySelectorAll<HTMLElement>(".menu-pop")) el.hidden = true;
     for (const el of document.querySelectorAll<HTMLElement>(".menu-active")) el.classList.remove("menu-active");
@@ -4923,6 +4998,7 @@ function mount(id: string, share: string): void {
     closeToolbarMore();
     closeCellMenu();
     closeSigma();
+    closeBorder();
   };
   function openNamedMenu(name: string): void {
     const pop = menubar.querySelector<HTMLElement>(`[data-pop="${name}"]`);
@@ -4952,6 +5028,21 @@ function mount(id: string, share: string): void {
     if (!item?.dataset.fn) return;
     closeMenus();
     insertFunction(item.dataset.fn);
+  });
+  document.querySelector("#border")!.addEventListener("click", (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const pop = document.querySelector("#border-pop") as HTMLElement;
+    const willOpen = pop.hidden;
+    closeMenus();
+    if (willOpen) openBorder();
+  });
+  document.querySelector("#border-pop")!.addEventListener("click", (ev) => {
+    const item = (ev.target as HTMLElement).closest("[data-border]") as HTMLElement | null;
+    const kind = item?.dataset.border as BorderKind | undefined;
+    if (!kind) return;
+    closeMenus();
+    applyBorders(kind, "replace");
   });
   function addBlankSheet(): void {
     if (!canEdit()) return;
@@ -5058,6 +5149,25 @@ function mount(id: string, share: string): void {
     commitFormula();
     formula.focus();
   }
+  function openBorder(): void {
+    const pop = document.querySelector("#border-pop") as HTMLElement;
+    const btn = document.querySelector("#border") as HTMLElement | null;
+    pop.hidden = false;
+    btn?.setAttribute("aria-expanded", "true");
+    if (window.matchMedia("(max-width: 640px)").matches) {
+      pop.style.left = "";
+      pop.style.top = "";
+      document.body.classList.add("menu-open");
+      return;
+    }
+    const rect = btn && btn.getBoundingClientRect().width ? btn.getBoundingClientRect() : menubar.getBoundingClientRect();
+    const width = pop.offsetWidth || 180;
+    const height = pop.offsetHeight || 280;
+    pop.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) + "px";
+    let top = rect.bottom + 4;
+    if (top + height > window.innerHeight - 8) top = Math.max(8, rect.top - height - 4);
+    pop.style.top = top + "px";
+  }
   function openSigma(): void {
     const pop = document.querySelector("#sigma-pop") as HTMLElement;
     const btn = document.querySelector("#fn-sigma") as HTMLElement | null;
@@ -5131,7 +5241,8 @@ function mount(id: string, share: string): void {
       return;
     }
     const sigma = document.querySelector("#sigma-pop") as HTMLElement | null;
-    if (sigma && !sigma.hidden && ev.key === "Escape") {
+    const borders = document.querySelector("#border-pop") as HTMLElement | null;
+    if (((sigma && !sigma.hidden) || (borders && !borders.hidden)) && ev.key === "Escape") {
       ev.preventDefault();
       closeMenus();
       formula.focus();
@@ -5263,9 +5374,11 @@ function mount(id: string, share: string): void {
     const target = ev.target as HTMLElement;
     const cellMenu = document.querySelector("#cell-menu") as HTMLElement | null;
     if (cellMenu && !cellMenu.hidden && !target.closest("#cell-menu")) cellMenu.hidden = true;
-    if (document.body.classList.contains("menu-open") && !target.closest("#menubar, #toolbar-more-pop, #toolbar-overflow, #cell-menu, #sigma-pop, #fn-sigma")) closeMenus();
+    if (document.body.classList.contains("menu-open") && !target.closest("#menubar, #toolbar-more-pop, #toolbar-overflow, #cell-menu, #header-menu, #sigma-pop, #fn-sigma, #border-pop, #border")) closeMenus();
     const sigma = document.querySelector("#sigma-pop") as HTMLElement | null;
     if (sigma && !sigma.hidden && !target.closest("#sigma-pop, #fn-sigma")) closeSigma();
+    const borders = document.querySelector("#border-pop") as HTMLElement | null;
+    if (borders && !borders.hidden && !target.closest("#border-pop, #border")) closeBorder();
     const pop = document.querySelector("#filter-pop") as HTMLElement | null;
     if (!pop || pop.hidden) return;
     if ((ev.target as HTMLElement).closest("#filter-pop, .filter-btn")) return;

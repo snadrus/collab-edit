@@ -32,12 +32,12 @@ button { cursor: pointer; }
 #fn-pop button.on, #fn-pop button:hover, #col-pop button.on, #col-pop button:hover { background: var(--hover); }
 #fn-arg { position: absolute; z-index: 40; left: 8px; right: 8px; top: calc(100% - 2px); padding: 8px 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #fn-arg .on { font-weight: 700; }
-#sigma-pop {
+#sigma-pop, #border-pop {
   position: fixed; z-index: 72; min-width: 168px; max-width: calc(100vw - 16px);
   background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); padding: 4px;
 }
-#sigma-pop button { display: block; width: 100%; text-align: left; height: 36px; border: 0; background: transparent; border-radius: 4px; padding: 0 12px; }
-#sigma-pop button:hover { background: var(--hover); }
+#sigma-pop button, #border-pop button { display: block; width: 100%; text-align: left; height: 36px; border: 0; background: transparent; border-radius: 4px; padding: 0 12px; }
+#sigma-pop button:hover, #border-pop button:hover { background: var(--hover); }
 #namebox { min-width: 64px; font-weight: 650; color: var(--muted); }
 #formula { flex: 1; height: 32px; min-height: 32px; max-height: 96px; border: 1px solid #747775; border-radius: 4px; padding: 4px 8px; resize: none; line-height: 22px; overflow: auto; }
 #formula:focus { outline: 2px solid var(--green); border-color: transparent; }
@@ -211,11 +211,11 @@ button { cursor: pointer; }
     border-radius: 16px 16px 0 0; padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 71;
   }
   #cell-menu button, #header-menu button { height: 48px; font-size: 15px; padding: 0 20px; }
-  #sigma-pop {
-    left: 0; right: 0; top: auto; bottom: 0; min-width: 0;
+  #sigma-pop, #border-pop {
+    left: 0; right: 0; top: auto; bottom: 0; min-width: 0; max-height: 72vh; overflow-y: auto;
     border-radius: 16px 16px 0 0; padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px));
   }
-  #sigma-pop button { height: 48px; font-size: 15px; padding: 0 20px; }
+  #sigma-pop button, #border-pop button { height: 48px; font-size: 15px; padding: 0 20px; }
   #cell-dialog, .sheet-dialog { left: 0; right: 0; top: auto; bottom: 0; transform: none; width: auto; border-radius: 16px 16px 0 0; }
   #cell-dialog button, .sheet-dialog button { height: 48px; }
   #cf-side { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 70vh; border-radius: 16px 16px 0 0; }
