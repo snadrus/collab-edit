@@ -21,12 +21,12 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Extensions and Help | 1 | 1 | 2 |
 | Toolbar | 6 | 3 | 0 |
 | Context menu (right click) | 8 | 1 | 3 |
-| Keyboard shortcuts (Google help 179738) | 37 | 0 | 9 |
+| Keyboard shortcuts (Google help 179738) | 38 | 0 | 8 |
 | Comments, suggestions, mentions | 7 | 2 | 4 |
 | Version history and sharing | 5 | 3 | 3 |
 | Import and export | 2 | 2 | 1 |
 | Offline, mobile web, accessibility | 6 | 3 | 0 |
-| **Total (230 rows)** | **145** | **30** | **55** |
+| **Total (230 rows)** | **146** | **30** | **54** |
 
 ## File menu
 
@@ -260,7 +260,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Ctrl+Backspace / Ctrl+Delete delete word | Have | editor.ts deleteWord | H | - | collab-edit |
 | Ctrl+Left / Right word jump, Ctrl+Up / Down paragraph | Have | editor.ts | H | - | collab-edit |
 | Home / End / Ctrl+Home / Ctrl+End / PageUp / PageDown (+Shift) | Have | editor.ts | H | - | collab-edit |
-| Ctrl+Alt+N/P then H (next/previous heading) and 1-6 | Missing | No navigation chords | M | M | collab-edit |
+| Ctrl+Alt+N/P then H (next/previous heading) and 1-6 | Have | Ctrl+Alt+N or P, then H or 1-6, moves the caret to the next or previous heading | M | - | collab-edit |
 | Ctrl+Alt+N/P then L, I, O, K, B, M, C, G (lists, items, links, bookmarks, comments, image, misspellings) | Missing | No navigation chords | L | M | collab-edit |
 | Ctrl+Alt+Shift+T / D table navigation chords | Missing | No handler | L | M | collab-edit |
 | Tab / Shift+Tab move between table cells | Have | editor.ts | H | - | collab-edit |

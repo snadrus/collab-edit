@@ -86,6 +86,7 @@ export class Editor {
   sync: ClientSync;
   anchor = 0;
   head = 0;
+  private navChord: "next" | "prev" | null = null;
   remotes = new Map<string, RemoteCaret>();
   typing: CharStyle = {};
   color: string;
@@ -1301,6 +1302,7 @@ export class Editor {
       return;
     }
     if (e.isComposing || this.composing) return;
+    if (this.takeNavChord(e)) return;
     if (this.atMark != null && this.hooks.atKey?.(e)) {
       e.preventDefault();
       return;
@@ -2349,6 +2351,11 @@ export class Editor {
       this.toggleScreenReader();
       return true;
     }
+    if (meta && e.altKey && !e.shiftKey && (key === "n" || key === "p")) {
+      e.preventDefault();
+      this.navChord = key === "n" ? "next" : "prev";
+      return true;
+    }
     if (meta && e.altKey && e.shiftKey && key === "z") {
       e.preventDefault();
       this.setMode("edit");
@@ -2600,6 +2607,34 @@ export class Editor {
       return true;
     }
     return false;
+  }
+
+  private takeNavChord(e: KeyboardEvent): boolean {
+    if (!this.navChord) return false;
+    const plain = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
+    const level = plain && e.key.toLowerCase() === "h" ? 0 : plain && /^[1-6]$/.test(e.key) ? Number(e.key) : -1;
+    if (level < 0) {
+      this.navChord = null;
+      return false;
+    }
+    const dir = this.navChord;
+    this.navChord = null;
+    e.preventDefault();
+    this.jumpHeading(dir, level);
+    return true;
+  }
+
+  private jumpHeading(dir: "next" | "prev", level: number): void {
+    const heads = this.headings().filter((item) => level === 0 || item.level === level);
+    const origin = paraBounds(this.doc, this.head).start;
+    const target = dir === "next" ? heads.find((item) => item.index > origin) : [...heads].reverse().find((item) => item.index < origin);
+    if (!target) {
+      if (this.screenReader) speak("No heading");
+      return;
+    }
+    this.setSelection(target.index, target.index);
+    this.revealCaret();
+    if (this.screenReader) speak(target.text);
   }
 
   headings(): { index: number; level: number; text: string; bm: string }[] {
