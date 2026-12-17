@@ -1380,6 +1380,12 @@ function mount(id: string, share: string): void {
     ["WEEKNUM", "WEEKNUM(date)"],
     ["NETWORKDAYS", "NETWORKDAYS(start, end)"],
     ["WORKDAY", "WORKDAY(start, days)"],
+    ["PMT", "PMT(rate, periods, present)"],
+    ["FV", "FV(rate, periods, payment)"],
+    ["PV", "PV(rate, periods, payment)"],
+    ["NPV", "NPV(rate, cashflows)"],
+    ["IRR", "IRR(cashflows)"],
+    ["RATE", "RATE(periods, payment, present)"],
   ];
   let suggestAt = 0;
   let suggestHits: [string, string][] = [];

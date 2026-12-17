@@ -786,6 +786,93 @@ function valueOfText(raw: string): Value {
   return { t: "e", e: "#VALUE!" };
 }
 
+/** (1+rate)^nper, or null when the power is not a finite number. */
+function compound(rate: number, nper: number): number | null {
+  const pow = (1 + rate) ** nper;
+  return Number.isFinite(pow) ? pow : null;
+}
+
+function paymentAmount(rate: number, nper: number, pv: number, fv: number, type: number): number | null {
+  if (rate === 0) return -(pv + fv) / nper;
+  const pow = compound(rate, nper);
+  if (pow == null || pow === 1) return null;
+  return (-fv - pv * pow) * rate / ((1 + rate * type) * (pow - 1));
+}
+
+function futureValue(rate: number, nper: number, pmt: number, pv: number, type: number): number | null {
+  if (rate === 0) return -(pv + pmt * nper);
+  const pow = compound(rate, nper);
+  if (pow == null) return null;
+  return -(pv * pow + pmt * (1 + rate * type) * (pow - 1) / rate);
+}
+
+function presentValue(rate: number, nper: number, pmt: number, fv: number, type: number): number | null {
+  if (rate === 0) return -(fv + pmt * nper);
+  const pow = compound(rate, nper);
+  if (pow == null || pow === 0) return null;
+  return (-fv - pmt * (1 + rate * type) * (pow - 1) / rate) / pow;
+}
+
+/** First cash flow is time 0. Returns null when the series has no sign change or Newton does not converge. */
+function internalRate(flows: number[], guess: number): number | null {
+  if (flows.length < 2 || !flows.some((n) => n > 0) || !flows.some((n) => n < 0)) return null;
+  const guesses = [guess, 0.1, -0.1, 0.01, 0.05, 0.5, -0.5, 1, 5, -0.9];
+  for (const start of guesses) {
+    let rate = start;
+    for (let i = 0; i < 80; i++) {
+      if (rate <= -0.999999) break;
+      let value = 0;
+      let slope = 0;
+      for (let t = 0; t < flows.length; t++) {
+        const den = (1 + rate) ** t;
+        if (!Number.isFinite(den) || den === 0) {
+          value = Number.NaN;
+          break;
+        }
+        value += flows[t] / den;
+        if (t) slope -= (t * flows[t]) / (1 + rate) ** (t + 1);
+      }
+      if (!Number.isFinite(value)) break;
+      if (Math.abs(value) < 1e-8) return rate;
+      if (!Number.isFinite(slope) || slope === 0) break;
+      const next = rate - value / slope;
+      if (!Number.isFinite(next)) break;
+      if (Math.abs(next - rate) < 1e-12) return Math.abs(value) < 1e-6 ? next : null;
+      rate = next;
+    }
+  }
+  return null;
+}
+
+/** Solve the loan equation for the periodic rate. A zero residual at rate 0 is an exact zero rate. */
+function solveRate(nper: number, pmt: number, pv: number, fv: number, type: number, guess: number): number | null {
+  const residual = (rate: number): number => {
+    if (Math.abs(rate) < 1e-12) return pv + pmt * nper + fv;
+    const pow = compound(rate, nper);
+    if (pow == null) return Number.NaN;
+    return pv * pow + pmt * (1 + rate * type) * (pow - 1) / rate + fv;
+  };
+  if (Math.abs(residual(0)) < 1e-7) return 0;
+  const guesses = [guess, 0.1, 0.01, -0.01, 0.05, 0.5, -0.1, 1];
+  for (const start of guesses) {
+    let rate = start;
+    for (let i = 0; i < 60; i++) {
+      if (rate <= -0.999999) break;
+      const value = residual(rate);
+      if (!Number.isFinite(value)) break;
+      if (Math.abs(value) < 1e-7) return rate;
+      const step = Math.max(Math.abs(rate) * 1e-6, 1e-8);
+      const slope = (residual(rate + step) - value) / step;
+      if (!Number.isFinite(slope) || slope === 0) break;
+      const next = rate - value / slope;
+      if (!Number.isFinite(next)) break;
+      if (Math.abs(next - rate) < 1e-12) return Math.abs(residual(next)) < 1e-4 ? next : null;
+      rate = next;
+    }
+  }
+  return null;
+}
+
 export function evaluate(grid: GridRead, sheet: string, raw: string, stack: string[] = [], at?: { r: number; c: number }): Value {
   if (!raw.startsWith("=")) {
     if (raw === "") return { t: "z" };
@@ -1762,6 +1849,68 @@ export function evaluate(grid: GridRead, sheet: string, raw: string, stack: stri
         left -= step;
       }
       return { t: "n", n: cursor, d: "date" };
+    }
+    const readNum = (index: number, fallback?: number): number | Value => {
+      if (!args[index]) return fallback === undefined ? { t: "e", e: "#VALUE!" } : fallback;
+      const raw = evalExpr(args[index], seen);
+      if (raw.t === "e") return raw;
+      const n = num(raw);
+      return n == null ? { t: "e", e: "#VALUE!" } : n;
+    };
+    const asNum = (value: number | Value): value is number => typeof value === "number";
+    if (name === "PMT" || name === "FV" || name === "PV") {
+      const rate = readNum(0);
+      const nper = readNum(1);
+      const third = readNum(2);
+      const fourth = readNum(3, 0);
+      const typeRaw = readNum(4, 0);
+      if (!asNum(rate)) return rate;
+      if (!asNum(nper)) return nper;
+      if (!asNum(third)) return third;
+      if (!asNum(fourth)) return fourth;
+      if (!asNum(typeRaw)) return typeRaw;
+      if (rate <= -1 || nper === 0 || (typeRaw !== 0 && typeRaw !== 1)) return { t: "e", e: "#NUM!" };
+      const result = name === "PMT"
+        ? paymentAmount(rate, nper, third, fourth, typeRaw)
+        : name === "FV"
+          ? futureValue(rate, nper, third, fourth, typeRaw)
+          : presentValue(rate, nper, third, fourth, typeRaw);
+      return result == null || !Number.isFinite(result) ? { t: "e", e: "#NUM!" } : { t: "n", n: result };
+    }
+    if (name === "NPV") {
+      const rate = readNum(0);
+      if (!asNum(rate)) return rate;
+      if (rate <= -1) return { t: "e", e: "#NUM!" };
+      const flows = numbers(args.slice(1), seen);
+      if (!flows.length) return { t: "e", e: "#NUM!" };
+      let sum = 0;
+      for (let i = 0; i < flows.length; i++) sum += flows[i]! / (1 + rate) ** (i + 1);
+      return Number.isFinite(sum) ? { t: "n", n: sum } : { t: "e", e: "#NUM!" };
+    }
+    if (name === "IRR") {
+      if (!args[0]) return { t: "e", e: "#VALUE!" };
+      const guess = readNum(1, 0.1);
+      if (!asNum(guess)) return guess;
+      if (guess <= -1) return { t: "e", e: "#NUM!" };
+      const result = internalRate(numbers([args[0]], seen), guess);
+      return result == null ? { t: "e", e: "#NUM!" } : { t: "n", n: result };
+    }
+    if (name === "RATE") {
+      const nper = readNum(0);
+      const pmt = readNum(1);
+      const pv = readNum(2);
+      const fv = readNum(3, 0);
+      const typeRaw = readNum(4, 0);
+      const guess = readNum(5, 0.1);
+      if (!asNum(nper)) return nper;
+      if (!asNum(pmt)) return pmt;
+      if (!asNum(pv)) return pv;
+      if (!asNum(fv)) return fv;
+      if (!asNum(typeRaw)) return typeRaw;
+      if (!asNum(guess)) return guess;
+      if (nper <= 0 || (typeRaw !== 0 && typeRaw !== 1) || guess <= -1) return { t: "e", e: "#NUM!" };
+      const result = solveRate(nper, pmt, pv, fv, typeRaw, guess);
+      return result == null ? { t: "e", e: "#NUM!" } : { t: "n", n: result };
     }
     return { t: "e", e: "#NAME?" };
   };

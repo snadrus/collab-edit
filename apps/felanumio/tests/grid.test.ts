@@ -292,6 +292,43 @@ test("date difference and workday functions", () => {
   assert.equal(show("=WORKDAY(DATE(2026,1,2),1,DATE(2026,1,5))"), "2026-01-06");
 });
 
+test("finance functions", () => {
+  const show = (raw: string) => displayValue(evaluate(read(emptyBook()), "Sheet1", raw));
+  assert.equal(show("=PMT(0.08/12,10,10000)"), "-1037.032089");
+  assert.equal(show("=PMT(0.08/12,10,10000,0,1)"), "-1030.164327");
+  assert.equal(show("=PMT(0,10,1000)"), "-100");
+  assert.equal(show("=PMT(0.1,0,100)"), "#NUM!");
+  assert.equal(show("=PMT(-1,10,100)"), "#NUM!");
+  assert.equal(show("=PMT(0.1,10,100,0,2)"), "#NUM!");
+  assert.equal(show("=PMT(0.1,10)"), "#VALUE!");
+  assert.equal(show("=FV(0.06/12,10,-200,-500,1)"), "2581.403374");
+  assert.equal(show("=PV(0.08/12,240,500)"), "-59777.145851");
+  assert.equal(show("=NPV(0.1,-10000,3000,4200,6800)"), "1188.443412");
+  assert.equal(show("=NPV(-1,100)"), "#NUM!");
+  assert.equal(show("=NPV(0.1)"), "#NUM!");
+  assert.equal(show("=RATE(48,-200,8000)"), "0.007701");
+  assert.equal(show("=RATE(10,-100,1000)"), "0");
+  assert.equal(show("=RATE(0,-100,1000)"), "#NUM!");
+  assert.equal(show("=IRR(-100)"), "#NUM!");
+  let book = emptyBook();
+  [-70000, 12000, 15000, 18000, 21000, 26000].forEach((v, r) => {
+    book = put(book, "Sheet1", r, 0, String(v));
+  });
+  const grid = read(book);
+  const shown = (raw: string) => displayValue(evaluate(grid, "Sheet1", raw));
+  assert.equal(shown("=IRR(A1:A5)"), "-0.021245");
+  assert.equal(shown("=IRR(A1:A6)"), "0.086631");
+  assert.equal(shown("=IRR(A2:A6)"), "#NUM!");
+  assert.equal(shown("=NPV(0.1,A2:A6)+A1"), "-2683.311498");
+  const rate = evaluate(grid, "Sheet1", "=RATE(48,-200,8000)");
+  assert.equal(rate.t, "n");
+  if (rate.t === "n") {
+    const payment = evaluate(read(emptyBook()), "Sheet1", `=PMT(${rate.n},48,8000)`);
+    assert.equal(payment.t, "n");
+    if (payment.t === "n") assert.ok(Math.abs(payment.n + 200) < 1e-6);
+  }
+});
+
 test("new function names round-trip through xlsx", () => {
   let book = emptyBook();
   const formulas = [
@@ -336,6 +373,12 @@ test("new function names round-trip through xlsx", () => {
     '=XLOOKUP("y",B1:B4,A1:A4,"none")',
     '=HLOOKUP("a",A1:C2,2,FALSE)',
     '=CHOOSE(2,"a","b")',
+    "=PMT(0.08/12,10,10000)",
+    "=FV(0.06/12,10,-200,-500,1)",
+    "=PV(0.08/12,240,500)",
+    "=NPV(0.1,A1:A4)",
+    "=IRR(A1:A5)",
+    "=RATE(48,-200,8000)",
   ];
   formulas.forEach((v, i) => {
     book = put(book, "Sheet1", i, 2, v);

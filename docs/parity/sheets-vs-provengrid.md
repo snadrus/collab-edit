@@ -22,12 +22,12 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Toolbar | 3 | 6 | 4 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
 | Keyboard shortcuts (Google help 181110) | 17 | 3 | 27 |
-| Functions (Google Sheets function list) | 19 | 4 | 7 |
+| Functions (Google Sheets function list) | 20 | 4 | 6 |
 | Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 10 | 4 | 6 |
 | Comments, notes, version history, sharing | 4 | 2 | 6 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **82** | **48** | **108** |
+| **Total (238 rows)** | **83** | **48** | **107** |
 
 ## File menu
 
@@ -271,7 +271,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Array / dynamic: FILTER, SORT, UNIQUE, SEQUENCE, ARRAYFORMULA, TRANSPOSE, FLATTEN | Missing | No spill ranges in the engine | H | L | collab-edit |
 | QUERY | Missing | Not in formula.ts | M | L | collab-edit |
 | LET, LAMBDA, MAP, REDUCE, BYROW | Missing | Not in formula.ts | L | L | collab-edit |
-| Finance: PMT, FV, PV, NPV, IRR, RATE | Missing | Not in formula.ts | M | S | collab-edit |
+| Finance: PMT, FV, PV, NPV, IRR, RATE | Have | formula.ts. NPV discounts the first cash flow by one period. IRR treats the first cash flow as time zero | M | - | collab-edit |
 | Web / Google: IMPORTRANGE, IMPORTHTML, IMPORTXML, GOOGLEFINANCE, GOOGLETRANSLATE | Missing | Not in formula.ts; IMPORTRANGE could map to another ProvenGrid book | L | L | collab-edit |
 | HYPERLINK, IMAGE, SPARKLINE | Missing | Not in formula.ts | M | M | collab-edit |
 | Cross-sheet references (Sheet2!A1) | Have | formula.ts | H | - | collab-edit |
