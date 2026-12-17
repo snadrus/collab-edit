@@ -13,7 +13,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Section | Have | Partial | Missing |
 |---|---:|---:|---:|
 | File menu | 14 | 6 | 8 |
-| Edit menu | 6 | 0 | 1 |
+| Edit menu | 7 | 0 | 0 |
 | View menu | 8 | 0 | 2 |
 | Insert menu | 23 | 2 | 5 |
 | Format menu | 18 | 4 | 10 |
@@ -26,7 +26,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Version history and sharing | 5 | 3 | 3 |
 | Import and export | 2 | 2 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **150** | **30** | **50** |
+| **Total (230 rows)** | **151** | **30** | **49** |
 
 ## File menu
 
@@ -69,7 +69,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Cut / Copy / Paste | Have | Edit menu plus native clipboard events | H | - | collab-edit |
 | Paste without formatting | Have | Edit menu, Ctrl+Shift+V | M | - | collab-edit |
 | Select all | Have | Ctrl+A | H | - | collab-edit |
-| Select none (Ctrl+Alt+U, A) | Missing | Not offered | L | S | collab-edit |
+| Select none (Ctrl+Alt+U, A) | Have | Edit > Select none, and Ctrl+Alt+U then A, collapses the selection and leaves the caret | L | - | collab-edit |
 | Delete | Have | Edit > Delete | M | - | collab-edit |
 | Find and replace (match case, regex, replace all) | Have | Find bar with regex, Match case, prev/next, Replace, All | H | - | collab-edit |
 
