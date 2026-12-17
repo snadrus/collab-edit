@@ -1391,6 +1391,116 @@ function mount(id: string, share: string): void {
     a.click();
   }
 
+  const findbar = document.querySelector("#findbar") as HTMLElement;
+  const findQ = document.querySelector("#find-q") as HTMLInputElement;
+  const findRepl = document.querySelector("#find-repl") as HTMLInputElement;
+  const findReplaceBtn = document.querySelector("#find-replace") as HTMLButtonElement;
+  let findAt = 0;
+  function findHits(): { r: number; c: number }[] {
+    const q = findQ.value;
+    if (!q) return [];
+    const needle = q.toLowerCase();
+    const live = client.view();
+    const s = live.sheets[Math.min(sheetIndex, live.sheets.length - 1)] || live.sheets[0];
+    const hits: { r: number; c: number }[] = [];
+    for (const [key, cell] of Object.entries(s?.cells || {})) {
+      if (!(cell.v || "").toLowerCase().includes(needle)) continue;
+      const [rs, cs] = key.split(",");
+      hits.push({ r: Number(rs), c: Number(cs) });
+    }
+    hits.sort((a, b) => a.r - b.r || a.c - b.c);
+    return hits;
+  }
+  function showHit(step: number): void {
+    const hits = findHits();
+    if (!hits.length) {
+      findAt = 0;
+      return;
+    }
+    findAt = (findAt + step + hits.length) % hits.length;
+    const hit = hits[findAt];
+    editing = false;
+    anchor = { r: hit.r, c: hit.c };
+    head = { ...anchor };
+    paint();
+  }
+  function openFind(replace: boolean): void {
+    if (editing) commitFormula();
+    findbar.hidden = false;
+    findRepl.hidden = !replace;
+    findReplaceBtn.hidden = !replace;
+    if (replace && findQ.value) findRepl.focus();
+    else {
+      findQ.focus();
+      findQ.select();
+    }
+    showHit(0);
+  }
+  function closeFind(): void {
+    findbar.hidden = true;
+    editing = false;
+    formula.focus();
+  }
+  function replaceOne(): void {
+    const q = findQ.value;
+    if (!q || !canEdit()) return;
+    const hits = findHits();
+    if (!hits.length) return;
+    const hit = hits[Math.min(findAt, hits.length - 1)];
+    const live = client.view();
+    const s = live.sheets[Math.min(sheetIndex, live.sheets.length - 1)] || live.sheets[0];
+    const v = s?.cells[cellKey(hit.r, hit.c)]?.v || "";
+    const at = v.toLowerCase().indexOf(q.toLowerCase());
+    if (at < 0) return;
+    const next = v.slice(0, at) + findRepl.value + v.slice(at + q.length);
+    editing = false;
+    anchor = { r: hit.r, c: hit.c };
+    head = { ...anchor };
+    submit([{ t: "set", sheet: s.id, r: hit.r, c: hit.c, v: next }]);
+  }
+  findQ.addEventListener("input", () => {
+    findAt = 0;
+    showHit(0);
+  });
+  findQ.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      showHit(ev.shiftKey ? -1 : 1);
+    }
+  });
+  findRepl.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      replaceOne();
+    }
+  });
+  document.querySelector("#find-prev")!.addEventListener("click", () => showHit(-1));
+  document.querySelector("#find-next")!.addEventListener("click", () => showHit(1));
+  findReplaceBtn.addEventListener("click", () => replaceOne());
+  document.querySelector("#find-close")!.addEventListener("click", () => closeFind());
+  document.addEventListener("keydown", (ev) => {
+    if (ev.altKey) return;
+    const meta = ev.ctrlKey || ev.metaKey;
+    const key = ev.key.toLowerCase();
+    const target = ev.target as HTMLElement | null;
+    const inFind = target === findQ || target === findRepl;
+    const typingElsewhere = !!target && target !== formula && !inFind && (target.matches("input, textarea, select") || target.isContentEditable);
+    if (meta && !ev.shiftKey && key === "f") {
+      if (typingElsewhere) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      openFind(false);
+    } else if (meta && !ev.shiftKey && key === "h") {
+      if (typingElsewhere) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      openFind(true);
+    } else if (ev.key === "Escape" && !findbar.hidden) {
+      ev.preventDefault();
+      closeFind();
+    }
+  }, true);
+
   const actions: Record<string, () => void> = {
     insrow: () => submit([{ t: "insrow", sheet: sheet().id, index: head.r, n: 1 }]),
     inscol: () => submit([{ t: "inscol", sheet: sheet().id, index: head.c, n: 1 }]),
@@ -1429,6 +1539,8 @@ function mount(id: string, share: string): void {
     },
     import: () => openImport("replace", "Import"),
     open: () => openImport("replace", "Open"),
+    find: () => openFind(false),
+    replace: () => openFind(true),
     csv: () => download("csv"),
     xlsx: () => download("xlsx"),
     ods: () => download("ods"),

@@ -46,6 +46,8 @@
         <div class="menu-pop" data-pop="edit" hidden>
           <button type="button" data-act="undo">Undo <kbd>Ctrl+Z</kbd></button>
           <button type="button" data-act="redo">Redo <kbd>Ctrl+Y</kbd></button>
+          <button type="button" data-act="find">Find</button>
+          <button type="button" data-act="replace">Find and replace</button>
           <button type="button" data-act="copy">Copy</button>
           <button type="button" data-act="paste">Paste</button>
         </div>
@@ -97,6 +99,14 @@
       <input id="formula" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" inputmode="text">
     </div>
     <div id="body">
+      <div id="findbar" hidden>
+        <input id="find-q" aria-label="Find" placeholder="Find">
+        <button type="button" id="find-prev" aria-label="Previous match"><span class="material-symbols-outlined">keyboard_arrow_up</span></button>
+        <button type="button" id="find-next" aria-label="Next match"><span class="material-symbols-outlined">keyboard_arrow_down</span></button>
+        <input id="find-repl" aria-label="Replace with" placeholder="Replace with" hidden>
+        <button type="button" id="find-replace" hidden>Replace</button>
+        <button type="button" id="find-close" aria-label="Close find"><span class="material-symbols-outlined">close</span></button>
+      </div>
       <select id="valid" hidden></select>
       <div id="stage"><div id="sizer"><canvas id="grid"></canvas></div></div>
       <aside id="side">
