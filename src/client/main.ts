@@ -2544,6 +2544,7 @@ function mountEditor(id: string, shareToken = ""): void {
       addCtx(menu, "Remove column", () => editor.removeColumn());
     }
     addCtx(menu, "Comment", () => chrome.openComment());
+    if (editor.mode !== "suggest") addCtx(menu, "Suggest edits", () => editor.setMode("suggest"));
     addCtx(menu, "Link", () => chrome.openLink());
     addCtx(menu, "Clear formatting", () => editor.clearFormatting());
     menu.hidden = false;
