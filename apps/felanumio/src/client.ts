@@ -2226,6 +2226,21 @@ function mount(id: string, share: string): void {
     ev.preventDefault();
     ev.stopImmediatePropagation();
   });
+  /** Move one screen of rows, keeping at least one row of travel at the edge. */
+  function pageRow(dir: number): number {
+    const s = sheet();
+    ensurePrefix(s);
+    const view = Math.max(rowH(s, head.r), stage.clientHeight - HEAD_H - 8);
+    const step = dir < 0 ? -1 : 1;
+    let r = head.r;
+    let used = 0;
+    while (r + step >= 0 && r + step < s.rows && used + rowH(s, r + step) <= view) {
+      r += step;
+      used += rowH(s, r);
+    }
+    if (r === head.r && r + step >= 0 && r + step < s.rows) r += step;
+    return r;
+  }
   formula.addEventListener("keydown", (ev) => {
     if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") {
       ev.preventDefault();
@@ -2413,6 +2428,9 @@ function mount(id: string, share: string): void {
       // Typing on a selected cell replaces it, like Sheets (instead of appending to the old value).
       formula.value = "";
       editing = true;
+    } else if (!editing && !ev.ctrlKey && !ev.metaKey && !ev.altKey && (ev.key === "PageDown" || ev.key === "PageUp")) {
+      ev.preventDefault();
+      jumpTo(pageRow(ev.key === "PageUp" ? -1 : 1), head.c, ev.shiftKey);
     } else if (!editing && ev.key.startsWith("Arrow")) {
       ev.preventDefault();
       move(ev.key === "ArrowDown" ? 1 : ev.key === "ArrowUp" ? -1 : 0, ev.key === "ArrowRight" ? 1 : ev.key === "ArrowLeft" ? -1 : 0, ev.shiftKey);
@@ -3226,6 +3244,7 @@ function mount(id: string, share: string): void {
       ["Edit cell", "F2"],
       ["Absolute reference", "F4"],
       ["Row start / end", "Home / End"],
+      ["Page up / down", "PageUp / PageDown"],
       ["Insert rows or columns", "Ctrl+Alt+="],
       ["Delete rows or columns", "Ctrl+Alt+-"],
       ["Align left / center / right", "Ctrl+Shift+L / E / R"],

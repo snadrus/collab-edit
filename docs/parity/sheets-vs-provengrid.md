@@ -21,13 +21,13 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Tools, Extensions, Help | 5 | 0 | 5 |
 | Toolbar | 9 | 3 | 1 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
-| Keyboard shortcuts (Google help 181110) | 20 | 4 | 23 |
+| Keyboard shortcuts (Google help 181110) | 21 | 4 | 22 |
 | Functions (Google Sheets function list) | 24 | 2 | 4 |
 | Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 12 | 2 | 6 |
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **119** | **37** | **82** |
+| **Total (238 rows)** | **120** | **37** | **81** |
 
 ## File menu
 
@@ -199,7 +199,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Ctrl+arrows jump to data edge, Ctrl+Shift+arrows extend | Have | client.ts:1176 | H | - | collab-edit |
 | Ctrl+Home / Ctrl+End | Have | client.ts:1172 | M | - | collab-edit |
 | Home / End (row start / end) | Missing | Not handled outside the editor | L | S | collab-edit |
-| PageUp / PageDown | Missing | Not handled | L | S | collab-edit |
+| PageUp / PageDown | Have | PageDown and PageUp move the cursor by one screen of rows. Shift extends the selection | L | - | collab-edit |
 | Ctrl+A select all | Missing | Not handled | H | S | collab-edit |
 | Ctrl+Space select column / Shift+Space select row | Missing | Not handled | M | S | collab-edit |
 | Ctrl+Backspace show active cell | Missing | Not handled | L | S | collab-edit |
