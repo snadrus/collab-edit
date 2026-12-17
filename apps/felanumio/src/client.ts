@@ -733,20 +733,143 @@ function mount(id: string, share: string): void {
     });
   }
 
+  let composer: { kind: "new"; cell: string; draft: string } | { kind: "reply"; id: string; draft: string } | null = null;
+  let focusComposer = false;
+
   function paintThreads(): void {
     const list = document.querySelector("#thread-list") as HTMLElement;
-    list.innerHTML = "";
+    const typing = document.activeElement instanceof HTMLTextAreaElement && list.contains(document.activeElement);
+    list.replaceChildren();
+    if (composer?.kind === "new") {
+      const form = document.createElement("form");
+      form.className = "note";
+      const label = document.createElement("div");
+      label.className = "note-cell";
+      label.textContent = "Comment on " + composer.cell;
+      const area = document.createElement("textarea");
+      area.setAttribute("aria-label", "Comment");
+      area.value = composer.draft;
+      area.addEventListener("input", () => {
+        if (composer?.kind === "new") composer.draft = area.value;
+      });
+      const submit = document.createElement("button");
+      submit.type = "submit";
+      submit.textContent = "Comment";
+      form.append(label, area, submit);
+      form.addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        const text = area.value.trim();
+        const cell = composer?.kind === "new" ? composer.cell : "";
+        if (!text || !cell) return;
+        const thread: Thread = {
+          id: ("c" + Math.random().toString(36).slice(2, 12)).slice(0, 20),
+          sid,
+          name: displayName(),
+          color: selfColor,
+          text,
+          ts: Date.now(),
+          quote: cell,
+          resolved: false,
+          replies: [],
+        };
+        composer = null;
+        threads = threads.filter((item) => item.id !== thread.id).concat(thread);
+        send({ t: "thread", thread });
+        paint();
+      });
+      list.append(form);
+      if (focusComposer || typing) {
+        focusComposer = false;
+        queueMicrotask(() => area.focus());
+      }
+    }
     const notes: { quote: string; text: string }[] = [];
     for (const [key, cell] of Object.entries(sheet().cells)) {
       if (!cell.note) continue;
       const [rs, cs] = key.split(",");
       notes.push({ quote: indexToCol(Number(cs)) + (Number(rs) + 1), text: cell.note });
     }
-    for (const card of uniqueComments(threads, notes)) {
-      const el = document.createElement("div");
+    const open = threads.filter((thread) => !thread.resolved);
+    for (const card of uniqueComments(open, notes)) {
+      const el = document.createElement("article");
       el.className = "note";
-      el.textContent = card.thread ? card.thread.name + ": " + card.text : card.text;
-      list.appendChild(el);
+      if (card.quote) {
+        const where = document.createElement("div");
+        where.className = "note-cell";
+        where.textContent = card.quote;
+        el.append(where);
+      }
+      const body = document.createElement("p");
+      body.textContent = card.text;
+      el.append(body);
+      const thread = card.thread;
+      if (thread) {
+        for (const reply of thread.replies) {
+          const row = document.createElement("div");
+          row.className = "note-reply";
+          row.textContent = reply.text;
+          el.append(row);
+        }
+        const replying = composer?.kind === "reply" && composer.id === thread.id;
+        if (replying && composer?.kind === "reply") {
+          const draft = composer.draft;
+          const form = document.createElement("form");
+          const area = document.createElement("textarea");
+          area.setAttribute("aria-label", "Reply");
+          area.value = draft;
+          area.addEventListener("input", () => {
+            if (composer?.kind === "reply" && composer.id === thread.id) composer.draft = area.value;
+          });
+          const submit = document.createElement("button");
+          submit.type = "submit";
+          submit.textContent = "Reply";
+          form.append(area, submit);
+          form.addEventListener("submit", (ev) => {
+            ev.preventDefault();
+            const text = area.value.trim();
+            if (!text) return;
+            const replyId = ("r" + Math.random().toString(36).slice(2, 12)).slice(0, 20);
+            const next: Thread = {
+              ...thread,
+              replies: [...thread.replies, { id: replyId, sid, name: displayName(), text, ts: Date.now() }],
+            };
+            threads = threads.filter((item) => item.id !== thread.id).concat(next);
+            send({ t: "reply", id: thread.id, replyId, text });
+            composer = null;
+            paint();
+          });
+          el.append(form);
+          if (focusComposer || typing) {
+            focusComposer = false;
+            queueMicrotask(() => area.focus());
+          }
+        }
+        const actions = document.createElement("div");
+        actions.className = "note-actions";
+        if (!replying) {
+          const replyBtn = document.createElement("button");
+          replyBtn.type = "button";
+          replyBtn.textContent = "Reply";
+          replyBtn.addEventListener("click", () => {
+            composer = { kind: "reply", id: thread.id, draft: "" };
+            focusComposer = true;
+            paintThreads();
+          });
+          actions.append(replyBtn);
+        }
+        const resolveBtn = document.createElement("button");
+        resolveBtn.type = "button";
+        resolveBtn.textContent = "Resolve";
+        resolveBtn.addEventListener("click", () => {
+          threads = threads.map((item) => (item.id === thread.id ? { ...item, resolved: true } : item));
+          send({ t: "resolve", id: thread.id, resolved: true });
+          if (composer?.kind === "reply" && composer.id === thread.id) composer = null;
+          paint();
+        });
+        actions.append(resolveBtn);
+        el.append(actions);
+      }
+      list.append(el);
     }
   }
 
@@ -1545,22 +1668,12 @@ function mount(id: string, share: string): void {
     xlsx: () => download("xlsx"),
     ods: () => download("ods"),
     comment: () => {
-      const text = window.prompt("Comment");
-      if (!text) return;
-      const thread: Thread = {
-        id: ("c" + Math.random().toString(36).slice(2, 12)).slice(0, 20),
-        sid,
-        name: displayName(),
-        color: selfColor,
-        text,
-        ts: Date.now(),
-        quote: indexToCol(head.c) + (head.r + 1),
-        resolved: false,
-        replies: [],
-      };
-      threads = [...threads, thread];
-      send({ t: "thread", thread });
-      paint();
+      composer = { kind: "new", cell: indexToCol(head.c) + (head.r + 1), draft: "" };
+      focusComposer = true;
+      (document.querySelector("#history") as HTMLElement).hidden = true;
+      (document.querySelector("#notes") as HTMLElement).hidden = false;
+      setSide(true);
+      paintThreads();
     },
     chart: () => {
       const box = bounds();

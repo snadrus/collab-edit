@@ -1,4 +1,5 @@
 import { assignColor } from "../../packages/core/src/palette.ts";
+import { type Reply, type Thread, sanitizeThread, validId } from "../../packages/core/src/threads.ts";
 import { type Book, type GridDelta, ServerBook, emptyBook } from "../../apps/felanumio/src/ot.ts";
 
 export interface HubSocket {
@@ -16,12 +17,24 @@ export interface BookRecord {
   title: string;
   rev: number;
   book: Book;
+  threads?: Thread[];
+  versions?: BookVersion[];
+}
+
+export interface BookVersion {
+  rev: number;
+  ts: number;
+  name: string;
+  label: string;
+  book: Book;
 }
 
 export class BookSession {
   id: string;
   server: ServerBook;
   title: string;
+  threads: Thread[] = [];
+  versions: BookVersion[] = [];
   conns: BookConn[] = [];
   save: ((record: BookRecord) => void) | null = null;
 
@@ -29,6 +42,8 @@ export class BookSession {
     this.id = id;
     this.title = record?.title || "Untitled spreadsheet";
     this.server = new ServerBook(record?.book || emptyBook());
+    this.threads = (record?.threads || []).map((item) => sanitizeThread(item)).filter((item): item is Thread => !!item);
+    this.versions = (record?.versions || []).filter((item) => item && typeof item.rev === "number" && item.book).slice(-50);
     if (record) {
       this.server.rev = record.rev;
       this.server.logBase = record.rev;
@@ -63,9 +78,66 @@ export class BookSession {
       else if (msg.t === "name" && typeof msg.name === "string" && msg.name.trim()) {
         conn.name = msg.name.trim().slice(0, 40);
         this.broadcast({ t: "join", sid: conn.sid, name: conn.name, color: conn.color }, conn);
-      } else if (msg.t === "title" && typeof msg.title === "string") {
+      }       else if (msg.t === "title" && typeof msg.title === "string") {
         this.title = msg.title.slice(0, 200);
         this.broadcast({ t: "title", title: this.title }, null);
+        this.persist();
+      } else if (msg.t === "thread") {
+        const thread = sanitizeThread(msg.thread);
+        if (!thread) return;
+        thread.sid = conn.sid;
+        thread.name = conn.name;
+        thread.color = conn.color;
+        const at = this.threads.findIndex((item) => item.id === thread.id);
+        if (at >= 0) this.threads[at] = thread;
+        else this.threads.push(thread);
+        this.broadcast({ t: "thread", thread }, null);
+        this.persist();
+      } else if (msg.t === "reply") {
+        const id = validId(msg.id);
+        const replyId = validId(msg.replyId);
+        const text = typeof msg.text === "string" ? msg.text.trim().slice(0, 2000) : "";
+        const thread = id ? this.threads.find((item) => item.id === id) : undefined;
+        if (!thread || !replyId || !text) return;
+        if (!thread.replies.some((reply) => reply.id === replyId)) {
+          const reply: Reply = { id: replyId, sid: conn.sid, name: conn.name, text, ts: Date.now() };
+          thread.replies.push(reply);
+        }
+        this.broadcast({ t: "thread", thread }, null);
+        this.persist();
+      } else if (msg.t === "resolve") {
+        const id = validId(msg.id);
+        const thread = id ? this.threads.find((item) => item.id === id) : undefined;
+        if (!thread || typeof msg.resolved !== "boolean") return;
+        thread.resolved = msg.resolved;
+        this.broadcast({ t: "thread", thread }, null);
+        this.persist();
+      } else if (msg.t === "history") {
+        this.send(conn, { t: "history", versions: this.versions.map(({ rev, ts, name, label }) => ({ rev, ts, name, label })) });
+      } else if (msg.t === "namever") {
+        const name = typeof msg.name === "string" ? msg.name.slice(0, 80) : "";
+        const label = typeof msg.label === "string" ? msg.label.slice(0, 80) : "";
+        const existing = this.versions.find((item) => item.rev === this.server.rev);
+        if (existing) {
+          existing.name = name;
+          existing.label = label;
+        } else {
+          this.versions.push({ rev: this.server.rev, ts: Date.now(), name, label, book: structuredClone(this.server.book) });
+          this.versions = this.versions.slice(-50);
+        }
+        this.persist();
+      } else if (msg.t === "preview") {
+        const rev = typeof msg.rev === "number" ? msg.rev : -1;
+        const version = this.versions.find((item) => item.rev === rev);
+        if (version) this.send(conn, { t: "preview", rev, book: version.book });
+      } else if (msg.t === "restore") {
+        const rev = typeof msg.rev === "number" ? msg.rev : -1;
+        const version = this.versions.find((item) => item.rev === rev);
+        if (!version) return;
+        this.server.book = structuredClone(version.book);
+        this.server.rev += 1;
+        this.server.log.push({ delta: { ops: [] }, sid: conn.sid, reqId: -1 });
+        this.broadcast({ t: "reset", rev: this.server.rev, book: this.server.book }, null);
         this.persist();
       }
       return;
@@ -106,12 +178,12 @@ export class BookSession {
       role: "edit",
       self: { sid: conn.sid, name: conn.name, color: conn.color },
       presence: this.conns.filter((item) => item !== conn).map((item) => ({ sid: item.sid, name: item.name, color: item.color })),
-      threads: [],
+      threads: this.threads,
     });
   }
 
   persist(): void {
-    this.save?.({ title: this.title, rev: this.server.rev, book: this.server.book });
+    this.save?.({ title: this.title, rev: this.server.rev, book: this.server.book, threads: this.threads, versions: this.versions });
   }
 
   send(conn: BookConn, msg: unknown): void {
