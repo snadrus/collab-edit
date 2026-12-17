@@ -878,6 +878,7 @@ function mountEditor(id: string, shareToken = ""): void {
 
   document.querySelector("#undo")!.addEventListener("click", () => editor.undo());
   document.querySelector("#redo")!.addEventListener("click", () => editor.redo());
+  document.querySelector("#spell")!.addEventListener("click", () => openSpelling());
   document.querySelector("#mode")!.addEventListener("change", (ev) => {
     const value = (ev.target as HTMLSelectElement).value;
     if (value === "edit" || value === "suggest" || value === "view") editor.setMode(value);
