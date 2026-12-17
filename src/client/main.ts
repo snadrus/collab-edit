@@ -452,6 +452,8 @@ function mountEditor(id: string, shareToken = ""): void {
     insertImage: (src: string, alt: string, w: number, h: number) => editor.insertImage(src, alt, w, h),
     setImageRotation: (index: number, rot: number) => editor.setImageRotation(index, rot),
     imageFrames: () => editor.imageFrames(),
+    setImageWrap: (index: number, mode: "inline" | "wrap" | "break") => editor.setImageWrap(index, mode),
+    setImageSize: (index: number, w: number, h: number) => editor.setImageSize(index, w, h),
     role: () => editor.role,
     insertCitation: (author: string, year: string, title: string) => editor.insertCitation(author, year, title),
     insertChart: (label: string) => editor.insertChart(label),
@@ -2481,6 +2483,20 @@ function mountEditor(id: string, shareToken = ""): void {
     openAlt(index);
   }
 
+  function openReplaceImage(index: number): void {
+    const wrap = document.createElement("div");
+    wrap.className = "setup";
+    wrap.innerHTML = `<label>Image address <input id="img-replace" value=""></label><button type="button" id="img-replace-apply">Replace</button>`;
+    openDialog("Replace image", wrap);
+    if (editor.screenReader) speak("Replace image");
+    const field = wrap.querySelector("#img-replace") as HTMLInputElement;
+    window.setTimeout(() => field.focus(), 0);
+    wrap.querySelector("#img-replace-apply")!.addEventListener("click", () => {
+      editor.replaceImage(index, field.value);
+      closeDialog();
+    });
+  }
+
   function openAlt(index: number): void {
     const wrap = document.createElement("div");
     wrap.className = "setup";
@@ -2946,6 +2962,8 @@ function mountEditor(id: string, shareToken = ""): void {
       addCtx(menu, "Inline", () => editor.setImageWrap(index, "inline"));
       addCtx(menu, "Wrap text", () => editor.setImageWrap(index, "wrap"));
       addCtx(menu, "Break text", () => editor.setImageWrap(index, "break"));
+      addCtx(menu, "Replace image", () => openReplaceImage(index));
+      addCtx(menu, "Reset image", () => editor.resetImage(index));
     }
     if (style.embed === "eq") addCtx(menu, "Edit equation", () => openEquation(index));
     if (editor.paraAt(index).list === "numbered") {

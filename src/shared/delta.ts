@@ -21,7 +21,7 @@ export const CELL = "\u001c";
 export const ROW = "\u001e";
 
 export const TEXT_KEYS = ["b", "i", "u", "strike", "sup", "sub", "sc", "font", "size", "color", "hl", "link", "cmt"] as const;
-export const EMBED_KEYS = ["embed", "emoji", "label", "iso", "opts", "val", "src", "iw", "ih", "alt", "rot", "wp", "cid", "addr", "pur"] as const;
+export const EMBED_KEYS = ["embed", "emoji", "label", "iso", "opts", "val", "src", "iw", "ih", "ow", "oh", "alt", "rot", "wp", "cid", "addr", "pur"] as const;
 export const PARA_KEYS = ["h", "align", "list", "lv", "ls", "lh", "ind", "ir", "fi", "hr", "check", "cols", "bw", "bc", "pad", "bg", "va", "bm", "sb", "sa", "toc", "sec", "tab", "tn", "tl", "bu", "cg", "nl", "mg"] as const;
 
 const TEXT_SET = new Set<string>(TEXT_KEYS);

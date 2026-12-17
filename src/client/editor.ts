@@ -2276,7 +2276,9 @@ export class Editor {
 
   insertImage(src: string, alt: string, w: number, h: number): void {
     this.queueCaretCheck("image insert");
-    this.insertEmbed({ embed: "img", src, alt, iw: Math.round(w), ih: Math.round(h) });
+    const iw = Math.round(w);
+    const ih = Math.round(h);
+    this.insertEmbed({ embed: "img", src, alt, iw, ih, ow: iw, oh: ih });
   }
 
   /** Image under the caret, or just before it when the caret sits after the embed. */
@@ -3395,6 +3397,27 @@ export class Editor {
     if (this.doc.styles[index]?.embed !== "img") return;
     const deg = ((Math.round(rot) % 360) + 360) % 360;
     this.localDelta(this.patchIndices([index], { rot: deg || null }), index);
+  }
+
+  replaceImage(index: number, src: string): void {
+    if (this.doc.styles[index]?.embed !== "img") return;
+    const next = src.trim().slice(0, 200000);
+    if (!next) return;
+    this.localDelta(this.patchIndices([index], { src: next }), index);
+    if (this.screenReader) speak("Image replaced");
+  }
+
+  /** Restore the size from insert, and clear rotation and text wrapping. */
+  resetImage(index: number): void {
+    const style = this.doc.styles[index];
+    if (style?.embed !== "img") return;
+    this.localDelta(this.patchIndices([index], {
+      iw: style.ow || style.iw,
+      ih: style.oh || style.ih,
+      rot: null,
+      wp: null,
+    }), index);
+    if (this.screenReader) speak("Image reset");
   }
 
   setImageSize(index: number, w: number, h: number): void {
