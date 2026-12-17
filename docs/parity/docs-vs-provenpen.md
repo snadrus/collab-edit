@@ -23,10 +23,10 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Context menu (right click) | 9 | 1 | 2 |
 | Keyboard shortcuts (Google help 179738) | 39 | 0 | 7 |
 | Comments, suggestions, mentions | 8 | 2 | 3 |
-| Version history and sharing | 5 | 3 | 3 |
+| Version history and sharing | 6 | 2 | 3 |
 | Import and export | 2 | 2 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **153** | **29** | **48** |
+| **Total (230 rows)** | **154** | **28** | **48** |
 
 ## File menu
 
@@ -297,7 +297,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Restore this version | Have | History panel | H | - | collab-edit |
 | Named versions / "only show named versions" | Partial | Named versions yes; no filter toggle | L | S | collab-edit |
 | Make a copy of a version | Missing | Not offered | L | S | collab-edit |
-| Show changes highlighted in a version | Partial | Compare versions gives a word diff; no in-panel highlight | M | M | collab-edit |
+| Show changes highlighted in a version | Have | Previewing a version highlights text added since the previous version, on the page. Compare versions still shows the word diff | M | - | collab-edit |
 | Share link with Viewer / Commenter / Editor roles | Missing | Excluded here: separate per-person roles design | H | L | collab-edit |
 | General access (restricted / anyone with link) | Partial | Link sharing and private/public datasets in ProvenStorage | H | M | filecoin-folders/Gelato |
 | Copy link | Have | openShare copies a clean link (main.ts:1257) | H | - | collab-edit |

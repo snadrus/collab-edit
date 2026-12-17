@@ -1,6 +1,7 @@
 import { assignColor } from "../../packages/core/src/palette.ts";
 import { commandsToDelta, deltaToCommands, type Command } from "../../src/shared/commands.ts";
-import { type Snapshot, docIsSigned, emptyDoc, restoreDoc, snapshotDoc } from "../../src/shared/doc.ts";
+import { type Snapshot, applyDoc, docIsSigned, emptyDoc, plainText, restoreDoc, snapshotDoc } from "../../src/shared/doc.ts";
+import { insertedRanges } from "../../src/shared/replace.ts";
 import { ServerDoc } from "../../src/shared/engine.ts";
 import { applyAnchor, signatureGate } from "../../src/shared/sign.ts";
 import { DEFAULT_PAGE, type PageSpec } from "../../src/shared/page.ts";
@@ -41,6 +42,9 @@ export class DocSession {
   locked = false;
   conns: DocConn[] = [];
   threads = new Map<string, Thread>();
+  versions: { rev: number; ts: number; sid: string; name: string; color: string; label: string }[] = [];
+  /** Document at logBase, so a preview can replay the ops kept in this session. */
+  baseSnap: Snapshot;
   save: ((record: DocRecord) => void) | null = null;
 
   constructor(id: string, record?: DocRecord | null) {
@@ -59,6 +63,7 @@ export class DocSession {
       if (clean) this.threads.set(clean.id, clean);
     }
     this.locked = !!this.contentCid || docIsSigned(this.server.doc);
+    this.baseSnap = snapshotDoc(this.server.doc);
   }
 
   static create(id: string, record?: DocRecord | null, save?: (record: DocRecord) => void): DocSession {
@@ -120,6 +125,10 @@ export class DocSession {
     else if (t === "reply") this.onReply(conn, msg);
     else if (t === "resolve") this.onResolve(conn, msg);
     else if (t === "assign") this.onAssign(conn, msg);
+    else if (t === "history") this.onHistory(conn);
+    else if (t === "preview") this.onPreview(conn, msg);
+    else if (t === "compare") this.onCompare(conn, msg);
+    else if (t === "namever") this.onNameVersion(conn, msg);
   }
 
   onThread(conn: DocConn, msg: Record<string, unknown>): void {
@@ -302,7 +311,70 @@ export class DocSession {
     }
     const commands = deltaToCommands(res.delta!);
     this.broadcast({ t: "op", rev: res.assignedRev, sid, reqId, commands }, null);
+    this.noteVersion(res.assignedRev, Date.now(), conn.sid, conn.name, conn.color);
     this.persist();
+  }
+
+  /** Collapse a burst of edits from one person into the latest revision, same as the collab server. */
+  noteVersion(rev: number, ts: number, sid: string, name: string, color: string): void {
+    const last = this.versions[0];
+    if (last && !last.label && last.sid === sid && ts - last.ts < 5 * 60 * 1000 && rev > last.rev) {
+      last.rev = rev;
+      return;
+    }
+    if (last && last.rev === rev) return;
+    this.versions.unshift({ rev, ts, sid, name, color, label: "" });
+    this.versions.sort((a, b) => b.rev - a.rev);
+  }
+
+  docAt(rev: number): ReturnType<typeof restoreDoc> {
+    if (rev >= this.server.rev) return this.server.doc;
+    const target = Math.max(this.server.logBase, Math.max(0, rev));
+    let doc = restoreDoc(this.baseSnap);
+    for (let r = this.server.logBase + 1; r <= target; r++) {
+      const entry = this.server.log[r - 1 - this.server.logBase];
+      if (!entry) break;
+      doc = applyDoc(doc, entry.delta);
+    }
+    return doc;
+  }
+
+  onHistory(conn: DocConn): void {
+    this.send(conn, {
+      t: "history",
+      versions: this.versions.map(({ rev, ts, sid, name, color, label }) => ({ rev, ts, sid, name, color, label })),
+    });
+  }
+
+  onPreview(conn: DocConn, msg: Record<string, unknown>): void {
+    const rev = msg.rev;
+    if (typeof rev !== "number" || rev < 0 || rev > this.server.rev) return;
+    const current = this.versions.find((item) => item.rev === rev) || this.versions.find((item) => item.rev <= rev);
+    const prevRev = this.versions.filter((item) => item.rev < rev).reduce((max, item) => Math.max(max, item.rev), 0);
+    const doc = this.docAt(rev);
+    const prev = this.docAt(prevRev);
+    const color = current?.color || conn.color;
+    const marks = insertedRanges(prev.text, doc.text).map((span) => ({ ...span, color }));
+    this.send(conn, { t: "preview", rev, snapshot: snapshotDoc(doc), marks, name: current?.name || "", label: current?.label || "" });
+  }
+
+  onCompare(conn: DocConn, msg: Record<string, unknown>): void {
+    const a = msg.a;
+    const b = msg.b;
+    if (typeof a !== "number" || typeof b !== "number" || a < 0 || b < 0) return;
+    const cap = this.server.rev;
+    const left = plainText(this.docAt(Math.min(cap, Math.floor(a))));
+    const right = plainText(this.docAt(Math.min(cap, Math.floor(b))));
+    this.send(conn, { t: "compare", a, b, left, right });
+  }
+
+  onNameVersion(conn: DocConn, msg: Record<string, unknown>): void {
+    const label = typeof msg.label === "string" ? msg.label.trim().slice(0, 80) : "";
+    if (!label) return;
+    const row = this.versions.find((item) => item.rev === this.server.rev);
+    if (row) row.label = label;
+    else this.versions.unshift({ rev: this.server.rev, ts: Date.now(), sid: conn.sid, name: conn.name, color: conn.color, label });
+    this.send(conn, { t: "named", rev: this.server.rev, label });
   }
 
   persist(): void {
