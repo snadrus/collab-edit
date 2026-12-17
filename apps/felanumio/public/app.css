@@ -120,6 +120,8 @@ button { cursor: pointer; }
   padding: 6px;
 }
 #findbar input { height: 32px; width: 140px; border: 1px solid #747775; border-radius: 4px; padding: 0 8px; }
+#findbar .find-opt { display: flex; align-items: center; gap: 4px; height: 32px; font-size: 12px; white-space: nowrap; }
+#findbar .find-opt input { width: 16px; height: 16px; padding: 0; flex: none; }
 #findbar button { height: 32px; border: 0; background: transparent; border-radius: 4px; padding: 0 8px; display: grid; place-items: center; }
 #findbar button:hover { background: var(--hover); }
 #findbar .material-symbols-outlined { font-size: 20px; }

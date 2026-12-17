@@ -3075,16 +3075,36 @@ function mount(id: string, share: string): void {
   const findQ = document.querySelector("#find-q") as HTMLInputElement;
   const findRepl = document.querySelector("#find-repl") as HTMLInputElement;
   const findReplaceBtn = document.querySelector("#find-replace") as HTMLButtonElement;
+  const findCase = document.querySelector("#find-case") as HTMLInputElement;
+  const findRegex = document.querySelector("#find-regex") as HTMLInputElement;
   let findAt = 0;
-  function findHits(): { r: number; c: number }[] {
+  function findMatch(value: string): { index: number; length: number } | null {
     const q = findQ.value;
-    if (!q) return [];
-    const needle = q.toLowerCase();
+    if (!q) return null;
+    if (findRegex.checked) {
+      let re: RegExp;
+      try {
+        re = new RegExp(q, findCase.checked ? "" : "i");
+      } catch {
+        return null;
+      }
+      const found = re.exec(value);
+      if (!found || found[0].length === 0) return null;
+      return { index: found.index, length: found[0].length };
+    }
+    const hay = findCase.checked ? value : value.toLowerCase();
+    const needle = findCase.checked ? q : q.toLowerCase();
+    const index = hay.indexOf(needle);
+    if (index < 0) return null;
+    return { index, length: needle.length };
+  }
+  function findHits(): { r: number; c: number }[] {
+    if (!findQ.value) return [];
     const live = client.view();
     const s = live.sheets[Math.min(sheetIndex, live.sheets.length - 1)] || live.sheets[0];
     const hits: { r: number; c: number }[] = [];
     for (const [key, cell] of Object.entries(s?.cells || {})) {
-      if (!(cell.v || "").toLowerCase().includes(needle)) continue;
+      if (!findMatch(cell.v || "")) continue;
       const [rs, cs] = key.split(",");
       hits.push({ r: Number(rs), c: Number(cs) });
     }
@@ -3130,14 +3150,20 @@ function mount(id: string, share: string): void {
     const live = client.view();
     const s = live.sheets[Math.min(sheetIndex, live.sheets.length - 1)] || live.sheets[0];
     const v = s?.cells[cellKey(hit.r, hit.c)]?.v || "";
-    const at = v.toLowerCase().indexOf(q.toLowerCase());
-    if (at < 0) return;
-    const next = v.slice(0, at) + findRepl.value + v.slice(at + q.length);
+    const found = findMatch(v);
+    if (!found) return;
+    const next = v.slice(0, found.index) + findRepl.value + v.slice(found.index + found.length);
     editing = false;
     anchor = { r: hit.r, c: hit.c };
     head = { ...anchor };
     submit([{ t: "set", sheet: s.id, r: hit.r, c: hit.c, v: next }]);
   }
+  const refreshFind = () => {
+    findAt = 0;
+    showHit(0);
+  };
+  findCase.addEventListener("change", refreshFind);
+  findRegex.addEventListener("change", refreshFind);
   findQ.addEventListener("input", () => {
     findAt = 0;
     showHit(0);

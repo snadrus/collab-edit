@@ -13,7 +13,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Section | Have | Partial | Missing |
 |---|---:|---:|---:|
 | File menu | 10 | 6 | 5 |
-| Edit menu | 4 | 2 | 2 |
+| Edit menu | 5 | 2 | 1 |
 | View menu | 3 | 2 | 1 |
 | Insert menu | 3 | 7 | 7 |
 | Format menu | 10 | 3 | 7 |
@@ -27,7 +27,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **147** | **35** | **56** |
+| **Total (238 rows)** | **148** | **35** | **55** |
 
 ## File menu
 
@@ -66,7 +66,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Paste special > Values only / Format only / Formula only / Transposed | Have | Edit menu, Ctrl+Shift+V for values, Ctrl+Alt+V for format | M | - | collab-edit |
 | Move (row/column up/down/left/right) | Missing | Not offered | L | M | collab-edit |
 | Delete > Values / Row / Column / Cells and shift | Partial | Delete/Backspace clears range; Insert menu has Delete row / Delete column; no shift-cells | M | S | collab-edit |
-| Find and replace | Missing | In progress (top six) | H | - | collab-edit |
+| Find and replace | Have | Ctrl+F and Ctrl+H find and replace. Match case and regular expression apply to both | H | - | collab-edit |
 
 ## View menu
 
