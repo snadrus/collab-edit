@@ -24,10 +24,10 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Keyboard shortcuts (Google help 181110) | 18 | 3 | 26 |
 | Functions (Google Sheets function list) | 24 | 2 | 4 |
 | Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 12 | 2 | 6 |
-| Comments, notes, version history, sharing | 4 | 2 | 6 |
+| Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **102** | **41** | **95** |
+| **Total (238 rows)** | **103** | **41** | **94** |
 
 ## File menu
 
@@ -308,7 +308,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Add comment on a cell | Partial | window.prompt (client.ts:1435) | H | - | collab-edit |
 | Reply / resolve / reopen | Missing | In progress (top six) | H | - | collab-edit |
 | @mention in comments | Missing | Not offered | M | M | collab-edit |
-| Comment indicator triangle on cell | Missing | No corner marker drawn on the canvas; side list only (paintThreads, client.ts:736) | M | S | collab-edit |
+| Comment indicator triangle on cell | Have | An open comment paints an orange triangle in the cell's top-right corner. Resolving the comment removes it | M | - | collab-edit |
 | Notes on cells (hover to show) | Partial | Imported notes listed; no hover | L | S | collab-edit |
 | Version list / preview | Have | History panel and preview banner | H | - | collab-edit |
 | Restore version | Missing | In progress (top six) | H | - | collab-edit |

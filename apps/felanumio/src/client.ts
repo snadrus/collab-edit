@@ -798,6 +798,26 @@ function mount(id: string, share: string): void {
     ctx.fillStyle = "#000";
     ctx.fillRect(ax + colW(s, head.c) - 5, ay + rowH(s, head.r) - 5, 6, 6);
     ctx.lineWidth = 1;
+    const commented = new Set<string>();
+    for (const thread of threads) {
+      if (thread.resolved) continue;
+      const at = a1ToIndex(thread.quote);
+      if (at) commented.add(at.r + "," + at.c);
+    }
+    ctx.fillStyle = "#f9ab00";
+    for (const key of commented) {
+      const [r, c] = key.split(",").map(Number);
+      const x = colX(s, c);
+      const y = rowY(s, r);
+      const w = colW(s, c);
+      if (w < 10 || rowH(s, r) < 10 || x > viewW || y > viewH) continue;
+      ctx.beginPath();
+      ctx.moveTo(x + w - 9, y + 1);
+      ctx.lineTo(x + w - 1, y + 1);
+      ctx.lineTo(x + w - 1, y + 9);
+      ctx.closePath();
+      ctx.fill();
+    }
     namebox.textContent = indexToCol(head.c) + (head.r + 1);
     if (!editing) {
       formula.value = s.cells[cellKey(head.r, head.c)]?.v || "";

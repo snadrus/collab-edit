@@ -10,7 +10,7 @@ async function newSheet(page: Page): Promise<void> {
 test("a comment stays on its cell and can be replied to and resolved", async ({ page }) => {
   await newSheet(page);
   await page.locator(".menu-btn[data-menu=insert]").click();
-  await page.locator("[data-act=comment]").click();
+  await page.locator("#menubar [data-act=comment]").click();
   const box = page.getByRole("textbox", { name: "Comment" });
   await expect(box).toBeVisible();
   await expect(page.locator("#thread-list")).toContainText("Comment on A1");
@@ -40,7 +40,7 @@ test("on a phone, commenting opens in the comments sheet", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await newSheet(page);
   await page.locator(".menu-btn[data-menu=insert]").click();
-  await page.locator("[data-act=comment]").click();
+  await page.locator("#menubar [data-act=comment]").click();
   await expect(page.getByRole("textbox", { name: "Comment" })).toBeVisible();
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(390);
