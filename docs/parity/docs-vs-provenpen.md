@@ -21,12 +21,12 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Extensions and Help | 1 | 1 | 2 |
 | Toolbar | 6 | 3 | 0 |
 | Context menu (right click) | 7 | 1 | 4 |
-| Keyboard shortcuts (Google help 179738) | 35 | 2 | 9 |
+| Keyboard shortcuts (Google help 179738) | 36 | 1 | 9 |
 | Comments, suggestions, mentions | 6 | 3 | 4 |
 | Version history and sharing | 5 | 3 | 3 |
 | Import and export | 2 | 2 | 1 |
 | Offline, mobile web, accessibility | 6 | 3 | 0 |
-| **Total (230 rows)** | **140** | **34** | **56** |
+| **Total (230 rows)** | **141** | **33** | **56** |
 
 ## File menu
 
@@ -77,7 +77,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 
 | Google Docs feature | Status | Notes | Impact | Effort | Owner |
 |---|---|---|---|---|---|
-| Mode: Editing / Suggesting / Viewing | Have | Mode banner, toolbar toggles, and Ctrl+Alt+Shift+X cycle | H | - | collab-edit |
+| Mode: Editing / Suggesting / Viewing | Have | Mode banner, toolbar toggles, Ctrl+Alt+Shift+Z for editing, Ctrl+Alt+Shift+X for suggesting | H | - | collab-edit |
 | Show print layout / Pageless | Have | View > Pageless | M | - | collab-edit |
 | Show ruler | Have | View > Show ruler | L | - | collab-edit |
 | Show tabs & outlines | Have | View > Show tabs & outlines | M | - | collab-edit |
@@ -234,7 +234,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Ctrl+O open | Have | editor.ts | L | - | collab-edit |
 | Ctrl+F find / Ctrl+H replace / Ctrl+G and Ctrl+Shift+G next/previous | Have | editor.ts | H | - | collab-edit |
 | Ctrl+Alt+Shift+H version history | Have | editor.ts onCommand history | M | - | collab-edit |
-| Ctrl+Alt+Shift+Z / X switch to editing / suggesting | Partial | Ctrl+Alt+Shift+X cycles modes; Google uses Ctrl+Alt+Shift+Z (editing) and X (suggesting) | M | S | collab-edit |
+| Ctrl+Alt+Shift+Z / X switch to editing / suggesting | Have | Ctrl+Alt+Shift+Z switches to editing and Ctrl+Alt+Shift+X switches to suggesting | M | - | collab-edit |
 | Ctrl+Shift+F compact mode | Missing | View item only | L | S | collab-edit |
 | Alt+/ search menus | Have | editor.ts | M | - | collab-edit |
 | Ctrl+Alt+M insert comment | Have | editor.ts | H | - | collab-edit |

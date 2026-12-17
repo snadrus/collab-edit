@@ -2349,10 +2349,14 @@ export class Editor {
       this.toggleScreenReader();
       return true;
     }
+    if (meta && e.altKey && e.shiftKey && key === "z") {
+      e.preventDefault();
+      this.setMode("edit");
+      return true;
+    }
     if (meta && e.altKey && e.shiftKey && key === "x") {
       e.preventDefault();
-      const order: EditMode[] = ["edit", "suggest", "view"];
-      this.setMode(order[(Math.max(0, order.indexOf(this.mode)) + 1) % 3]);
+      this.setMode("suggest");
       return true;
     }
     if (meta && e.altKey && !e.shiftKey && key === "f") {

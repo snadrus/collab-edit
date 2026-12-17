@@ -11,7 +11,7 @@ async function text(page: Page): Promise<string> {
   return page.evaluate(() => (window as unknown as { __editor: { getText: () => string } }).__editor.getText());
 }
 
-test("Editing, Suggesting, and Viewing are a visible control, and the shortcut still cycles them", async ({ page }) => {
+test("Editing, Suggesting, and Viewing are a visible control, and Z and X switch modes", async ({ page }) => {
   await newDoc(page);
   const mode = page.locator("#mode");
   await expect(mode).toBeVisible();
@@ -43,12 +43,13 @@ test("Editing, Suggesting, and Viewing are a visible control, and the shortcut s
   expect(quotes.join(" ")).not.toContain("ok");
 
   await page.locator("#pages .page").first().click({ position: { x: 220, y: 200 } });
+  await mode.selectOption("view");
   await page.keyboard.press("Control+Alt+Shift+X");
   await expect(mode).toHaveValue("suggest");
-  await page.keyboard.press("Control+Alt+Shift+X");
-  await expect(mode).toHaveValue("view");
-  await page.keyboard.press("Control+Alt+Shift+X");
+  await page.keyboard.press("Control+Alt+Shift+Z");
   await expect(mode).toHaveValue("edit");
+  await page.keyboard.press("Control+Alt+Shift+X");
+  await expect(mode).toHaveValue("suggest");
 });
 
 test("on a phone the mode control is in More tools and in the View menu", async ({ page }) => {
