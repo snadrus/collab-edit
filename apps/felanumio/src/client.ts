@@ -2585,6 +2585,11 @@ function mount(id: string, share: string): void {
   document.querySelector("#name-cancel")!.addEventListener("click", () => {
     (document.querySelector("#name-dialog") as HTMLElement).hidden = true;
   });
+  document.querySelector("#band-ok")!.addEventListener("click", () => applyBands());
+  document.querySelector("#band-cancel")!.addEventListener("click", () => {
+    (document.querySelector("#band-dialog") as HTMLElement).hidden = true;
+    formula.focus();
+  });
   document.querySelector("#sort-ok")!.addEventListener("click", () => commitSortDialog());
   document.querySelector("#sort-cancel")!.addEventListener("click", () => {
     (document.querySelector("#sort-dialog") as HTMLElement).hidden = true;
@@ -3311,6 +3316,32 @@ function mount(id: string, share: string): void {
       (document.querySelector("#sort-dir-" + i) as HTMLSelectElement).value = "az";
     }
   }
+  function applyBands(): void {
+    if (!canEdit()) return;
+    const box = bounds();
+    const s = sheet();
+    const header = (document.querySelector("#band-header") as HTMLInputElement).checked;
+    const headerFill = (document.querySelector("#band-header-color") as HTMLInputElement).value;
+    const first = (document.querySelector("#band-a") as HTMLInputElement).value;
+    const second = (document.querySelector("#band-b") as HTMLInputElement).value;
+    const ops: GridOp[] = [];
+    const rows = box.r2 - box.r1 + 1;
+    const cols = box.c2 - box.c1 + 1;
+    if (rows * cols > 2000) return;
+    for (let r = box.r1; r <= box.r2; r++) {
+      const at = r - box.r1;
+      const fill = header && at === 0 ? headerFill : (header ? at - 1 : at) % 2 === 0 ? first : second;
+      for (let c = box.c1; c <= box.c2; c++) {
+        const prev = { ...(s.cells[cellKey(r, c)]?.style || {}) };
+        if ((prev.fill || "") === fill) continue;
+        prev.fill = fill;
+        ops.push({ t: "set", sheet: s.id, r, c, style: prev });
+      }
+    }
+    if (ops.length) submit(ops);
+    (document.querySelector("#band-dialog") as HTMLElement).hidden = true;
+    formula.focus();
+  }
   function openSortDialog(): void {
     fillSortKeys();
     const menu = document.querySelector("#sort-header") as HTMLInputElement | null;
@@ -3705,6 +3736,7 @@ function mount(id: string, share: string): void {
     "valign-middle": () => setStyle({ valign: "middle" }),
     "valign-bottom": () => setStyle({ valign: "bottom" }),
     clearfmt: () => clearFormatting(),
+    band: () => { (document.querySelector("#band-dialog") as HTMLElement).hidden = false; },
     "font-roboto": () => setStyle({ font: "Roboto" }),
     "font-georgia": () => setStyle({ font: "Georgia" }),
     "font-courier": () => setStyle({ font: "Courier New" }),

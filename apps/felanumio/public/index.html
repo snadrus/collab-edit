@@ -102,6 +102,7 @@
           <button type="button" data-act="mergev">Merge vertically</button>
           <button type="button" data-act="unmerge">Unmerge</button>
           <button type="button" data-act="clearfmt">Clear formatting</button>
+          <button type="button" data-act="band">Alternating colors</button>
           <button type="button" data-act="cf">Conditional formatting</button>
           <button type="button" data-act="freeze">Freeze up to here</button>
         </div>
@@ -298,6 +299,17 @@
       <div class="dialog-actions">
         <button type="button" id="name-ok">Save</button>
         <button type="button" id="name-cancel">Close</button>
+      </div>
+    </div>
+    <div id="band-dialog" class="sheet-dialog" role="dialog" aria-label="Alternating colors" hidden>
+      <p>Alternating colors</p>
+      <label class="row"><input type="checkbox" id="band-header" checked> Header row</label>
+      <label>Header <input id="band-header-color" type="color" value="#d2e3fc" aria-label="Header color"></label>
+      <label>First <input id="band-a" type="color" value="#e8f0fe" aria-label="First band color"></label>
+      <label>Second <input id="band-b" type="color" value="#fef7e0" aria-label="Second band color"></label>
+      <div class="dialog-actions">
+        <button type="button" id="band-ok">Apply</button>
+        <button type="button" id="band-cancel">Cancel</button>
       </div>
     </div>
     <div id="sort-dialog" class="sheet-dialog" role="dialog" aria-label="Sort range" hidden>
