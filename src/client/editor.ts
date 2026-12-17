@@ -93,6 +93,7 @@ export class Editor {
   anchor = 0;
   head = 0;
   private navChord: "next" | "prev" | null = null;
+  private tableChord = false;
   private selectNoneArmed = false;
   remotes = new Map<string, RemoteCaret>();
   typing: CharStyle = {};
@@ -1349,6 +1350,7 @@ export class Editor {
     if (e.isComposing || this.composing) return;
     if (this.takeSelectNone(e)) return;
     if (this.takeNavChord(e)) return;
+    if (this.takeTableChord(e)) return;
     if (this.atMark != null && this.hooks.atKey?.(e)) {
       e.preventDefault();
       return;
@@ -2558,7 +2560,15 @@ export class Editor {
     if (meta && e.altKey && !e.shiftKey && (key === "n" || key === "p")) {
       e.preventDefault();
       this.selectNoneArmed = false;
+      this.tableChord = false;
       this.navChord = key === "n" ? "next" : "prev";
+      return true;
+    }
+    if (meta && e.altKey && e.shiftKey && key === "t") {
+      e.preventDefault();
+      this.navChord = null;
+      this.selectNoneArmed = false;
+      this.tableChord = true;
       return true;
     }
     if (meta && e.altKey && !e.shiftKey && key === "u") {
@@ -2851,6 +2861,67 @@ export class Editor {
     e.preventDefault();
     this.selectNone();
     return true;
+  }
+
+  private takeTableChord(e: KeyboardEvent): boolean {
+    if (!this.tableChord) return false;
+    const plain = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
+    const letter = plain ? e.key.toLowerCase() : "";
+    if (letter.length !== 1 || !"sdikbvjlmge".includes(letter)) {
+      this.tableChord = false;
+      return false;
+    }
+    this.tableChord = false;
+    e.preventDefault();
+    this.jumpTable(letter);
+    return true;
+  }
+
+  /** Ctrl+Alt+Shift+T, then a letter, moves inside the table. Letters match the current Google Docs list. */
+  private jumpTable(letter: string): void {
+    const rows = tableAt(this.doc, this.head);
+    if (!rows) {
+      if (this.screenReader) speak("No table");
+      return;
+    }
+    const rowIndex = rows.findIndex((row) => this.head >= row.start && this.head <= row.end);
+    const row = rows[rowIndex];
+    const found = row.cells.findIndex((cell) => this.head >= cell.start && this.head <= cell.end);
+    const col = found < 0 ? 0 : found;
+    const cellAt = (r: number, c: number): number => {
+      const cells = rows[r].cells;
+      return cells[Math.min(c, cells.length - 1)].start;
+    };
+    let at = cellAt(rowIndex, col);
+    let missing = false;
+    if (letter === "s") at = rows[0].cells[0].start;
+    else if (letter === "d") at = rows[rows.length - 1].cells[rows[rows.length - 1].cells.length - 1].start;
+    else if (letter === "i") at = cellAt(0, col);
+    else if (letter === "k") at = cellAt(rows.length - 1, col);
+    else if (letter === "j") at = row.cells[0].start;
+    else if (letter === "l") at = row.cells[row.cells.length - 1].start;
+    else if (letter === "b") {
+      if (col + 1 < row.cells.length) at = row.cells[col + 1].start;
+      else if (rowIndex + 1 < rows.length) at = rows[rowIndex + 1].cells[0].start;
+      else missing = true;
+    } else if (letter === "v") {
+      if (col > 0) at = row.cells[col - 1].start;
+      else if (rowIndex > 0) at = rows[rowIndex - 1].cells[rows[rowIndex - 1].cells.length - 1].start;
+      else missing = true;
+    } else if (letter === "m") {
+      if (rowIndex + 1 < rows.length) at = cellAt(rowIndex + 1, col);
+      else missing = true;
+    } else if (letter === "g") {
+      if (rowIndex > 0) at = cellAt(rowIndex - 1, col);
+      else missing = true;
+    } else if (letter === "e") at = rows[rows.length - 1].end + 1;
+    if (missing) {
+      if (this.screenReader) speak("No cell");
+      return;
+    }
+    this.setSelection(at, at);
+    this.revealCaret();
+    if (this.screenReader) speak(letter === "e" ? "Left the table" : "Table");
   }
 
   private takeNavChord(e: KeyboardEvent): boolean {

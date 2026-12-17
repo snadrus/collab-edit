@@ -1475,6 +1475,7 @@ function mountEditor(id: string, shareToken = ""): void {
     const wrap = document.createElement("div");
     const lines = [
       "Ctrl+Alt+N moves to the next item, and Ctrl+Alt+P moves to the previous one. After either chord, press H or 1 through 6 for a heading, O for a list, I for a list item, L for a link, B for a bookmark, C for a comment, or G for an image or drawing.",
+      "Ctrl+Alt+Shift+T, then S or D, jumps to the start or end of a table. I and K are the top and bottom of the column, J and L the start and end of the row, B and V the next and previous column, M and G the next and previous row, and E leaves the table.",
       "Ctrl+' moves to the next misspelling and Ctrl+; moves to the previous one. Ctrl+/ lists every shortcut.",
       "Training, product updates, and reporting a problem are not separate pages.",
     ];
