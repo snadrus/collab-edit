@@ -197,6 +197,7 @@ export class Hub {
     else if (t === "threaddelete") this.onThreadDelete(room, conn, msg);
     else if (t === "reply") this.onReply(room, conn, msg);
     else if (t === "resolve") this.onResolve(room, conn, msg);
+    else if (t === "assign") this.onAssign(room, conn, msg);
     else if (t === "history") this.onHistory(room, conn);
     else if (t === "preview") this.onPreview(room, conn, msg);
     else if (t === "compare") this.onCompare(room, conn, msg);
@@ -352,6 +353,17 @@ export class Hub {
     if (!thread || typeof msg.resolved !== "boolean") return;
     void conn;
     thread.resolved = msg.resolved;
+    this.publishThread(room, thread);
+  }
+
+  onAssign(room: Room, conn: Conn, msg: Record<string, unknown>): void {
+    const id = validId(msg.id);
+    const thread = id ? room.threads.get(id) : undefined;
+    if (!thread || typeof msg.assignee !== "string") return;
+    void conn;
+    const name = msg.assignee.trim().slice(0, 40);
+    if (name) thread.assignee = name;
+    else delete thread.assignee;
     this.publishThread(room, thread);
   }
 

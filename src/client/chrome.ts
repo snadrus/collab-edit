@@ -79,6 +79,7 @@ export function mountChrome(
   let atIndex = 0;
   let atItems: AtItem[] = [];
   let composerFor: string | null = null;
+  let assignFor: string | null = null;
   let showResolved = false;
   let editingId: string | null = null;
 
@@ -171,6 +172,7 @@ export function mountChrome(
       who.style.color = thread.color;
       head.append(who, el("time", "", new Date(thread.ts).toLocaleString()));
       card.append(head);
+      if (thread.assignee) card.append(el("p", "note-assigned", "Assigned to " + thread.assignee));
       if (editingId === thread.id && thread.sid === editor.sync.sid) {
         card.append(editBox(thread));
       } else {
@@ -183,6 +185,7 @@ export function mountChrome(
         card.append(row);
       }
       if (composerFor === thread.id && !thread.resolved && editingId !== thread.id) card.append(replyBox(thread));
+      if (assignFor === thread.id && !thread.resolved && editingId !== thread.id) card.append(assignBox(thread));
       const actions = el("div", "note-actions");
       if (!thread.resolved && editingId !== thread.id && thread.sid === editor.sync.sid) {
         const more = el("button", "note-menu", "⋮");
@@ -216,9 +219,18 @@ export function mountChrome(
         reply.type = "button";
         reply.addEventListener("click", () => {
           composerFor = thread.id;
+          assignFor = null;
           renderNotes();
         });
         actions.append(reply);
+        const assign = el("button", "assign-btn", "Assign");
+        assign.type = "button";
+        assign.addEventListener("click", () => {
+          assignFor = thread.id;
+          composerFor = null;
+          renderNotes();
+        });
+        actions.append(assign);
       }
       if (opts.canResolve?.() ?? true) {
         const toggle = el("button", "resolve-btn", thread.resolved ? "Reopen" : "Resolve");
@@ -286,6 +298,35 @@ export function mountChrome(
       composerFor = null;
     });
     box.append(input, mentions, send);
+    window.setTimeout(() => input.focus(), 0);
+    return box;
+  }
+
+  function assignBox(thread: Thread): HTMLElement {
+    const box = el("form", "note-assign");
+    const input = el("input") as HTMLInputElement;
+    input.id = "assign-name";
+    input.type = "text";
+    input.maxLength = 40;
+    input.placeholder = "Name";
+    input.setAttribute("aria-label", "Assign to");
+    input.value = thread.assignee || "";
+    const save = el("button", "", "Apply");
+    save.type = "submit";
+    save.id = "assign-apply";
+    box.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const name = input.value.trim().slice(0, 40);
+      const next: Thread = { ...thread };
+      if (name) next.assignee = name;
+      else delete next.assignee;
+      editor.upsertThread(next);
+      opts.send({ t: "assign", id: thread.id, assignee: name });
+      assignFor = null;
+      renderNotes();
+      if (editor.screenReader) speak(name ? "Assigned to " + name : "Assignment cleared");
+    });
+    box.append(input, save);
     window.setTimeout(() => input.focus(), 0);
     return box;
   }
