@@ -1369,6 +1369,7 @@ function mount(id: string, share: string): void {
     ["SIGN", "SIGN(number)"],
     ["PI", "PI()"],
     ["CHAR", "CHAR(code)"],
+    ["JOIN", "JOIN(delimiter, values)"],
     ["REGEXMATCH", "REGEXMATCH(text, pattern)"],
     ["DATEVALUE", "DATEVALUE(text)"],
     ["NA", "NA()"],

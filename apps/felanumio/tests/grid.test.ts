@@ -249,6 +249,26 @@ test("text, regex, and date-value functions", () => {
   assert.equal(show("=DAYS(DATE(2026,1,10),DATE(2026,1,1))"), "9");
 });
 
+test("JOIN keeps blanks and rejects a two-dimensional range", () => {
+  const show = (raw: string) => displayValue(evaluate(read(emptyBook()), "Sheet1", raw));
+  assert.equal(show('=JOIN(" / ","North","Blue","Large")'), "North / Blue / Large");
+  assert.equal(show('=JOIN(",",1,2,3)'), "1,2,3");
+  assert.equal(show('=JOIN("","a","b")'), "ab");
+  assert.equal(show('=JOIN("-","North","","East")'), "North--East");
+  assert.equal(show("=JOIN(\",\")"), "#VALUE!");
+  assert.equal(show("=JOIN()"), "#VALUE!");
+  let book = emptyBook();
+  book = put(book, "Sheet1", 0, 0, "North");
+  book = put(book, "Sheet1", 0, 2, "East");
+  book = put(book, "Sheet1", 1, 0, "South");
+  book = put(book, "Sheet1", 1, 2, "West");
+  const grid = read(book);
+  const shown = (raw: string) => displayValue(evaluate(grid, "Sheet1", raw));
+  assert.equal(shown('=JOIN("-",A1:C1)'), "North--East");
+  assert.equal(shown('=JOIN("-",A1:A2)'), "North-South");
+  assert.equal(shown('=JOIN("-",A1:C2)'), "#VALUE!");
+});
+
 test("reference and lookup position functions", () => {
   let book = emptyBook();
   ["1", "2", "3", "4"].forEach((v, r) => {
@@ -379,6 +399,7 @@ test("new function names round-trip through xlsx", () => {
     "=NPV(0.1,A1:A4)",
     "=IRR(A1:A5)",
     "=RATE(48,-200,8000)",
+    '=JOIN(",",A1:A3)',
   ];
   formulas.forEach((v, i) => {
     book = put(book, "Sheet1", i, 2, v);

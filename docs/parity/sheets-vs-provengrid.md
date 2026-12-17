@@ -263,7 +263,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | ROW, COLUMN, ROWS, COLUMNS, OFFSET, INDIRECT, ADDRESS | Partial | ROW, COLUMN, ROWS and COLUMNS are in formula.ts, including bare ROW() and COLUMN() for the formula's own cell. OFFSET, INDIRECT and ADDRESS are not | M | M | collab-edit |
 | Text basics: CONCAT, CONCATENATE, LEFT, RIGHT, MID, LEN, LOWER, UPPER, TRIM, TEXT | Have | formula.ts | H | - | collab-edit |
 | PROPER, SUBSTITUTE, REPLACE, FIND, SEARCH, REPT, EXACT, VALUE, CHAR, CODE | Have | formula.ts | H | - | collab-edit |
-| TEXTJOIN, JOIN, SPLIT | Partial | TEXTJOIN is in formula.ts. JOIN and SPLIT are not (SPLIT needs spill) | H | M | collab-edit |
+| TEXTJOIN, JOIN, SPLIT | Partial | TEXTJOIN and JOIN are in formula.ts. JOIN keeps empty cells and rejects a block that is both multiple rows and multiple columns. SPLIT is not, because it needs spill | H | M | collab-edit |
 | REGEXMATCH, REGEXEXTRACT, REGEXREPLACE | Have | formula.ts (JavaScript regular expressions) | M | - | collab-edit |
 | Date basics: DATE, TODAY, NOW | Have | formula.ts | H | - | collab-edit |
 | YEAR, MONTH, DAY, WEEKDAY, HOUR, MINUTE, SECOND, TIME, DATEVALUE | Have | formula.ts | H | - | collab-edit |

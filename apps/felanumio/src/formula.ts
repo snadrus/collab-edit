@@ -1438,6 +1438,21 @@ export function evaluate(grid: GridRead, sheet: string, raw: string, stack: stri
       }
       return { t: "s", s: parts.join(text(delim)) };
     }
+    if (name === "JOIN") {
+      if (args.length < 2) return { t: "e", e: "#VALUE!" };
+      const delim = evalExpr(args[0], seen);
+      if (delim.t === "e") return delim;
+      const parts: string[] = [];
+      for (const arg of args.slice(1)) {
+        const box = boxOf(arg);
+        if (box && box.r1 !== box.r2 && box.c1 !== box.c2) return { t: "e", e: "#VALUE!" };
+        for (const value of cellsOf(arg, seen)) {
+          if (value.t === "e") return value;
+          parts.push(text(value));
+        }
+      }
+      return { t: "s", s: parts.join(text(delim)) };
+    }
     if (name === "YEAR" || name === "MONTH" || name === "DAY" || name === "HOUR" || name === "MINUTE" || name === "SECOND" || name === "WEEKDAY") {
       if (!args[0]) return { t: "e", e: "#VALUE!" };
       const value = evalExpr(args[0], seen);
