@@ -21,13 +21,13 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Tools, Extensions, Help | 5 | 0 | 5 |
 | Toolbar | 10 | 3 | 0 |
 | Context menu (right click on cells, row/column headers, tabs) | 6 | 1 | 1 |
-| Keyboard shortcuts (Google help 181110) | 42 | 1 | 4 |
+| Keyboard shortcuts (Google help 181110) | 43 | 1 | 3 |
 | Functions (Google Sheets function list) | 24 | 2 | 4 |
 | Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 15 | 2 | 2 |
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **158** | **33** | **47** |
+| **Total (238 rows)** | **159** | **33** | **46** |
 
 ## File menu
 
@@ -214,7 +214,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Type to replace cell | Have | client.ts | H | - | collab-edit |
 | Ctrl+Enter fill range with entry | Have | Fills every cell in the selection | M | - | collab-edit |
 | Ctrl+D fill down / Ctrl+R fill right | Have | Copies the edge cell and shifts formulas. The fill handle still drags | M | - | collab-edit |
-| Alt+Enter / Ctrl+Enter newline in cell | Missing | No multi-line cells | M | M | collab-edit |
+| Alt+Enter newline in cell | Have | Alt+Enter inserts a line break. The row grows to show each line, and the formula bar keeps the breaks | M | - | collab-edit |
 | Ctrl+B bold | Have | client.ts | H | - | collab-edit |
 | Ctrl+I italic | Have | Ctrl+I toggles italic | H | - | collab-edit |
 | Ctrl+U underline | Have | Ctrl+U toggles underline | M | - | collab-edit |

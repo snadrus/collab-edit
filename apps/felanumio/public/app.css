@@ -1,7 +1,7 @@
 :root { --green: #0f9d58; --green-hover: #0b8043; --page: #f9fbfd; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--page); color: var(--ink); }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 [hidden] { display: none !important; }
 .topbar { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 16px; background: white; border-bottom: 1px solid var(--line); }
@@ -39,7 +39,7 @@ button { cursor: pointer; }
 #sigma-pop button { display: block; width: 100%; text-align: left; height: 36px; border: 0; background: transparent; border-radius: 4px; padding: 0 12px; }
 #sigma-pop button:hover { background: var(--hover); }
 #namebox { min-width: 64px; font-weight: 650; color: var(--muted); }
-#formula { flex: 1; height: 32px; border: 1px solid #747775; border-radius: 4px; padding: 0 8px; }
+#formula { flex: 1; height: 32px; min-height: 32px; max-height: 96px; border: 1px solid #747775; border-radius: 4px; padding: 4px 8px; resize: none; line-height: 22px; overflow: auto; }
 #formula:focus { outline: 2px solid var(--green); border-color: transparent; }
 #tabs { display: flex; gap: 4px; align-items: center; height: 40px; padding: 0 8px; background: white; border-top: 1px solid var(--line); }
 #tabs button { height: 32px; border: 0; background: transparent; border-radius: 4px; padding: 0 10px; }
@@ -251,7 +251,7 @@ button { cursor: pointer; }
   #side-toggle { display: grid; }
   .formula-bar { padding: 4px 8px; }
   #namebox { min-width: 40px; }
-  #formula { height: 40px; font-size: 16px; } /* 16px: iOS does not zoom on focus */
+  #formula { height: 40px; min-height: 40px; font-size: 16px; } /* 16px: iOS does not zoom on focus */
   #findbar { right: 8px; left: 8px; max-width: none; }
   #findbar input { width: auto; flex: 1 1 120px; min-width: 0; }
   #tabs { overflow-x: auto; }

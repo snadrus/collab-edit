@@ -121,7 +121,7 @@ function mount(id: string, share: string): void {
   const canvas = document.querySelector("#grid") as HTMLCanvasElement;
   const sizer = document.querySelector("#sizer") as HTMLElement;
   const stage = document.querySelector("#stage") as HTMLElement;
-  const formula = document.querySelector("#formula") as HTMLInputElement;
+  const formula = document.querySelector("#formula") as HTMLTextAreaElement;
   const namebox = document.querySelector("#namebox") as HTMLElement;
   const title = document.querySelector("#title") as HTMLInputElement;
   const valid = document.querySelector("#valid") as HTMLSelectElement;
@@ -348,6 +348,17 @@ function mount(id: string, share: string): void {
   }
   // Built once per layout. Scanning every cell for every row made a 10k-row import lock the page.
   let wrapLines = new Map<number, number>();
+  function fitFormula(): void {
+    const lines = Math.min(4, Math.max(1, formula.value.split("\n").length));
+    formula.style.height = lines === 1 ? "" : lines * 22 + 10 + "px";
+  }
+  function textLines(text: string, width: number, wrap: boolean): number {
+    let lines = 0;
+    for (const para of text.split("\n")) {
+      lines += wrap ? Math.max(1, Math.ceil((Math.max(para.length, 1) * 7.2) / width)) : 1;
+    }
+    return Math.min(12, Math.max(1, lines));
+  }
   function rowH(s: Sheet, r: number): number {
     if (filterOn && !rowPassesFilter(s, r)) return 0;
     const fixed = s.rowH[String(r)];
@@ -358,17 +369,21 @@ function mount(id: string, share: string): void {
     const key = sizeVersion + ":" + s.rows + "x" + s.cols + ":" + s.freezeR + ":" + s.freezeC + ":" + filterSig();
     if (key === prefixKey) return;
     wrapLines = new Map();
+    const countLines = (r: number, c: number, cell: Cell | undefined, live: boolean): void => {
+      if (s.rowH[String(r)]) return;
+      const wrap = cell?.style?.wrap === "wrap";
+      const text = live ? formula.value : shown(s, r, c);
+      if (!text || (!wrap && !text.includes("\n"))) return;
+      const width = Math.max(16, colW(s, c) - 10);
+      wrapLines.set(r, Math.max(wrapLines.get(r) || 1, textLines(text, width, wrap)));
+    };
     for (const [id, cell] of Object.entries(s.cells)) {
-      if (cell?.style?.wrap !== "wrap" || !cell.v) continue;
       const comma = id.indexOf(",");
       const r = Number(id.slice(0, comma));
-      if (s.rowH[String(r)]) continue;
       const c = Number(id.slice(comma + 1));
-      const text = shown(s, r, c);
-      if (!text) continue;
-      const width = Math.max(16, colW(s, c) - 10);
-      wrapLines.set(r, Math.max(wrapLines.get(r) || 1, Math.ceil((text.length * 7.2) / width)));
+      countLines(r, c, cell, editing && r === head.r && c === head.c);
     }
+    if (editing && formula.value.includes("\n") && !s.cells[cellKey(head.r, head.c)]) countLines(head.r, head.c, undefined, true);
     prefixR = new Array(s.rows + 1);
     prefixC = new Array(s.cols + 1);
     prefixR[0] = 0;
@@ -557,20 +572,32 @@ function mount(id: string, share: string): void {
     const prevBase = o.textBaseline;
     let strikeY = y + h / 2;
     let underY = y + h / 2 + Math.max(4, Math.round(size * 0.35));
-    if (wrap === "wrap") {
-      const maxW = Math.max(8, w - 12);
-      const parts = text.split(/(\s+)/);
+    const breakLines = (source: string): string[] => {
       const lines: string[] = [];
-      let line = "";
-      for (const part of parts) {
-        const trial = line + part;
-        if (line && o.measureText(trial).width > maxW) {
-          lines.push(line.replace(/\s+$/, ""));
-          line = part.replace(/^\s+/, "");
-        } else line = trial;
+      for (const para of source.split("\n")) {
+        if (wrap !== "wrap") {
+          lines.push(para);
+          continue;
+        }
+        if (!para) {
+          lines.push("");
+          continue;
+        }
+        const parts = para.split(/(\s+)/);
+        let line = "";
+        for (const part of parts) {
+          const trial = line + part;
+          if (line && o.measureText(trial).width > Math.max(8, w - 12)) {
+            lines.push(line.replace(/\s+$/, ""));
+            line = part.replace(/^\s+/, "");
+          } else line = trial;
+        }
+        if (line) lines.push(line.replace(/\s+$/, ""));
       }
-      if (line) lines.push(line.replace(/\s+$/, ""));
-      const drawn = lines.length ? lines : [text];
+      return lines.length ? lines : [source];
+    };
+    if (wrap === "wrap" || text.includes("\n")) {
+      const drawn = breakLines(text);
       const lineH = Math.max(14, Math.round(size * 1.25));
       const block = drawn.length * lineH;
       let y0 = y + (h - block) / 2;
@@ -908,6 +935,7 @@ function mount(id: string, share: string): void {
     namebox.textContent = indexToCol(head.c) + (head.r + 1);
     if (!editing) {
       formula.value = s.cells[cellKey(head.r, head.c)]?.v || "";
+      fitFormula();
       hideArg();
       hideCol();
     }
@@ -2305,6 +2333,15 @@ function mount(id: string, share: string): void {
       formula.value = next.text;
       formula.setSelectionRange(next.caret, next.caret);
       renderSuggest();
+    } else if (ev.key === "Enter" && ev.altKey && !ev.ctrlKey && !ev.metaKey) {
+      ev.preventDefault();
+      editing = true;
+      const caret = formula.selectionStart ?? formula.value.length;
+      const end = formula.selectionEnd ?? caret;
+      formula.setRangeText("\n", caret, end, "end");
+      fitFormula();
+      sizeVersion++;
+      paint();
     } else if (ev.key === "Enter" && suggestOpen()) {
       ev.preventDefault();
       acceptSuggest();
@@ -2542,6 +2579,7 @@ function mount(id: string, share: string): void {
   });
   formula.addEventListener("input", () => {
     editing = true;
+    fitFormula();
     paintGrid();
     renderSuggest();
     renderCol();
@@ -3352,6 +3390,7 @@ function mount(id: string, share: string): void {
       ["Fill down", "Ctrl+D"],
       ["Fill right", "Ctrl+R"],
       ["Fill selection", "Ctrl+Enter"],
+      ["New line in cell", "Alt+Enter"],
       ["Insert date", "Ctrl+;"],
       ["Insert time", "Ctrl+Shift+;"],
       ["Insert date and time", "Ctrl+Alt+Shift+;"],
@@ -3609,11 +3648,13 @@ function mount(id: string, share: string): void {
         let lines = 1;
         for (const [key, cell] of Object.entries(s.cells)) {
           const comma = key.indexOf(",");
-          if (Number(key.slice(0, comma)) !== r || cell?.style?.wrap !== "wrap" || !cell.v) continue;
+          if (Number(key.slice(0, comma)) !== r || !cell?.v) continue;
           const c = Number(key.slice(comma + 1));
           const text = shown(s, r, c);
+          const wrap = cell?.style?.wrap === "wrap";
+          if (!wrap && !text.includes("\n")) continue;
           const width = Math.max(16, colW(s, c) - 10);
-          lines = Math.max(lines, Math.ceil((text.length * 7.2) / width));
+          lines = Math.max(lines, textLines(text, width, wrap));
         }
         ops.push({ t: "resize", sheet: s.id, axis: "row", index: r, size: Math.max(20, Math.min(400, DEFAULT_H * Math.min(lines, 12))) });
       }
