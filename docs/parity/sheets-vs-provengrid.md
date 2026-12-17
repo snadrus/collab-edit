@@ -273,7 +273,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | LET, LAMBDA, MAP, REDUCE, BYROW | Missing | Not in formula.ts | L | L | collab-edit |
 | Finance: PMT, FV, PV, NPV, IRR, RATE | Have | formula.ts. NPV discounts the first cash flow by one period. IRR treats the first cash flow as time zero | M | - | collab-edit |
 | Web / Google: IMPORTRANGE, IMPORTHTML, IMPORTXML, GOOGLEFINANCE, GOOGLETRANSLATE | Missing | Not in formula.ts; IMPORTRANGE could map to another ProvenGrid book | L | L | collab-edit |
-| HYPERLINK, IMAGE, SPARKLINE | Partial | HYPERLINK is in formula.ts. The label is shown in link blue, and a second click opens the address. IMAGE and SPARKLINE are not | M | M | collab-edit |
+| HYPERLINK, IMAGE, SPARKLINE | Partial | HYPERLINK shows its label in link blue, and a second click opens the address. SPARKLINE draws a line or a bar chart from a range. IMAGE is not offered | M | M | collab-edit |
 | Cross-sheet references (Sheet2!A1) | Have | formula.ts | H | - | collab-edit |
 | Error values (#REF!, #DIV/0!, #N/A, #NAME?, #VALUE!) | Have | The cell shows the error, and hovering it explains #DIV/0!, #N/A, #NAME?, #VALUE!, #REF!, #NUM!, and #CYCLE! | M | - | collab-edit |
 

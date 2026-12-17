@@ -9,7 +9,7 @@ export interface Ref {
 export type Value =
   /** `d` marks a date/time serial (TODAY, NOW, DATE and date ± days) so it displays as a date, like Sheets. */
   | { t: "n"; n: number; d?: "date" | "datetime" }
-  | { t: "s"; s: string; link?: string }
+  | { t: "s"; s: string; link?: string; spark?: number[]; sparkKind?: "line" | "bar" }
   | { t: "b"; b: boolean }
   | { t: "e"; e: string }
   | { t: "z" };
@@ -2332,6 +2332,23 @@ export function evaluate(grid: GridRead, sheet: string, raw: string, stack: stri
       const area = referenceBox({ k: "call", name, args }, seen);
       if ("t" in area) return area;
       return evalRef({ sheet: area.sheet, r: area.r1, c: area.c1, absR: false, absC: false }, seen);
+    }
+    if (name === "SPARKLINE") {
+      if (!args[0]) return { t: "e", e: "#VALUE!" };
+      const values = cellsOf(args[0], seen);
+      const err = values.find((value) => value.t === "e");
+      if (err) return err;
+      const nums = values.map(num).filter((n): n is number => n != null);
+      if (!nums.length) return { t: "e", e: "#N/A" };
+      let sparkKind: "line" | "bar" = "line";
+      if (args[1]) {
+        const label = evalExpr(args[1], seen);
+        if (label.t === "e") return label;
+        const word = text(label).trim().toLowerCase();
+        if (word === "bar" || word === "column") sparkKind = "bar";
+        else if (word !== "line") return { t: "e", e: "#VALUE!" };
+      }
+      return { t: "s", s: nums.join(", "), spark: nums, sparkKind };
     }
     if (name === "HYPERLINK") {
       if (!args[0]) return { t: "e", e: "#VALUE!" };

@@ -503,7 +503,9 @@ function mount(id: string, share: string): void {
     if (raw.startsWith("'")) return raw.slice(1);
     const format = cell?.style?.format || "general";
     if (!raw.startsWith("=") && format === "general") return raw;
-    return displayValue(evaluate(reader(), s.name, raw, [], { r, c }), format, cell?.style?.numFmt);
+    const value = evaluate(reader(), s.name, raw, [], { r, c });
+    if (value.t === "s" && value.spark?.length) return "";
+    return displayValue(value, format, cell?.style?.numFmt);
   }
   function cellLink(s: Sheet, r: number, c: number): string {
     const cell = s.cells[cellKey(r, c)];
@@ -636,6 +638,50 @@ function mount(id: string, share: string): void {
     ensurePrefix(s);
   }
 
+  function sparkOf(s: Sheet, r: number, c: number): { nums: number[]; kind: "line" | "bar" } | null {
+    if (showFormulas) return null;
+    const raw = s.cells[cellKey(r, c)]?.v || "";
+    if (!raw.toUpperCase().startsWith("=SPARKLINE(")) return null;
+    const value = evaluate(reader(), s.name, raw, [], { r, c });
+    if (value.t !== "s" || !value.spark?.length) return null;
+    return { nums: value.spark, kind: value.sparkKind === "bar" ? "bar" : "line" };
+  }
+  function drawSpark(o: CanvasRenderingContext2D, nums: number[], kind: "line" | "bar", x: number, y: number, w: number, h: number, color: string): void {
+    const pad = 4;
+    const left = x + pad;
+    const right = x + w - pad;
+    const top = y + pad;
+    const bottom = y + h - pad;
+    if (right - left < 4 || bottom - top < 4) return;
+    const min = Math.min(...nums);
+    const max = Math.max(...nums);
+    const span = max - min;
+    const yAt = (n: number) => (span === 0 ? (top + bottom) / 2 : bottom - ((n - min) / span) * (bottom - top));
+    o.save();
+    o.strokeStyle = color;
+    o.fillStyle = color;
+    o.lineWidth = 1.5;
+    o.lineJoin = "round";
+    o.lineCap = "round";
+    if (kind === "bar") {
+      const base = min < 0 && max > 0 ? yAt(0) : bottom;
+      const bw = (right - left) / nums.length;
+      nums.forEach((n, i) => {
+        const yy = yAt(n);
+        o.fillRect(left + i * bw + 1, Math.min(base, yy), Math.max(1, bw - 2), Math.max(1, Math.abs(base - yy)));
+      });
+    } else {
+      o.beginPath();
+      nums.forEach((n, i) => {
+        const px = nums.length === 1 ? (left + right) / 2 : left + (i / (nums.length - 1)) * (right - left);
+        const py = yAt(n);
+        if (i === 0) o.moveTo(px, py);
+        else o.lineTo(px, py);
+      });
+      o.stroke();
+    }
+    o.restore();
+  }
   function drawLabel(o: CanvasRenderingContext2D, text: string, cell: Cell | undefined, x: number, y: number, w: number, h: number): void {
     const wrap = cell?.style?.wrap;
     const clip = wrap === "clip" || wrap === "wrap";
@@ -821,6 +867,8 @@ function mount(id: string, share: string): void {
           color = "";
         }
         strokeCellFrame(o, px, py, cw, rh, cell?.style, false);
+        const spark = sparkOf(s, r, c);
+        if (spark) drawSpark(o, spark.nums, spark.kind, px, py, cw, rh, cell?.style?.color || "#188038");
         const text = shown(s, r, c);
         if (text) {
           texts.push(text);
@@ -898,7 +946,10 @@ function mount(id: string, share: string): void {
       }
       strokeCellFrame(ctx, x, y, w, h, cell?.style, showGridlines);
       // While a cell is being typed into, show what is in the formula bar (the tile cache keeps committed values).
-      const text = editing && r === head.r && c === head.c ? formula.value : shown(s, r, c);
+      const editingHere = editing && r === head.r && c === head.c;
+      const spark = editingHere ? null : sparkOf(s, r, c);
+      if (spark) drawSpark(ctx, spark.nums, spark.kind, x, y, w, h, cell?.style?.color || "#188038");
+      const text = editingHere ? formula.value : shown(s, r, c);
       if (text) {
         lastPainted.push(text);
         ctx.fillStyle = cell?.style?.color || (cellLink(s, r, c) ? "#0563c1" : "#202124");
@@ -1709,6 +1760,7 @@ function mount(id: string, share: string): void {
     ["SIGN", "SIGN(number)"],
     ["PI", "PI()"],
     ["HYPERLINK", "HYPERLINK(url, label)"],
+    ["SPARKLINE", "SPARKLINE(range, line or bar)"],
     ["RAND", "RAND()"],
     ["RANDBETWEEN", "RANDBETWEEN(low, high)"],
     ["CHAR", "CHAR(code)"],
@@ -5499,6 +5551,7 @@ function mount(id: string, share: string): void {
       submit([{ t: "set", sheet: sheet().id, r, c, v }]);
     },
     display: (r: number, c: number) => shown(sheet(), r, c),
+    spark: (r: number, c: number) => sparkOf(sheet(), r, c),
     align: (r: number, c: number) => cellAlign(sheet(), r, c),
     raw: (r: number, c: number) => sheet().cells[cellKey(r, c)]?.v || "",
     sheetNames: () => book().sheets.map((item) => item.name),

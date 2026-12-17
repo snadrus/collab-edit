@@ -693,6 +693,20 @@ test("a named range sums, a one-cell name returns the cell, and a row insert mov
   assert.equal(show(book, "=Price"), "2");
 });
 
+test("SPARKLINE keeps range order and can draw bars", () => {
+  let book = emptyBook();
+  book = put(book, "Sheet1", 0, 0, "1");
+  book = put(book, "Sheet1", 1, 0, "4");
+  book = put(book, "Sheet1", 2, 0, "2");
+  const line = evaluate(read(book), "Sheet1", "=SPARKLINE(A1:A3)");
+  assert.deepEqual(line, { t: "s", s: "1, 4, 2", spark: [1, 4, 2], sparkKind: "line" });
+  const bar = evaluate(read(book), "Sheet1", '=SPARKLINE(A1:A3,"column")');
+  assert.equal(bar.t, "s");
+  if (bar.t === "s") assert.equal(bar.sparkKind, "bar");
+  assert.equal(displayValue(evaluate(read(book), "Sheet1", "=SPARKLINE(B1:B3)")), "#N/A");
+  assert.equal(displayValue(evaluate(read(book), "Sheet1", '=SPARKLINE(A1:A3,"pie")')), "#VALUE!");
+});
+
 test("moving a sheet reorders the tabs and still converges with a delete", () => {
   let book = emptyBook();
   const first = book.sheets[0].id;
