@@ -501,9 +501,48 @@ function sameKey(a: Value, b: Value): boolean {
   return text(a).toLowerCase() === text(b).toLowerCase();
 }
 
+function wildcardPattern(pattern: string): boolean {
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i];
+    if (ch === "~" && (pattern[i + 1] === "*" || pattern[i + 1] === "?" || pattern[i + 1] === "~")) {
+      i++;
+      continue;
+    }
+    if (ch === "*" || ch === "?") return true;
+  }
+  return false;
+}
+
+/** Sheets wildcard: `*` any run, `?` one character, `~` escapes `*`, `?`, or `~`. Blank cells do not match. */
+function wildcardMatch(value: Value, pattern: string): boolean {
+  if (value.t !== "s" || value.s === "") return false;
+  let source = "^";
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i];
+    if (ch === "~" && (pattern[i + 1] === "*" || pattern[i + 1] === "?" || pattern[i + 1] === "~")) {
+      source += pattern[++i].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      continue;
+    }
+    if (ch === "*") {
+      source += ".*";
+      continue;
+    }
+    if (ch === "?") {
+      source += ".";
+      continue;
+    }
+    source += ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+  return new RegExp(source + "$", "i").test(value.s);
+}
+
 function criteriaMatch(value: Value, crit: Value): boolean {
   if (crit.t === "s") {
     const m = /^(>=|<=|<>|>|<|=)([\s\S]*)$/.exec(crit.s);
+    if (m && (m[1] === "=" || m[1] === "<>") && wildcardPattern(m[2])) {
+      const ok = wildcardMatch(value, m[2]);
+      return m[1] === "=" ? ok : !ok;
+    }
     if (m) {
       const rest = m[2];
       const rhsN = canonicalNumber(rest.trim());
@@ -525,8 +564,119 @@ function criteriaMatch(value: Value, crit: Value): boolean {
       if (m[1] === ">=") return ln >= rn;
       return ln <= rn;
     }
+    if (wildcardPattern(crit.s)) return wildcardMatch(value, crit.s);
   }
   return sameKey(value, crit);
+}
+
+/** Parts of a Sheets date serial (epoch 1899-12-30), matching formatSerial. */
+function serialParts(serial: number): { y: number; m: number; day: number; hh24: number; mi: number; ss: number; dow: number } {
+  const whole = Math.floor(serial + 1e-8);
+  let frac = serial - whole;
+  if (frac < 0) frac = 0;
+  const d = new Date(Date.UTC(1899, 11, 30) + whole * 86400000);
+  let secs = Math.round(frac * 86400);
+  if (secs >= 86400) secs = 0;
+  return {
+    y: d.getUTCFullYear(),
+    m: d.getUTCMonth() + 1,
+    day: d.getUTCDate(),
+    hh24: Math.floor(secs / 3600),
+    mi: Math.floor((secs % 3600) / 60),
+    ss: secs % 60,
+    dow: d.getUTCDay(),
+  };
+}
+
+function monthShift(y: number, m: number, day: number, delta: number, end: boolean): { y: number; m: number; d: number } {
+  const index = y * 12 + (m - 1) + Math.trunc(delta);
+  const ny = Math.floor(index / 12);
+  const nm0 = index - ny * 12;
+  const dim = new Date(Date.UTC(ny, nm0 + 1, 0)).getUTCDate();
+  return { y: ny, m: nm0 + 1, d: end ? dim : Math.min(Math.max(1, day), dim) };
+}
+
+function shiftedDate(serial: number, months: number, end: boolean): Value {
+  if (!Number.isFinite(serial) || !Number.isFinite(months)) return { t: "e", e: "#NUM!" };
+  const part = serialParts(serial);
+  const shifted = monthShift(part.y, part.m, part.day, months, end);
+  if (shifted.y < 1 || shifted.y > 9999) return { t: "e", e: "#NUM!" };
+  return { t: "n", n: dateSerial(shifted.y, shifted.m, shifted.d), d: "date" };
+}
+
+function weekdayNumber(serial: number, type: number): Value {
+  const dow = serialParts(serial).dow;
+  if (type === 1) return { t: "n", n: dow + 1 };
+  if (type === 2) return { t: "n", n: dow === 0 ? 7 : dow };
+  if (type === 3) return { t: "n", n: dow === 0 ? 6 : dow - 1 };
+  return { t: "e", e: "#NUM!" };
+}
+
+/** ROUNDUP is away from zero; ROUNDDOWN and TRUNC are toward zero. */
+function roundDigits(n: number, digits: number, mode: "up" | "down"): number {
+  const factor = 10 ** Math.trunc(digits);
+  if (!Number.isFinite(n) || !Number.isFinite(factor) || factor === 0) return n;
+  const scaled = n * factor;
+  const nearest = Math.round(scaled);
+  const use = Math.abs(scaled - nearest) < 1e-8 ? nearest : scaled;
+  const abs = Math.abs(use);
+  const whole = mode === "up" ? Math.ceil(abs - 1e-12) : Math.floor(abs + 1e-12);
+  const out = (n < 0 ? -whole : whole) / factor;
+  return Math.round(out * 1e12) / 1e12;
+}
+
+function multipleOf(n: number, sig: number, dir: "ceil" | "floor"): Value {
+  if (!Number.isFinite(n) || !Number.isFinite(sig)) return { t: "e", e: "#NUM!" };
+  if (sig === 0) return dir === "ceil" ? { t: "n", n: 0 } : { t: "e", e: "#DIV/0!" };
+  if (n === 0) return { t: "n", n: 0 };
+  if ((n > 0) !== (sig > 0)) return { t: "e", e: "#NUM!" };
+  const q = n / sig;
+  const nearest = Math.round(q);
+  const use = Math.abs(q - nearest) < 1e-8 ? nearest : q;
+  const k = dir === "ceil" ? Math.ceil(use - 1e-12) : Math.floor(use + 1e-12);
+  return { t: "n", n: Math.round(k * sig * 1e12) / 1e12 };
+}
+
+function properCase(s: string): string {
+  return s.toLowerCase().replace(/[a-z]+/g, (word) => word[0].toUpperCase() + word.slice(1));
+}
+
+function substituteText(text: string, old: string, next: string, instance: number | null): Value {
+  if (!old) return { t: "e", e: "#VALUE!" };
+  if (instance != null && instance < 1) return { t: "e", e: "#VALUE!" };
+  if (instance == null) return { t: "s", s: text.split(old).join(next) };
+  let seen = 0;
+  let i = 0;
+  while (i <= text.length - old.length) {
+    if (text.slice(i, i + old.length) === old) {
+      seen++;
+      if (seen === instance) return { t: "s", s: text.slice(0, i) + next + text.slice(i + old.length) };
+      i += old.length;
+    } else i++;
+  }
+  return { t: "s", s: text };
+}
+
+function findText(hay: string, needle: string, start: number, insensitive: boolean): Value {
+  if (start < 1 || !needle) return { t: "e", e: "#VALUE!" };
+  const from = start - 1;
+  if (from > hay.length) return { t: "e", e: "#VALUE!" };
+  const at = (insensitive ? hay.toLowerCase() : hay).indexOf(insensitive ? needle.toLowerCase() : needle, from);
+  return at < 0 ? { t: "e", e: "#VALUE!" } : { t: "n", n: at + 1 };
+}
+
+function valueOfText(raw: string): Value {
+  const text = raw.trim();
+  if (!text) return { t: "e", e: "#VALUE!" };
+  const plain = canonicalNumber(text);
+  if (plain != null) return { t: "n", n: plain };
+  const pct = /^(-?\d+(?:\.\d+)?)\s?%$/.exec(text);
+  if (pct) return { t: "n", n: Number(pct[1]) / 100 };
+  const money = /^(-?)\$\s?(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?$/.exec(text);
+  if (money) return { t: "n", n: Number(`${money[1]}${money[2].replace(/,/g, "")}${money[3] ?? ""}`) };
+  const commas = /^(-?)(\d{1,3}(?:,\d{3})+)(\.\d+)?$/.exec(text);
+  if (commas) return { t: "n", n: Number(`${commas[1]}${commas[2].replace(/,/g, "")}${commas[3] ?? ""}`) };
+  return { t: "e", e: "#VALUE!" };
 }
 
 export function evaluate(grid: GridRead, sheet: string, raw: string, stack: string[] = []): Value {
@@ -607,7 +757,61 @@ export function evaluate(grid: GridRead, sheet: string, raw: string, stack: stri
     return { t: "e", e: "#NAME?" };
   };
   const numbers = (args: Expr[], seen: string[]) => args.flatMap((arg) => cellsOf(arg, seen)).map(num).filter((n): n is number => n != null);
+  type Box = { sheet: string | null; r1: number; r2: number; c1: number; c2: number };
+  const boxOf = (node: Expr | undefined): Box | null => {
+    if (node?.k === "range") {
+      return {
+        sheet: node.a.sheet || node.b.sheet,
+        r1: Math.min(node.a.r, node.b.r),
+        r2: Math.max(node.a.r, node.b.r),
+        c1: Math.min(node.a.c, node.b.c),
+        c2: Math.max(node.a.c, node.b.c),
+      };
+    }
+    if (node?.k === "ref") return { sheet: node.ref.sheet, r1: node.ref.r, r2: node.ref.r, c1: node.ref.c, c2: node.ref.c };
+    return null;
+  };
+  const boxCount = (box: Box) => (box.r2 - box.r1 + 1) * (box.c2 - box.c1 + 1);
+  const atBox = (box: Box, index: number, seen: string[]): Value => {
+    const cols = box.c2 - box.c1 + 1;
+    return evalRef({ sheet: box.sheet, r: box.r1 + Math.floor(index / cols), c: box.c1 + (index % cols), absR: false, absC: false }, seen);
+  };
+  const sameSize = (a: Box, b: Box) => a.r2 - a.r1 === b.r2 - b.r1 && a.c2 - a.c1 === b.c2 - b.c1;
   const evalCall = (name: string, args: Expr[], seen: string[]): Value => {
+    const criteriaPairs = (start: number): { box: Box; crit: Value }[] | Value => {
+      if (args.length < start + 2 || (args.length - start) % 2 !== 0) return { t: "e", e: "#VALUE!" };
+      const pairs: { box: Box; crit: Value }[] = [];
+      for (let i = start; i < args.length; i += 2) {
+        const box = boxOf(args[i]);
+        if (!box) return { t: "e", e: "#VALUE!" };
+        const crit = evalExpr(args[i + 1], seen);
+        if (crit.t === "e") return crit;
+        pairs.push({ box, crit });
+      }
+      return pairs;
+    };
+    const matchedNumbers = (sumBox: Box, pairs: { box: Box; crit: Value }[]): number[] | Value => {
+      if (pairs.some((pair) => !sameSize(pair.box, sumBox))) return { t: "e", e: "#VALUE!" };
+      const nums: number[] = [];
+      const count = boxCount(sumBox);
+      for (let i = 0; i < count; i++) {
+        let ok = true;
+        for (const pair of pairs) {
+          const cell = atBox(pair.box, i, seen);
+          if (cell.t === "e") return cell;
+          if (!criteriaMatch(cell, pair.crit)) {
+            ok = false;
+            break;
+          }
+        }
+        if (!ok) continue;
+        const cell = atBox(sumBox, i, seen);
+        if (cell.t === "e") return cell;
+        const value = num(cell);
+        if (value != null) nums.push(value);
+      }
+      return nums;
+    };
     if (name === "SUM") return { t: "n", n: numbers(args, seen).reduce((a, b) => a + b, 0) };
     if (name === "AVERAGE") {
       const ns = numbers(args, seen);
@@ -808,6 +1012,333 @@ export function evaluate(grid: GridRead, sheet: string, raw: string, stack: stri
       const value = evalExpr(args[0], seen);
       if (value.t === "e") return evalExpr(args[1] || { k: "str", s: "" }, seen);
       return value;
+    }
+    if (name === "COUNTIFS") {
+      const pairs = criteriaPairs(0);
+      if (!Array.isArray(pairs)) return pairs;
+      if (pairs.some((pair) => !sameSize(pair.box, pairs[0].box))) return { t: "e", e: "#VALUE!" };
+      let count = 0;
+      const n = boxCount(pairs[0].box);
+      for (let i = 0; i < n; i++) {
+        let ok = true;
+        for (const pair of pairs) {
+          const cell = atBox(pair.box, i, seen);
+          if (cell.t === "e") return cell;
+          if (!criteriaMatch(cell, pair.crit)) {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) count++;
+      }
+      return { t: "n", n: count };
+    }
+    if (name === "SUMIFS" || name === "AVERAGEIFS" || name === "MAXIFS" || name === "MINIFS") {
+      const sumBox = boxOf(args[0]);
+      if (!sumBox) return { t: "e", e: "#VALUE!" };
+      const pairs = criteriaPairs(1);
+      if (!Array.isArray(pairs)) return pairs;
+      const nums = matchedNumbers(sumBox, pairs);
+      if (!Array.isArray(nums)) return nums;
+      if (name === "SUMIFS") return { t: "n", n: nums.reduce((a, b) => a + b, 0) };
+      if (name === "AVERAGEIFS") return nums.length ? { t: "n", n: nums.reduce((a, b) => a + b, 0) / nums.length } : { t: "e", e: "#DIV/0!" };
+      if (!nums.length) return { t: "n", n: 0 };
+      let best = nums[0];
+      for (const value of nums) best = name === "MAXIFS" ? Math.max(best, value) : Math.min(best, value);
+      return { t: "n", n: best };
+    }
+    if (name === "AVERAGEIF") {
+      const keys = boxOf(args[0]);
+      if (!keys || !args[1]) return { t: "e", e: "#VALUE!" };
+      const crit = evalExpr(args[1], seen);
+      if (crit.t === "e") return crit;
+      const sums = args[2] ? boxOf(args[2]) : keys;
+      if (!sums) return { t: "e", e: "#VALUE!" };
+      const nums = matchedNumbers(sums, [{ box: keys, crit }]);
+      if (!Array.isArray(nums)) return nums;
+      return nums.length ? { t: "n", n: nums.reduce((a, b) => a + b, 0) / nums.length } : { t: "e", e: "#DIV/0!" };
+    }
+    if (name === "IFS") {
+      if (args.length < 2) return { t: "e", e: "#N/A" };
+      for (let i = 0; i + 1 < args.length; i += 2) {
+        const cond = evalExpr(args[i], seen);
+        if (cond.t === "e") return cond;
+        if (truthy(cond)) return evalExpr(args[i + 1], seen);
+      }
+      return { t: "e", e: "#N/A" };
+    }
+    if (name === "SWITCH") {
+      if (args.length < 3) return { t: "e", e: "#N/A" };
+      const exprValue = evalExpr(args[0], seen);
+      if (exprValue.t === "e") return exprValue;
+      const rest = args.length - 1;
+      const hasDefault = rest % 2 === 1;
+      const pairCount = hasDefault ? rest - 1 : rest;
+      for (let i = 0; i < pairCount; i += 2) {
+        const key = evalExpr(args[1 + i], seen);
+        if (key.t === "e") return key;
+        if (sameKey(exprValue, key)) return evalExpr(args[2 + i], seen);
+      }
+      if (hasDefault) return evalExpr(args[args.length - 1], seen);
+      return { t: "e", e: "#N/A" };
+    }
+    if (name === "IFNA") {
+      if (!args[0]) return { t: "e", e: "#N/A" };
+      const value = evalExpr(args[0], seen);
+      if (value.t === "e" && value.e === "#N/A") return evalExpr(args[1] || { k: "str", s: "" }, seen);
+      return value;
+    }
+    if (name === "XOR") {
+      const values = args.flatMap((arg) => cellsOf(arg, seen));
+      const bad = values.find((value) => value.t === "e");
+      if (bad) return bad;
+      if (!values.length) return { t: "e", e: "#VALUE!" };
+      let nTrue = 0;
+      for (const value of values) if (truthy(value)) nTrue++;
+      return { t: "b", b: nTrue % 2 === 1 };
+    }
+    if (name === "ISBLANK" || name === "ISNUMBER" || name === "ISTEXT" || name === "ISERROR" || name === "ISNA") {
+      if (!args[0]) return { t: "e", e: "#N/A" };
+      const value = evalExpr(args[0], seen);
+      if (name === "ISERROR") return { t: "b", b: value.t === "e" };
+      if (name === "ISNA") return { t: "b", b: value.t === "e" && value.e === "#N/A" };
+      if (value.t === "e") return value;
+      if (name === "ISBLANK") return { t: "b", b: value.t === "z" };
+      if (name === "ISNUMBER") return { t: "b", b: value.t === "n" };
+      return { t: "b", b: value.t === "s" };
+    }
+    if (name === "ROUNDUP" || name === "ROUNDDOWN" || name === "TRUNC") {
+      if (!args[0]) return { t: "e", e: "#VALUE!" };
+      const value = evalExpr(args[0], seen);
+      if (value.t === "e") return value;
+      const n = num(value);
+      if (n == null) return { t: "e", e: "#VALUE!" };
+      let digits = 0;
+      if (args[1]) {
+        const raw = evalExpr(args[1], seen);
+        if (raw.t === "e") return raw;
+        const parsed = num(raw);
+        if (parsed == null) return { t: "e", e: "#VALUE!" };
+        digits = Math.trunc(parsed);
+      }
+      return { t: "n", n: roundDigits(n, digits, name === "ROUNDUP" ? "up" : "down") };
+    }
+    if (name === "CEILING" || name === "FLOOR") {
+      if (!args[0]) return { t: "e", e: "#VALUE!" };
+      const value = evalExpr(args[0], seen);
+      if (value.t === "e") return value;
+      const n = num(value);
+      if (n == null) return { t: "e", e: "#VALUE!" };
+      let sig = 1;
+      if (args[1]) {
+        const raw = evalExpr(args[1], seen);
+        if (raw.t === "e") return raw;
+        const parsed = num(raw);
+        if (parsed == null) return { t: "e", e: "#VALUE!" };
+        sig = parsed;
+      }
+      return multipleOf(n, sig, name === "CEILING" ? "ceil" : "floor");
+    }
+    if (name === "PROPER") {
+      if (!args[0]) return { t: "e", e: "#VALUE!" };
+      const value = evalExpr(args[0], seen);
+      return value.t === "e" ? value : { t: "s", s: properCase(text(value)) };
+    }
+    if (name === "SUBSTITUTE") {
+      if (!args[0] || !args[1] || !args[2]) return { t: "e", e: "#VALUE!" };
+      const value = evalExpr(args[0], seen);
+      if (value.t === "e") return value;
+      const old = evalExpr(args[1], seen);
+      if (old.t === "e") return old;
+      const next = evalExpr(args[2], seen);
+      if (next.t === "e") return next;
+      let instance: number | null = null;
+      if (args[3]) {
+        const raw = evalExpr(args[3], seen);
+        if (raw.t === "e") return raw;
+        const parsed = num(raw);
+        if (parsed == null) return { t: "e", e: "#VALUE!" };
+        instance = Math.trunc(parsed);
+      }
+      return substituteText(text(value), text(old), text(next), instance);
+    }
+    if (name === "REPLACE") {
+      if (!args[0] || !args[1] || !args[2] || !args[3]) return { t: "e", e: "#VALUE!" };
+      const value = evalExpr(args[0], seen);
+      if (value.t === "e") return value;
+      const startRaw = evalExpr(args[1], seen);
+      if (startRaw.t === "e") return startRaw;
+      const countRaw = evalExpr(args[2], seen);
+      if (countRaw.t === "e") return countRaw;
+      const next = evalExpr(args[3], seen);
+      if (next.t === "e") return next;
+      const start = num(startRaw);
+      const count = num(countRaw);
+      if (start == null || count == null || start < 1 || count < 0) return { t: "e", e: "#VALUE!" };
+      const body = text(value);
+      const at = Math.trunc(start) - 1;
+      return { t: "s", s: body.slice(0, at) + text(next) + body.slice(at + Math.trunc(count)) };
+    }
+    if (name === "FIND" || name === "SEARCH") {
+      if (!args[0] || !args[1]) return { t: "e", e: "#VALUE!" };
+      const needle = evalExpr(args[0], seen);
+      if (needle.t === "e") return needle;
+      const hay = evalExpr(args[1], seen);
+      if (hay.t === "e") return hay;
+      let start = 1;
+      if (args[2]) {
+        const raw = evalExpr(args[2], seen);
+        if (raw.t === "e") return raw;
+        const parsed = num(raw);
+        if (parsed == null) return { t: "e", e: "#VALUE!" };
+        start = Math.trunc(parsed);
+      }
+      return findText(text(hay), text(needle), start, name === "SEARCH");
+    }
+    if (name === "VALUE") {
+      if (!args[0]) return { t: "e", e: "#VALUE!" };
+      const value = evalExpr(args[0], seen);
+      if (value.t === "e") return value;
+      if (value.t === "n") return { t: "n", n: value.n };
+      if (value.t !== "s") return { t: "e", e: "#VALUE!" };
+      return valueOfText(value.s);
+    }
+    if (name === "REPT") {
+      if (!args[0] || !args[1]) return { t: "e", e: "#VALUE!" };
+      const value = evalExpr(args[0], seen);
+      if (value.t === "e") return value;
+      const timesRaw = evalExpr(args[1], seen);
+      if (timesRaw.t === "e") return timesRaw;
+      const times = num(timesRaw);
+      if (times == null || times < 0) return { t: "e", e: "#VALUE!" };
+      const body = text(value);
+      const n = Math.trunc(times);
+      if (body.length * n > 100000) return { t: "e", e: "#VALUE!" };
+      return { t: "s", s: body.repeat(n) };
+    }
+    if (name === "EXACT") {
+      if (!args[0] || !args[1]) return { t: "e", e: "#VALUE!" };
+      const left = evalExpr(args[0], seen);
+      if (left.t === "e") return left;
+      const right = evalExpr(args[1], seen);
+      if (right.t === "e") return right;
+      return { t: "b", b: text(left) === text(right) };
+    }
+    if (name === "TEXTJOIN") {
+      if (args.length < 3) return { t: "e", e: "#VALUE!" };
+      const delim = evalExpr(args[0], seen);
+      if (delim.t === "e") return delim;
+      const ignore = evalExpr(args[1], seen);
+      if (ignore.t === "e") return ignore;
+      const skip = truthy(ignore);
+      const parts: string[] = [];
+      for (const arg of args.slice(2)) {
+        for (const value of cellsOf(arg, seen)) {
+          if (value.t === "e") return value;
+          const empty = value.t === "z" || (value.t === "s" && value.s === "");
+          if (skip && empty) continue;
+          parts.push(text(value));
+        }
+      }
+      return { t: "s", s: parts.join(text(delim)) };
+    }
+    if (name === "YEAR" || name === "MONTH" || name === "DAY" || name === "HOUR" || name === "MINUTE" || name === "SECOND" || name === "WEEKDAY") {
+      if (!args[0]) return { t: "e", e: "#VALUE!" };
+      const value = evalExpr(args[0], seen);
+      if (value.t === "e") return value;
+      const serial = num(value);
+      if (serial == null) return { t: "e", e: "#VALUE!" };
+      const part = serialParts(serial);
+      if (name === "YEAR") return { t: "n", n: part.y };
+      if (name === "MONTH") return { t: "n", n: part.m };
+      if (name === "DAY") return { t: "n", n: part.day };
+      if (name === "HOUR") return { t: "n", n: part.hh24 };
+      if (name === "MINUTE") return { t: "n", n: part.mi };
+      if (name === "SECOND") return { t: "n", n: part.ss };
+      let type = 1;
+      if (args[1]) {
+        const raw = evalExpr(args[1], seen);
+        if (raw.t === "e") return raw;
+        const parsed = num(raw);
+        if (parsed == null) return { t: "e", e: "#VALUE!" };
+        type = Math.trunc(parsed);
+      }
+      return weekdayNumber(serial, type);
+    }
+    if (name === "EDATE" || name === "EOMONTH") {
+      if (!args[0] || !args[1]) return { t: "e", e: "#VALUE!" };
+      const value = evalExpr(args[0], seen);
+      if (value.t === "e") return value;
+      const rawMonths = evalExpr(args[1], seen);
+      if (rawMonths.t === "e") return rawMonths;
+      const serial = num(value);
+      const months = num(rawMonths);
+      if (serial == null || months == null) return { t: "e", e: "#VALUE!" };
+      return shiftedDate(serial, months, name === "EOMONTH");
+    }
+    if (name === "XLOOKUP") {
+      const look = boxOf(args[1]);
+      const ret = boxOf(args[2]);
+      if (!look || !ret || !args[0] || !sameSize(look, ret)) return { t: "e", e: "#VALUE!" };
+      const key = evalExpr(args[0], seen);
+      if (key.t === "e") return key;
+      const n = boxCount(look);
+      for (let i = 0; i < n; i++) {
+        const cell = atBox(look, i, seen);
+        if (cell.t === "e") return cell;
+        if (sameKey(cell, key)) return atBox(ret, i, seen);
+      }
+      if (args[3]) return evalExpr(args[3], seen);
+      return { t: "e", e: "#N/A" };
+    }
+    if (name === "HLOOKUP") {
+      const range = args[1];
+      if (range?.k !== "range" || !args[0] || !args[2]) return { t: "e", e: "#VALUE!" };
+      const key = evalExpr(args[0], seen);
+      if (key.t === "e") return key;
+      const indexRaw = evalExpr(args[2], seen);
+      if (indexRaw.t === "e") return indexRaw;
+      const index = num(indexRaw);
+      if (index == null || index < 1) return { t: "e", e: "#VALUE!" };
+      let exact = true;
+      if (args[3]) {
+        const flag = evalExpr(args[3], seen);
+        if (flag.t === "e") return flag;
+        const approx = flag.t === "b" ? flag.b : flag.t === "n" ? flag.n !== 0 : flag.t === "s" && flag.s.toUpperCase() === "TRUE";
+        exact = !approx;
+      }
+      const sheetName = range.a.sheet || range.b.sheet || sheet;
+      const r1 = Math.min(range.a.r, range.b.r);
+      const r2 = Math.max(range.a.r, range.b.r);
+      const c1 = Math.min(range.a.c, range.b.c);
+      const c2 = Math.max(range.a.c, range.b.c);
+      const row = r1 + Math.trunc(index) - 1;
+      if (row > r2) return { t: "e", e: "#REF!" };
+      let approxCol = -1;
+      for (let c = c1; c <= c2; c++) {
+        const cell = evalRef({ sheet: sheetName, r: r1, c, absR: false, absC: false }, seen);
+        if (cell.t === "e") return cell;
+        if (exact) {
+          if (sameKey(cell, key)) return evalRef({ sheet: sheetName, r: row, c, absR: false, absC: false }, seen);
+        } else {
+          const ln = num(cell);
+          const kn = num(key);
+          if (ln != null && kn != null && ln <= kn) approxCol = c;
+          else if (ln != null && kn != null && ln > kn) break;
+        }
+      }
+      if (!exact && approxCol >= 0) return evalRef({ sheet: sheetName, r: row, c: approxCol, absR: false, absC: false }, seen);
+      return { t: "e", e: "#N/A" };
+    }
+    if (name === "CHOOSE") {
+      if (!args[0]) return { t: "e", e: "#VALUE!" };
+      const raw = evalExpr(args[0], seen);
+      if (raw.t === "e") return raw;
+      const index = num(raw);
+      if (index == null) return { t: "e", e: "#VALUE!" };
+      const at = Math.trunc(index);
+      if (at < 1 || at >= args.length) return { t: "e", e: "#VALUE!" };
+      return evalExpr(args[at], seen);
     }
     return { t: "e", e: "#NAME?" };
   };
