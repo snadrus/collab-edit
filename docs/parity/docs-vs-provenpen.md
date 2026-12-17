@@ -22,11 +22,11 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Toolbar | 6 | 3 | 0 |
 | Context menu (right click) | 8 | 1 | 3 |
 | Keyboard shortcuts (Google help 179738) | 37 | 0 | 9 |
-| Comments, suggestions, mentions | 6 | 3 | 4 |
+| Comments, suggestions, mentions | 7 | 2 | 4 |
 | Version history and sharing | 5 | 3 | 3 |
 | Import and export | 2 | 2 | 1 |
 | Offline, mobile web, accessibility | 6 | 3 | 0 |
-| **Total (230 rows)** | **144** | **31** | **55** |
+| **Total (230 rows)** | **145** | **30** | **55** |
 
 ## File menu
 
@@ -281,7 +281,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | @mention people in comments | Have | chrome.ts ProvenPerson suggestions | M | - | collab-edit |
 | Assign comment (action item) | Missing | Not offered | M | M | collab-edit |
 | Emoji reactions on comments | Missing | Not offered | L | S | collab-edit |
-| Comment history / show all comments panel | Partial | Side list of open comments; no resolved-history filter | M | S | collab-edit |
+| Comment history / show all comments panel | Have | Side list of open comments, plus Show resolved to bring resolved comments back | M | - | collab-edit |
 | Notifications for comments and mentions | Missing | No email or push notifications | M | L | collab-edit |
 | Suggesting mode (tracked insert/delete) | Have | Suggestion ops plus accept/reject cards | H | - | collab-edit |
 | Accept / reject all suggestions | Have | Tools > Review suggested edits | M | - | collab-edit |
