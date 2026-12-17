@@ -18,16 +18,16 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Insert menu | 0 | 8 | 9 |
 | Format menu | 4 | 4 | 12 |
 | Data menu | 1 | 2 | 10 |
-| Tools, Extensions, Help | 0 | 0 | 10 |
-| Toolbar | 2 | 6 | 5 |
+| Tools, Extensions, Help | 3 | 0 | 7 |
+| Toolbar | 3 | 6 | 4 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
-| Keyboard shortcuts (Google help 181110) | 10 | 2 | 35 |
+| Keyboard shortcuts (Google help 181110) | 15 | 2 | 30 |
 | Functions (Google Sheets function list) | 8 | 1 | 21 |
 | Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 9 | 3 | 7 |
 | Comments, notes, version history, sharing | 4 | 2 | 6 |
 | Import and export | 4 | 0 | 2 |
 | Offline, mobile web, accessibility | 2 | 1 | 5 |
-| **Total (238 rows)** | **53** | **40** | **145** |
+| **Total (238 rows)** | **62** | **40** | **136** |
 
 ## File menu
 
@@ -72,7 +72,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 
 | Google Sheets feature | Status | Notes | Impact | Effort | Owner |
 |---|---|---|---|---|---|
-| Show > Gridlines / Formula bar / Formulas (Ctrl+`) / Protected ranges | Partial | Gridlines and formula bar always on; no toggles; no show-formulas | L | S | collab-edit |
+| Show > Gridlines / Formula bar / Formulas (Ctrl+`) / Protected ranges | Partial | View toggles gridlines and formulas (Ctrl+`). The formula bar stays on. No protected ranges | L | S | collab-edit |
 | Freeze > No rows / 1 row / 2 rows / Up to row N (and columns) | Partial | Format > Freeze up to here; no presets or unfreeze item | M | S | collab-edit |
 | Group / ungroup rows and columns | Missing | Not offered | L | L | collab-edit |
 | Hidden sheets | Missing | Sheets cannot be hidden | L | S | collab-edit |
@@ -155,15 +155,15 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Notification settings | Missing | Not offered | L | M | collab-edit |
 | Accessibility settings | Missing | Not offered | M | M | collab-edit |
 | Extensions > Add-ons / Apps Script / Macros | Missing | Not offered | L | L | collab-edit |
-| Help > Search the menus (Alt+/) | Missing | Not offered | M | S | collab-edit |
-| Help > Function list | Missing | Not offered | M | S | collab-edit |
-| Help > Keyboard shortcuts (Ctrl+/) | Missing | Not offered | M | S | collab-edit |
+| Help > Search the menus (Alt+/) | Have | Alt+/ searches menu actions and runs the first match | M | - | collab-edit |
+| Help > Function list | Have | Help > Function list | M | - | collab-edit |
+| Help > Keyboard shortcuts (Ctrl+/) | Have | Ctrl+/ lists the bound keys, including Ctrl+B | M | - | collab-edit |
 
 ## Toolbar
 
 | Google Sheets feature | Status | Notes | Impact | Effort | Owner |
 |---|---|---|---|---|---|
-| Search the menus | Missing | Not offered | L | S | collab-edit |
+| Search the menus | Have | Alt+/ and Help > Search the menus | L | - | collab-edit |
 | Undo / Redo / Print / Paint format | Partial | Undo/redo via keys and Edit menu; no toolbar buttons for print or paint format | M | S | collab-edit |
 | Zoom | Missing | Not offered | M | S | collab-edit |
 | Currency / percent / decimal -/+ / more formats (123) | Partial | One number-format select; no decimal buttons | M | S | collab-edit |
@@ -229,13 +229,13 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Ctrl+Alt+= insert rows/columns / Ctrl+Alt+- delete | Missing | Not handled | M | S | collab-edit |
 | Ctrl+Alt+9 / 0 hide row / column, Ctrl+Shift+9 / 0 unhide | Missing | No hidden rows/columns | L | M | collab-edit |
 | Alt+Shift+Right / Left group rows/columns | Missing | Not handled | L | L | collab-edit |
-| Shift+F11 insert sheet | Missing | Not handled | M | S | collab-edit |
-| Ctrl+Shift+PageDown / PageUp next / previous sheet | Missing | Not handled | M | S | collab-edit |
+| Shift+F11 insert sheet | Have | Shift+F11 adds a sheet | M | - | collab-edit |
+| Ctrl+Shift+PageDown / PageUp next / previous sheet | Have | Moves between sheet tabs | M | - | collab-edit |
 | Ctrl+F find / Ctrl+H replace | Missing | In progress (top six) | H | - | collab-edit |
-| Ctrl+/ show shortcuts | Missing | Not handled | M | S | collab-edit |
-| Alt+/ search menus | Missing | Not handled | M | S | collab-edit |
+| Ctrl+/ show shortcuts | Have | Opens the keyboard-shortcut list | M | - | collab-edit |
+| Alt+/ search menus | Have | Opens menu search | M | - | collab-edit |
 | Ctrl+P print / Ctrl+O open / Ctrl+S save | Partial | Ctrl+S saves on p2p (p2p/src/boot.ts:1234); no print or open | M | S | collab-edit |
-| Ctrl+` show formulas | Missing | Not handled | L | S | collab-edit |
+| Ctrl+` show formulas | Have | Toggles formula text in the cells | L | - | collab-edit |
 | F4 toggle absolute/relative refs while editing | Missing | Not handled | M | S | collab-edit |
 | Ctrl+Shift+Enter array formula | Missing | No array formulas | L | L | collab-edit |
 | Ctrl+Alt+Shift+H version history | Missing | Not handled | L | S | collab-edit |

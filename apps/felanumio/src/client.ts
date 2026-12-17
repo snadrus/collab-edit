@@ -125,6 +125,8 @@ function mount(id: string, share: string): void {
   let ws: WebSocket | null = null;
   let role = "edit";
   let sheetIndex = 0;
+  let showFormulas = false;
+  let showGridlines = true;
   let anchor = { r: 0, c: 0 };
   let head = { r: 0, c: 0 };
   /** "row" / "col" after Shift+Space or Ctrl+Space, so insert and delete act on the whole row or column. */
@@ -311,6 +313,7 @@ function mount(id: string, share: string): void {
     const cell = s.cells[cellKey(r, c)];
     const raw = cell?.v || "";
     if (!raw) return "";
+    if (showFormulas && raw.startsWith("=")) return raw;
     if (raw.startsWith("'") && !raw.startsWith("'=")) return raw.slice(1);
     if (raw.startsWith("'")) return raw.slice(1);
     const format = cell?.style?.format || "general";
@@ -512,22 +515,24 @@ function mount(id: string, share: string): void {
     o.fillStyle = "#fff";
     o.fillRect(0, 0, w, h);
     o.strokeStyle = "#e1e3e1";
-    o.beginPath();
-    // Each row/column draws its top/left grid line. Bottom/right edges sat at h+0.5 / w+0.5, outside the
-    // tile canvas, so every 4th grid line went missing.
-    let edge = 0;
-    for (let r = r0; r < r1; r++) {
-      o.moveTo(0, edge + 0.5);
-      o.lineTo(w, edge + 0.5);
-      edge += rowH(s, r);
+    if (showGridlines) {
+      o.beginPath();
+      // Each row/column draws its top/left grid line. Bottom/right edges sat at h+0.5 / w+0.5, outside the
+      // tile canvas, so every 4th grid line went missing.
+      let edge = 0;
+      for (let r = r0; r < r1; r++) {
+        o.moveTo(0, edge + 0.5);
+        o.lineTo(w, edge + 0.5);
+        edge += rowH(s, r);
+      }
+      edge = 0;
+      for (let c = c0; c < c1; c++) {
+        o.moveTo(edge + 0.5, 0);
+        o.lineTo(edge + 0.5, h);
+        edge += colW(s, c);
+      }
+      o.stroke();
     }
-    edge = 0;
-    for (let c = c0; c < c1; c++) {
-      o.moveTo(edge + 0.5, 0);
-      o.lineTo(edge + 0.5, h);
-      edge += colW(s, c);
-    }
-    o.stroke();
     o.font = "13px Roboto, sans-serif";
     o.textBaseline = "middle";
     o.textAlign = "left";
@@ -553,8 +558,8 @@ function mount(id: string, share: string): void {
           o.fillRect(px + 1, py + 1, Math.max(0, cw - 2), Math.max(0, rh - 2));
           color = "";
         }
-        if (cell?.style?.border) {
-          o.strokeStyle = "#202124";
+        if (cell?.style?.border || showGridlines) {
+          o.strokeStyle = cell?.style?.border ? "#202124" : "#e1e3e1";
           o.strokeRect(px + 0.5, py + 0.5, cw, rh);
           o.strokeStyle = "#e1e3e1";
         }
@@ -632,8 +637,10 @@ function mount(id: string, share: string): void {
         ctx.fillStyle = fill;
         ctx.fillRect(x + 1, y + 1, Math.max(0, w - 2), Math.max(0, h - 2));
       }
-      ctx.strokeStyle = cell?.style?.border ? "#202124" : "#e1e3e1";
-      ctx.strokeRect(x + 0.5, y + 0.5, w, h);
+      if (cell?.style?.border || showGridlines) {
+        ctx.strokeStyle = cell?.style?.border ? "#202124" : "#e1e3e1";
+        ctx.strokeRect(x + 0.5, y + 0.5, w, h);
+      }
       // While a cell is being typed into, show what is in the formula bar (the tile cache keeps committed values).
       const text = editing && r === head.r && c === head.c ? formula.value : shown(s, r, c);
       if (text) {
@@ -931,12 +938,7 @@ function mount(id: string, share: string): void {
     add.type = "button";
     add.textContent = "+";
     add.setAttribute("aria-label", "Add sheet");
-    add.addEventListener("click", () => {
-      const sheetId = "s" + Math.random().toString(36).slice(2, 8);
-      submit([{ t: "addsheet", sheet: sheetId, name: "Sheet" + (book().sheets.length + 1) }]);
-      sheetIndex = book().sheets.length - 1;
-      paint();
-    });
+    add.addEventListener("click", () => addBlankSheet());
     root.appendChild(add);
   }
   document.querySelector("#sheet-duplicate")!.addEventListener("click", () => {
@@ -2213,6 +2215,12 @@ function mount(id: string, share: string): void {
   findReplaceBtn.addEventListener("click", () => replaceOne());
   document.querySelector("#find-close")!.addEventListener("click", () => closeFind());
   document.addEventListener("keydown", (ev) => {
+    if (ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey && (ev.key === "/" || ev.code === "Slash")) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openMenuSearch();
+      return;
+    }
     if (ev.altKey) return;
     const meta = ev.ctrlKey || ev.metaKey;
     const key = ev.key.toLowerCase();
@@ -2232,6 +2240,31 @@ function mount(id: string, share: string): void {
     } else if (ev.key === "Escape" && !findbar.hidden) {
       ev.preventDefault();
       closeFind();
+    } else if (ev.key === "Escape") {
+      const dialog = document.querySelector("#dialog") as HTMLElement | null;
+      const search = document.querySelector("#menu-search") as HTMLElement | null;
+      if (dialog && !dialog.hidden) {
+        ev.preventDefault();
+        dialog.hidden = true;
+      } else if (search && !search.hidden) {
+        ev.preventDefault();
+        search.hidden = true;
+        formula.focus();
+      }
+    } else if (meta && ev.shiftKey && (ev.key === "PageDown" || ev.key === "PageUp")) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      stepSheet(ev.key === "PageDown" ? 1 : -1);
+    } else if (ev.key === "F11" && ev.shiftKey && !meta && !ev.altKey) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      addBlankSheet();
+    } else if (meta && !ev.shiftKey && !ev.altKey && ev.code === "Backquote") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      showFormulas = !showFormulas;
+      sizeVersion++;
+      paint();
     } else if (meta && !ev.altKey && !ev.shiftKey && (key === "/" || ev.code === "Slash")) {
       ev.preventDefault();
       ev.stopPropagation();
@@ -2251,6 +2284,28 @@ function mount(id: string, share: string): void {
       ["Undo", "Ctrl+Z"],
       ["Redo", "Ctrl+Y"],
       ["Keyboard shortcuts", "Ctrl+/"],
+      ["Search the menus", "Alt+/"],
+      ["Cut", "Ctrl+X"],
+      ["Copy", "Ctrl+C"],
+      ["Paste", "Ctrl+V"],
+      ["Select all", "Ctrl+A"],
+      ["Select row", "Shift+Space"],
+      ["Select column", "Ctrl+Space"],
+      ["Edit cell", "F2"],
+      ["Row start / end", "Home / End"],
+      ["Insert rows or columns", "Ctrl+Alt+="],
+      ["Delete rows or columns", "Ctrl+Alt+-"],
+      ["Align left / center / right", "Ctrl+Shift+L / E / R"],
+      ["Number", "Ctrl+Shift+1"],
+      ["Currency", "Ctrl+Shift+4"],
+      ["Percent", "Ctrl+Shift+5"],
+      ["Clear formatting", "Ctrl+\\"],
+      ["Link", "Ctrl+K"],
+      ["Note", "Shift+F2"],
+      ["Show formulas", "Ctrl+`"],
+      ["Next sheet", "Ctrl+Shift+PageDown"],
+      ["Previous sheet", "Ctrl+Shift+PageUp"],
+      ["New sheet", "Shift+F11"],
     ];
     card.replaceChildren();
     const heading = document.createElement("h2");
@@ -2576,6 +2631,10 @@ function mount(id: string, share: string): void {
       (document.querySelector("#valid-dialog") as HTMLElement).dataset.r2 = String(box.r2);
       (document.querySelector("#valid-dialog") as HTMLElement).dataset.c2 = String(box.c2);
     },
+    gridlines: () => { showGridlines = !showGridlines; sizeVersion++; paint(); },
+    formulas: () => { showFormulas = !showFormulas; sizeVersion++; paint(); },
+    "menu-search": () => openMenuSearch(),
+    functions: () => openFunctionList(),
     cf: () => {
       const side = document.querySelector("#cf-side") as HTMLElement;
       const box = bounds();
@@ -2723,11 +2782,114 @@ function mount(id: string, share: string): void {
     tbMorePop.hidden = true;
     tbMoreBtn.setAttribute("aria-expanded", "false");
   };
+  let menuCursor = -1;
   const closeMenus = () => {
     for (const el of document.querySelectorAll<HTMLElement>(".menu-pop")) el.hidden = true;
+    for (const el of document.querySelectorAll<HTMLElement>(".menu-active")) el.classList.remove("menu-active");
+    menuCursor = -1;
     closeToolbarMore();
     closeCellMenu();
   };
+  function addBlankSheet(): void {
+    if (!canEdit()) return;
+    const sheetId = "s" + Math.random().toString(36).slice(2, 8);
+    submit([{ t: "addsheet", sheet: sheetId, name: "Sheet" + (book().sheets.length + 1) }]);
+    sheetIndex = book().sheets.length - 1;
+    paint();
+  }
+  function stepSheet(dir: number): void {
+    const count = book().sheets.length;
+    sheetIndex = Math.min(count - 1, Math.max(0, sheetIndex + dir));
+    anchor = { r: 0, c: 0 };
+    head = { ...anchor };
+    paint();
+  }
+  function openMenuSearch(): void {
+    const box = document.querySelector("#menu-search") as HTMLElement;
+    const input = document.querySelector("#menu-search-q") as HTMLInputElement;
+    box.hidden = false;
+    input.value = "";
+    (document.querySelector("#menu-search-list") as HTMLElement).innerHTML = "";
+    input.focus();
+  }
+  function menuHits(query: string): HTMLButtonElement[] {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return [...document.querySelectorAll<HTMLButtonElement>("#menubar [data-act]")].filter((button) => (button.textContent || "").toLowerCase().includes(q));
+  }
+  function openFunctionList(): void {
+    const card = document.querySelector("#dialog-card") as HTMLElement;
+    card.replaceChildren();
+    const heading = document.createElement("h2");
+    heading.textContent = "Function list";
+    const list = document.createElement("ul");
+    list.className = "shortcut-list";
+    for (const name of ["SUM", "AVERAGE", "COUNT", "IF", "IFS", "SUMIF", "SUMIFS", "COUNTIF", "COUNTIFS", "VLOOKUP", "XLOOKUP", "INDEX", "MATCH", "ROUND", "AND", "OR", "NOT", "DATE", "TEXT"]) {
+      const li = document.createElement("li");
+      li.textContent = name;
+      list.appendChild(li);
+    }
+    const close = document.createElement("button");
+    close.type = "button";
+    close.id = "dlg-close";
+    close.textContent = "Close";
+    close.addEventListener("click", () => { (document.querySelector("#dialog") as HTMLElement).hidden = true; });
+    card.append(heading, list, close);
+    (document.querySelector("#dialog") as HTMLElement).hidden = false;
+  }
+  const searchQ = document.querySelector("#menu-search-q") as HTMLInputElement;
+  searchQ.addEventListener("input", () => {
+    const list = document.querySelector("#menu-search-list") as HTMLElement;
+    list.innerHTML = "";
+    for (const button of menuHits(searchQ.value).slice(0, 8)) {
+      const li = document.createElement("li");
+      const item = document.createElement("button");
+      item.type = "button";
+      item.textContent = (button.textContent || "").replace(/\s+/g, " ").trim();
+      item.addEventListener("click", () => {
+        (document.querySelector("#menu-search") as HTMLElement).hidden = true;
+        button.click();
+      });
+      li.appendChild(item);
+      list.appendChild(li);
+    }
+  });
+  searchQ.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Enter") return;
+    const hit = menuHits(searchQ.value)[0];
+    if (!hit) return;
+    ev.preventDefault();
+    (document.querySelector("#menu-search") as HTMLElement).hidden = true;
+    hit.click();
+  });
+  document.addEventListener("keydown", (ev) => {
+    const search = document.querySelector("#menu-search") as HTMLElement | null;
+    if (search && !search.hidden && ev.key === "Escape") {
+      ev.preventDefault();
+      search.hidden = true;
+      formula.focus();
+      return;
+    }
+    const pop = document.querySelector<HTMLElement>("#menubar .menu-pop:not([hidden])");
+    if (!pop) return;
+    const items = [...pop.querySelectorAll<HTMLButtonElement>(":scope > button")];
+    if (!items.length) return;
+    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      menuCursor = ev.key === "ArrowDown" ? Math.min(items.length - 1, menuCursor + 1) : Math.max(0, menuCursor - 1);
+      if (menuCursor < 0) menuCursor = 0;
+      items.forEach((el, i) => el.classList.toggle("menu-active", i === menuCursor));
+    } else if (ev.key === "Enter" && menuCursor >= 0) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      items[menuCursor].click();
+    } else if (ev.key === "Escape" || ev.key === "ArrowLeft") {
+      ev.preventDefault();
+      closeMenus();
+      formula.focus();
+    }
+  }, true);
   const openToolbarMore = () => {
     if (!tbMorePop || !tbMoreBtn || tbMorePop.hidden === false) return;
     closeMenus();

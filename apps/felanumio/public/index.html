@@ -90,6 +90,8 @@
           <button type="button" data-act="freeze0c">No columns</button>
           <button type="button" data-act="freeze1c">1 column</button>
           <button type="button" data-act="freeze2c">2 columns</button>
+          <button type="button" data-act="gridlines">Show gridlines</button>
+          <button type="button" data-act="formulas">Show formulas</button>
         </div>
       </div>
       <div class="menu"><button type="button" class="menu-btn" data-menu="data">Data</button>
@@ -106,6 +108,8 @@
       <div class="menu"><button type="button" class="menu-btn" data-menu="help">Help</button>
         <div class="menu-pop" data-pop="help" hidden>
           <button type="button" data-act="shortcuts">Keyboard shortcuts</button>
+          <button type="button" data-act="menu-search">Search the menus</button>
+          <button type="button" data-act="functions">Function list</button>
         </div>
       </div>
       <div class="menu" id="menu-overflow" hidden>
@@ -256,6 +260,10 @@
       <ul id="cf-list"></ul>
       <button type="button" id="cf-close">Close</button>
     </aside>
+    <div id="menu-search" role="dialog" aria-label="Search the menus" hidden>
+      <input id="menu-search-q" type="text" aria-label="Search the menus" placeholder="Search the menus">
+      <ul id="menu-search-list"></ul>
+    </div>
     <div id="banner" hidden></div>
   </div>
   <div id="dialog" hidden><div class="card" id="dialog-card"></div></div>

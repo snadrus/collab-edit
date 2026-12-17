@@ -68,6 +68,11 @@ button { cursor: pointer; }
 #cf-list { list-style: none; padding: 0; margin: 8px 0; }
 #cf-list li { display: flex; justify-content: space-between; gap: 8px; align-items: center; min-height: 36px; }
 .menu-check { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; }
+.menu-pop button.menu-active { background: var(--hover); outline: 2px solid #1a73e8; }
+#menu-search { position: fixed; z-index: 80; left: 50%; top: 64px; transform: translateX(-50%); width: min(360px, calc(100vw - 24px)); background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 12px; }
+#menu-search input { width: 100%; box-sizing: border-box; height: 36px; }
+#menu-search-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 240px; overflow: auto; }
+#menu-search-list button { display: block; width: 100%; text-align: left; min-height: 36px; border: 0; background: transparent; }
 #filter-hosts { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
 .filter-btn { pointer-events: auto; position: absolute; width: 18px; height: 18px; padding: 0; border: 1px solid #dadce0; background: #fff; border-radius: 2px; line-height: 16px; }
 #filter-pop { position: fixed; z-index: 45; min-width: 160px; max-width: calc(100vw - 16px); max-height: 50vh; overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); padding: 8px; }
@@ -96,6 +101,7 @@ button { cursor: pointer; }
 #findbar button:hover { background: var(--hover); }
 #findbar .material-symbols-outlined { font-size: 20px; }
 #dialog { position: fixed; inset: 0; background: rgba(32, 33, 36, 0.32); display: grid; place-items: center; z-index: 50; }
+#dialog-card { max-height: calc(100vh - 48px); overflow: auto; }
 .card { background: white; border-radius: 12px; padding: 16px; min-width: 320px; box-shadow: var(--shadow); }
 .card input, .card button { display: block; margin: 8px 0; width: 100%; }
 .note { border: 1px solid #dadce0; border-radius: 8px; padding: 8px; margin: 8px 0; }
