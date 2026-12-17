@@ -822,6 +822,7 @@ function mountEditor(id: string, shareToken = ""): void {
     "section-cont": () => editor.insertSection("cont"),
     equation: () => openEquation(),
     chars: () => openCharacters(),
+    emoji: () => openEmoji(),
     "cols-1": () => editor.setColumns(1),
     "cols-2": () => editor.setColumns(2),
     "cols-3": () => editor.setColumns(3),
@@ -1348,6 +1349,30 @@ function mountEditor(id: string, shareToken = ""): void {
     });
     wrap.append(hint, input, save);
     openDialog(index == null ? "Insert equation" : "Edit equation", wrap);
+  }
+
+  function openEmoji(): void {
+    const emoji = [
+      "😀", "😁", "😂", "🤣", "😊", "😍", "😘", "😎", "🤔", "😢", "😡", "😴",
+      "👍", "👎", "👏", "🙏", "💪", "👋", "👀", "💯",
+      "❤️", "✨", "🔥", "⭐", "🎉", "✅", "❌", "💡", "📌", "📎",
+      "📅", "⏰", "🚀", "🏠", "📁", "📝", "📞", "✉️",
+    ];
+    const grid = document.createElement("div");
+    grid.className = "char-grid";
+    for (const ch of emoji) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = ch;
+      btn.addEventListener("click", () => {
+        editor.insertText(ch);
+        if (editor.screenReader) speak(ch);
+        closeDialog();
+        editor.focus();
+      });
+      grid.append(btn);
+    }
+    openDialog("Emoji", grid);
   }
 
   function openCharacters(): void {
