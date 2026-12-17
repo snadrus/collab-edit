@@ -19,7 +19,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Format menu | 10 | 3 | 7 |
 | Data menu | 7 | 0 | 6 |
 | Tools, Extensions, Help | 5 | 0 | 5 |
-| Toolbar | 7 | 5 | 1 |
+| Toolbar | 8 | 4 | 1 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
 | Keyboard shortcuts (Google help 181110) | 19 | 4 | 24 |
 | Functions (Google Sheets function list) | 24 | 2 | 4 |
@@ -27,7 +27,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **116** | **39** | **83** |
+| **Total (238 rows)** | **117** | **38** | **83** |
 
 ## File menu
 
@@ -172,7 +172,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Strikethrough / text color | Partial | Text color yes; no strikethrough | M | S | collab-edit |
 | Fill color / borders / merge | Partial | Fill and a border toggle; no merge button | M | M | collab-edit |
 | Horizontal align / vertical align / wrapping / rotation | Partial | Horizontal and vertical align, and overflow / wrap / clip. No rotation | M | M | collab-edit |
-| Insert link / comment / chart | Partial | Comments panel toggle and Insert menu; no link button | M | S | collab-edit |
+| Insert link / comment / chart | Have | The toolbar Insert link button opens the link dialog, the Chart button adds a bar chart for the selection, and the comments button opens the comments panel | M | - | collab-edit |
 | Filter / filter views | Missing | Not offered | H | L | collab-edit |
 | Functions (sigma) | Have | The toolbar Functions button writes SUM, AVERAGE, COUNT, MAX, or MIN over the cells above the cursor, the cells to its left, or the selection | L | - | collab-edit |
 | Phone toolbar overflow | Have | ... overflow on phones | M | - | collab-edit |

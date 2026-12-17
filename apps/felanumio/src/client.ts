@@ -4078,6 +4078,8 @@ function mount(id: string, share: string): void {
       if (label) send({ t: "namever", label });
     },
   };
+  document.querySelector("#link-tool")!.addEventListener("click", () => actions.link());
+  document.querySelector("#chart-tool")!.addEventListener("click", () => actions.chart());
 
   document.addEventListener("fullscreenchange", () => {
     const on = String(!!document.fullscreenElement);
