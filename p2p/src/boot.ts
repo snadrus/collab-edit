@@ -1,7 +1,7 @@
 import type { Thread } from "../../src/shared/threads.ts";
 import { readPrivateVersion, splitPrivateFragment } from "./private-link.ts";
 import { type Book, emptyBook } from "../../apps/felanumio/src/ot.ts";
-import { type Snapshot, emptyDoc, snapshotDoc } from "../../src/shared/doc.ts";
+import { type Snapshot, emptyDoc, restoreDoc, snapshotDoc } from "../../src/shared/doc.ts";
 import { DEFAULT_PAGE } from "../../src/shared/page.ts";
 import { BookSession, type BookRecord } from "./book-hub.ts";
 import { DocSession, type DocRecord } from "./docs-hub.ts";
@@ -162,7 +162,7 @@ function installFetch(): void {
     }
     if (url.pathname === "/api/docs" && method === "POST") return jsonResponse(await createRoom("doc"), 201);
     const copy = url.pathname.match(/^\/api\/docs\/([A-Za-z0-9_-]+)\/copy$/);
-    if (copy && method === "POST") return jsonResponse(await copyDoc(copy[1]), 201);
+    if (copy && method === "POST") return jsonResponse(await copyDoc(copy[1], copySnapshot(init?.body)), 201);
     if (url.pathname === "/api/books" && method === "GET") {
       const rows = await listRecords("book");
       return jsonResponse(rows.map((row) => ({ id: row.id, title: row.title, updated: row.updated })));
@@ -179,7 +179,19 @@ function installFetch(): void {
   };
 }
 
-async function copyDoc(sourceId: string): Promise<{ id: string; title: string }> {
+/** A version copy sends the preview snapshot. Anything else copies the document as it is now. */
+function copySnapshot(body: BodyInit | null | undefined): Snapshot | undefined {
+  if (typeof body !== "string" || !body.trim()) return undefined;
+  try {
+    const parsed = JSON.parse(body) as { snapshot?: Snapshot };
+    if (!parsed.snapshot || typeof parsed.snapshot !== "object") return undefined;
+    return snapshotDoc(restoreDoc(parsed.snapshot));
+  } catch {
+    return undefined;
+  }
+}
+
+async function copyDoc(sourceId: string, snapshot?: Snapshot): Promise<{ id: string; title: string }> {
   const id = randomId();
   const secret = randomId() + randomId();
   let source: DocRecord | null = null;
@@ -199,9 +211,9 @@ async function copyDoc(sourceId: string): Promise<{ id: string; title: string }>
   const record: DocRecord = {
     title,
     rev: 0,
-    snapshot: source?.snapshot ?? snapshotDoc(emptyDoc()),
+    snapshot: snapshot ?? source?.snapshot ?? snapshotDoc(emptyDoc()),
     page: source?.page ?? { ...DEFAULT_PAGE },
-    ...(source?.threads?.length ? { threads: source.threads } : {}),
+    ...(!snapshot && source?.threads?.length ? { threads: source.threads } : {}),
   };
   localStorage.setItem(ownerKey("doc", id), "1");
   localStorage.setItem(secretKey("doc", id), secret);

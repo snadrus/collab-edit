@@ -1017,6 +1017,7 @@ function mountEditor(id: string, shareToken = ""): void {
     editor.exitPreview();
     (document.querySelector("#history-banner") as HTMLElement).hidden = true;
     (document.querySelector("#history-restore") as HTMLButtonElement).hidden = true;
+    (document.querySelector("#history-copy") as HTMLButtonElement).hidden = true;
   }
 
   function renderHistory(rows: VersionRow[]): void {
@@ -1125,6 +1126,7 @@ function mountEditor(id: string, shareToken = ""): void {
         banner.hidden = false;
         banner.textContent = "Previewing " + (msg.label || msg.name || "this version") + ". Edits are highlighted.";
         (document.querySelector("#history-restore") as HTMLButtonElement).hidden = false;
+        (document.querySelector("#history-copy") as HTMLButtonElement).hidden = false;
         if (previewWait) {
           previewWait();
           previewWait = null;
@@ -1244,6 +1246,20 @@ function mountEditor(id: string, shareToken = ""): void {
     const target = editor.preview;
     if (target) editor.replaceDocument(target);
     closeHistory();
+  });
+  document.querySelector("#history-copy")!.addEventListener("click", () => {
+    const preview = editor.preview;
+    if (!preview) return;
+    void fetch("/api/docs/" + encodeURIComponent(id) + "/copy", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ snapshot: snapshotDoc(preview) }),
+    })
+      .then((r) => r.json())
+      .then((body: { id: string }) => {
+        if (editor.screenReader) speak("Copy created");
+        window.open(docUrl(body.id), "_blank", "noopener");
+      });
   });
   (document.querySelector("#import-file") as HTMLInputElement).addEventListener("change", () => {
     const input = document.querySelector("#import-file") as HTMLInputElement;

@@ -586,6 +586,8 @@ body.phone-fit #pages, body.phone-fit .page { touch-action: manipulation; }
 .history-item strong { font-size: 14px; }
 .history-item span { color: var(--muted); font-size: 12px; }
 .history-item:hover, .history-item[aria-current="true"] { background: var(--hover); }
+#history footer { flex-wrap: wrap; gap: 8px; }
+#history-copy { background: transparent; color: var(--blue); border: 0; border-radius: 16px; padding: 8px 14px; }
 #history-restore { background: var(--blue); color: white; border: 0; border-radius: 16px; padding: 8px 14px; }
 
 #input {
