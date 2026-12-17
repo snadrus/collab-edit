@@ -15,7 +15,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | File menu | 16 | 6 | 6 |
 | Edit menu | 7 | 0 | 0 |
 | View menu | 8 | 0 | 2 |
-| Insert menu | 23 | 2 | 5 |
+| Insert menu | 24 | 2 | 4 |
 | Format menu | 20 | 3 | 9 |
 | Tools menu | 5 | 4 | 5 |
 | Extensions and Help | 1 | 1 | 2 |
@@ -26,7 +26,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Version history and sharing | 6 | 2 | 3 |
 | Import and export | 3 | 1 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **161** | **26** | **43** |
+| **Total (230 rows)** | **162** | **26** | **42** |
 
 ## File menu
 
@@ -105,7 +105,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Link | Have | Insert > Link, Ctrl+K | H | - | collab-edit |
 | Drawing (new) | Have | Insert > Drawing | L | - | collab-edit |
 | Chart (bar, column, line, pie; from Sheets) | Partial | Insert > Chart creates a static chart; no link to a ProvenGrid range | L | L | collab-edit |
-| Symbols > Emoji | Missing | Only voting-chip emoji; no emoji picker | L | S | collab-edit |
+| Symbols > Emoji | Have | Insert > Emoji opens a picker of common emoji and inserts the one you choose | L | - | collab-edit |
 | Symbols > Special characters | Have | Insert > Special characters | L | - | collab-edit |
 | Symbols > Equation | Have | Insert > Equation | L | - | collab-edit |
 | Tabs (document tabs) | Partial | Outline sidebar only; no multi-tab documents | M | L | collab-edit |
