@@ -20,13 +20,13 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Tools menu | 5 | 3 | 6 |
 | Extensions and Help | 1 | 1 | 2 |
 | Toolbar | 6 | 3 | 0 |
-| Context menu (right click) | 7 | 0 | 5 |
+| Context menu (right click) | 7 | 1 | 4 |
 | Keyboard shortcuts (Google help 179738) | 35 | 2 | 9 |
 | Comments, suggestions, mentions | 6 | 3 | 4 |
 | Version history and sharing | 5 | 3 | 3 |
 | Import and export | 2 | 2 | 1 |
 | Offline, mobile web, accessibility | 6 | 3 | 0 |
-| **Total (230 rows)** | **140** | **33** | **57** |
+| **Total (230 rows)** | **140** | **34** | **56** |
 
 ## File menu
 
@@ -214,7 +214,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Spelling suggestions / Add to dictionary / Ignore | Have | Context menu on misspelled word | M | - | collab-edit |
 | Clear formatting | Have | Context menu | L | - | collab-edit |
 | Select all matching text | Missing | Not offered | L | S | collab-edit |
-| Table: insert/delete row and column, merge cells | Missing | Context menu has no table items (table tools bar only) | M | S | collab-edit |
+| Table: insert/delete row and column, merge cells | Partial | Right-click or Shift+F10 in a table offers Add row, Remove row, Add column, and Remove column. Merge cells is not offered | M | M | collab-edit |
 | Image: alt text, rotate | Have | Context menu image items | M | - | collab-edit |
 | View more actions (smart chips, define, translate) | Missing | Not offered | L | M | collab-edit |
 | Open the context menu from keyboard (Shift+F10) | Have | editor.ts | M | - | collab-edit |

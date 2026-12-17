@@ -2506,6 +2506,9 @@ function mountEditor(id: string, shareToken = ""): void {
   });
 
   function openContext(x: number, y: number, index: number): void {
+    const lo = Math.min(editor.anchor, editor.head);
+    const hi = Math.max(editor.anchor, editor.head);
+    if (index < lo || index > hi) editor.setSelection(index, index);
     const menu = document.querySelector("#context") as HTMLElement;
     menu.replaceChildren();
     const word = editor.wordAt(index);
@@ -2534,6 +2537,12 @@ function mountEditor(id: string, shareToken = ""): void {
       addCtx(menu, "Rotate 90°", () => editor.setImageRotation(index, ((style.rot || 0) + 90) % 360));
     }
     if (style.embed === "eq") addCtx(menu, "Edit equation", () => openEquation(index));
+    if (editor.inTable()) {
+      addCtx(menu, "Add row", () => editor.addRow());
+      addCtx(menu, "Remove row", () => editor.removeRow());
+      addCtx(menu, "Add column", () => editor.addColumn());
+      addCtx(menu, "Remove column", () => editor.removeColumn());
+    }
     addCtx(menu, "Comment", () => chrome.openComment());
     addCtx(menu, "Link", () => chrome.openLink());
     addCtx(menu, "Clear formatting", () => editor.clearFormatting());
@@ -2550,6 +2559,7 @@ function mountEditor(id: string, shareToken = ""): void {
     btn.addEventListener("click", () => {
       menu.hidden = true;
       run();
+      editor.focus();
     });
     menu.appendChild(btn);
   }
