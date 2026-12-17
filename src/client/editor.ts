@@ -2493,6 +2493,11 @@ export class Editor {
     const meta = e.metaKey || e.ctrlKey;
     const key = e.key.toLowerCase();
     const code = e.code;
+    if (meta && e.altKey && e.shiftKey && key === "a") {
+      e.preventDefault();
+      this.hooks.onCommand?.("discuss");
+      return true;
+    }
     if (meta && e.altKey && !e.shiftKey && key === "z") {
       e.preventDefault();
       this.toggleScreenReader();
