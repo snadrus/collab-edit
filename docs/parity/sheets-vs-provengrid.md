@@ -15,7 +15,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | File menu | 10 | 6 | 5 |
 | Edit menu | 5 | 2 | 1 |
 | View menu | 3 | 2 | 1 |
-| Insert menu | 3 | 8 | 6 |
+| Insert menu | 4 | 7 | 6 |
 | Format menu | 10 | 3 | 7 |
 | Data menu | 9 | 0 | 4 |
 | Tools, Extensions, Help | 5 | 0 | 5 |
@@ -23,11 +23,11 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Context menu (right click on cells, row/column headers, tabs) | 5 | 2 | 1 |
 | Keyboard shortcuts (Google help 181110) | 42 | 1 | 4 |
 | Functions (Google Sheets function list) | 24 | 2 | 4 |
-| Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 14 | 3 | 2 |
+| Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 15 | 2 | 2 |
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **153** | **37** | **48** |
+| **Total (238 rows)** | **155** | **35** | **48** |
 
 ## File menu
 
@@ -88,7 +88,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Columns left / right | Partial | Column left only | H | S | collab-edit |
 | Sheet (Shift+F11) | Have | Insert > Sheet, Shift+F11, and the + tab add a sheet and switch to it | M | - | collab-edit |
 | Chart | Partial | Insert > Chart makes a bar chart in the side panel. Edit chart sets the title, type, range, series, axes, and color | M | L | collab-edit |
-| Pivot table | Partial | Insert > Pivot table groups the selection by one column and writes a new sheet with the SUM of another column. Column fields and filters are still missing | M | L | collab-edit |
+| Pivot table | Have | Insert > Pivot table groups the selection by a row field and an optional column field, sums a value column, and can keep only rows whose filter column equals a value | M | - | collab-edit |
 | Image (in cell / over cells) | Missing | Not offered | L | M | collab-edit |
 | Drawing | Missing | Not offered | L | M | collab-edit |
 | Function (menu of functions) | Have | Insert > Function writes SUM, AVERAGE, COUNT, MAX, or MIN over the cells above the cursor, the cells to its left, or the selection | L | - | collab-edit |
@@ -299,7 +299,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Charts: column, area, scatter, combo, histogram, table, gauge, geo | Missing | Not offered | L | M | collab-edit |
 | Charts: chart editor (data range, series, axis, titles, colors) | Have | Edit chart sets the title, bar/line/pie type, data range, series name with labels in the first column, axis titles, and series color | M | - | collab-edit |
 | Charts: floating over the grid, move and resize, multiple charts | Partial | One chart at a time in the side panel | M | L | collab-edit |
-| Pivot tables (create, rows, columns, values, filters) | Partial | Insert > Pivot table groups by one row field and sums one value column onto a new sheet. Column fields and filters are still missing | M | L | collab-edit |
+| Pivot tables (create, rows, columns, values, filters) | Have | Insert > Pivot table writes a new sheet from a row field, an optional column field, a summed value, and an optional equals filter | M | - | collab-edit |
 
 ## Comments, notes, version history, sharing
 

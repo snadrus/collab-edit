@@ -4237,21 +4237,33 @@ function mount(id: string, share: string): void {
     const n = Number(raw);
     return Number.isFinite(n) ? n : null;
   }
+  function fillPivotSelect(sel: HTMLSelectElement, box: { c1: number; c2: number; r1: number }, blank: string | null): void {
+    sel.replaceChildren();
+    if (blank != null) {
+      const none = document.createElement("option");
+      none.value = "";
+      none.textContent = blank;
+      sel.append(none);
+    }
+    for (let c = box.c1; c <= box.c2; c++) {
+      const option = document.createElement("option");
+      option.value = String(c);
+      option.textContent = pivotLabel(box.r1, c) || indexToCol(c);
+      sel.append(option);
+    }
+  }
   function openPivot(): void {
     const box = bounds();
     const rowSel = document.querySelector("#pivot-row") as HTMLSelectElement;
+    const colSel = document.querySelector("#pivot-col") as HTMLSelectElement;
     const valueSel = document.querySelector("#pivot-value") as HTMLSelectElement;
-    rowSel.replaceChildren();
-    valueSel.replaceChildren();
-    for (let c = box.c1; c <= box.c2; c++) {
-      const header = pivotLabel(box.r1, c) || indexToCol(c);
-      const option = document.createElement("option");
-      option.value = String(c);
-      option.textContent = header;
-      rowSel.append(option);
-      valueSel.append(option.cloneNode(true));
-    }
+    const filterSel = document.querySelector("#pivot-filter") as HTMLSelectElement;
+    fillPivotSelect(rowSel, box, null);
+    fillPivotSelect(colSel, box, "(none)");
+    fillPivotSelect(valueSel, box, null);
+    fillPivotSelect(filterSel, box, "(none)");
     if (valueSel.options.length > 1) valueSel.selectedIndex = 1;
+    (document.querySelector("#pivot-filter-value") as HTMLInputElement).value = "";
     (document.querySelector("#pivot-dialog") as HTMLElement).hidden = false;
     rowSel.focus();
   }
@@ -4259,34 +4271,66 @@ function mount(id: string, share: string): void {
     const box = bounds();
     const rowC = Number((document.querySelector("#pivot-row") as HTMLSelectElement).value);
     const valueC = Number((document.querySelector("#pivot-value") as HTMLSelectElement).value);
+    const colRaw = (document.querySelector("#pivot-col") as HTMLSelectElement).value;
+    const filterRaw = (document.querySelector("#pivot-filter") as HTMLSelectElement).value;
+    const filterText = (document.querySelector("#pivot-filter-value") as HTMLInputElement).value;
+    const colC = colRaw === "" ? null : Number(colRaw);
+    const filterC = filterRaw === "" ? null : Number(filterRaw);
     if (!Number.isInteger(rowC) || !Number.isInteger(valueC)) return;
-    const groups = new Map<string, number>();
-    const order: string[] = [];
-    for (let r = box.r1 + 1; r <= box.r2; r++) {
-      const label = pivotLabel(r, rowC);
-      if (!label) continue;
-      if (!groups.has(label)) {
-        groups.set(label, 0);
-        order.push(label);
-      }
-      const n = pivotNumber(r, valueC);
-      if (n != null) groups.set(label, (groups.get(label) || 0) + n);
-    }
+    const kept = (r: number) => filterC == null || pivotLabel(r, filterC) === filterText;
     const id = "s" + Math.random().toString(36).slice(2, 8);
     let name = "Pivot";
     let n = 2;
     while (book().sheets.some((item) => item.name === name)) name = "Pivot " + n++;
     const rowHeader = pivotLabel(box.r1, rowC) || "Row";
     const valueHeader = pivotLabel(box.r1, valueC) || "Value";
-    const ops: GridOp[] = [
-      { t: "addsheet", sheet: id, name },
-      { t: "set", sheet: id, r: 0, c: 0, v: rowHeader },
-      { t: "set", sheet: id, r: 0, c: 1, v: "SUM of " + valueHeader },
-    ];
-    order.forEach((label, i) => {
-      ops.push({ t: "set", sheet: id, r: i + 1, c: 0, v: label });
-      ops.push({ t: "set", sheet: id, r: i + 1, c: 1, v: String(groups.get(label)) });
-    });
+    const ops: GridOp[] = [{ t: "addsheet", sheet: id, name }];
+    if (colC == null) {
+      const groups = new Map<string, number>();
+      const order: string[] = [];
+      for (let r = box.r1 + 1; r <= box.r2; r++) {
+        if (!kept(r)) continue;
+        const label = pivotLabel(r, rowC);
+        if (!label) continue;
+        if (!groups.has(label)) {
+          groups.set(label, 0);
+          order.push(label);
+        }
+        const amount = pivotNumber(r, valueC);
+        if (amount != null) groups.set(label, (groups.get(label) || 0) + amount);
+      }
+      ops.push({ t: "set", sheet: id, r: 0, c: 0, v: rowHeader }, { t: "set", sheet: id, r: 0, c: 1, v: "SUM of " + valueHeader });
+      order.forEach((label, i) => {
+        ops.push({ t: "set", sheet: id, r: i + 1, c: 0, v: label });
+        ops.push({ t: "set", sheet: id, r: i + 1, c: 1, v: String(groups.get(label)) });
+      });
+    } else {
+      const matrix = new Map<string, Map<string, number>>();
+      const rowOrder: string[] = [];
+      const colOrder: string[] = [];
+      for (let r = box.r1 + 1; r <= box.r2; r++) {
+        if (!kept(r)) continue;
+        const rowLabel = pivotLabel(r, rowC);
+        if (!rowLabel) continue;
+        const colLabel = pivotLabel(r, colC) || "(blank)";
+        if (!matrix.has(rowLabel)) {
+          matrix.set(rowLabel, new Map());
+          rowOrder.push(rowLabel);
+        }
+        if (!colOrder.includes(colLabel)) colOrder.push(colLabel);
+        const amount = pivotNumber(r, valueC);
+        if (amount == null) continue;
+        const line = matrix.get(rowLabel)!;
+        line.set(colLabel, (line.get(colLabel) || 0) + amount);
+      }
+      ops.push({ t: "set", sheet: id, r: 0, c: 0, v: rowHeader });
+      colOrder.forEach((label, c) => ops.push({ t: "set", sheet: id, r: 0, c: c + 1, v: label }));
+      rowOrder.forEach((rowLabel, r) => {
+        ops.push({ t: "set", sheet: id, r: r + 1, c: 0, v: rowLabel });
+        const line = matrix.get(rowLabel)!;
+        colOrder.forEach((colLabel, c) => ops.push({ t: "set", sheet: id, r: r + 1, c: c + 1, v: String(line.get(colLabel) || 0) }));
+      });
+    }
     submit(ops);
     const index = book().sheets.findIndex((item) => item.id === id);
     if (index >= 0) {

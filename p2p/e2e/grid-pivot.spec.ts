@@ -56,6 +56,40 @@ test("a pivot sums one column for each row label", async ({ page }) => {
   ]);
 });
 
+test("a pivot can split sums across columns and filter rows", async ({ page }) => {
+  await newSheet(page);
+  const columns = [
+    ["Fruit", "Apple", "Pear", "Apple", "Apple"],
+    ["Region", "East", "East", "West", "East"],
+    ["Status", "keep", "drop", "keep", "keep"],
+    ["Qty", "2", "9", "3", "4"],
+  ];
+  for (let c = 0; c < columns.length; c++) {
+    await page.locator("#grid").click({ position: { x: 80 + c * 100, y: 40 } });
+    for (const value of columns[c]) {
+      await page.keyboard.type(value);
+      await page.keyboard.press("Enter");
+    }
+  }
+  await page.locator("#grid").click({ position: { x: 80, y: 40 } });
+  await page.locator("#grid").click({ position: { x: 380, y: 136 }, modifiers: ["Shift"] });
+  await openMenu(page, "insert");
+  await page.locator("[data-act=pivot]").click();
+  await page.locator("#pivot-row").selectOption({ label: "Fruit" });
+  await page.locator("#pivot-col").selectOption({ label: "Region" });
+  await page.locator("#pivot-value").selectOption({ label: "Qty" });
+  await page.locator("#pivot-filter").selectOption({ label: "Status" });
+  await page.locator("#pivot-filter-value").fill("keep");
+  await page.locator("#pivot-create").click();
+  await expect.poll(() => page.evaluate(() => {
+    const sheet = (window as unknown as { __sheet: { raw: (r: number, c: number) => string } }).__sheet;
+    return [0, 1].map((r) => [0, 1, 2].map((c) => sheet.raw(r, c)));
+  })).toEqual([
+    ["Fruit", "East", "West"],
+    ["Apple", "6", "3"],
+  ]);
+});
+
 test("the pivot dialog stays on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await newSheet(page);
