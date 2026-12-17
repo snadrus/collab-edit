@@ -1,6 +1,6 @@
 import type { Thread } from "../../src/shared/threads.ts";
 import { readPrivateVersion, splitPrivateFragment } from "./private-link.ts";
-import { type Book } from "../../apps/felanumio/src/ot.ts";
+import { type Book, emptyBook } from "../../apps/felanumio/src/ot.ts";
 import { type Snapshot, emptyDoc, snapshotDoc } from "../../src/shared/doc.ts";
 import { DEFAULT_PAGE } from "../../src/shared/page.ts";
 import { BookSession, type BookRecord } from "./book-hub.ts";
@@ -168,6 +168,8 @@ function installFetch(): void {
       return jsonResponse(rows.map((row) => ({ id: row.id, title: row.title, updated: row.updated })));
     }
     if (url.pathname === "/api/books" && method === "POST") return jsonResponse(await createRoom("book"), 201);
+    const bookCopy = url.pathname.match(/^\/api\/books\/([A-Za-z0-9_-]+)\/copy$/);
+    if (bookCopy && method === "POST") return jsonResponse(await copyBook(bookCopy[1]), 201);
     // Old-format share links (/v|c|e/<id>): in P2P the token is the room id.
     const open = url.pathname.match(/^\/api\/open\/([A-Za-z0-9_-]+)$/);
     if (open && method === "GET") return jsonResponse({ id: open[1] });
@@ -204,6 +206,29 @@ async function copyDoc(sourceId: string): Promise<{ id: string; title: string }>
   localStorage.setItem(ownerKey("doc", id), "1");
   localStorage.setItem(secretKey("doc", id), secret);
   await saveRecord({ key: "doc:" + id, kind: "doc", id, title, updated: Date.now(), rev: 0, data: record });
+  return { id, title };
+}
+
+async function copyBook(sourceId: string): Promise<{ id: string; title: string }> {
+  const id = randomId();
+  const secret = randomId() + randomId();
+  let source: BookRecord | null = null;
+  if (bookSession && bookSession.id === sourceId) {
+    source = { title: bookSession.title, rev: bookSession.server.rev, book: bookSession.server.book, threads: bookSession.threads };
+  } else {
+    const saved = await loadRecord("book:" + sourceId);
+    source = (saved?.data as BookRecord | null) ?? null;
+  }
+  const title = ("Copy of " + (source?.title || "Untitled spreadsheet")).slice(0, 200);
+  const record: BookRecord = {
+    title,
+    rev: 0,
+    book: source?.book ? (JSON.parse(JSON.stringify(source.book)) as Book) : emptyBook(),
+    ...(source?.threads?.length ? { threads: JSON.parse(JSON.stringify(source.threads)) as NonNullable<BookRecord["threads"]> } : {}),
+  };
+  localStorage.setItem(ownerKey("book", id), "1");
+  localStorage.setItem(secretKey("book", id), secret);
+  await saveRecord({ key: "book:" + id, kind: "book", id, title, updated: Date.now(), rev: 0, data: record });
   return { id, title };
 }
 

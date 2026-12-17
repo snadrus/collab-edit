@@ -3335,6 +3335,15 @@ function mount(id: string, share: string): void {
     },
     import: () => openImport("replace", "Import"),
     open: () => openImport("replace", "Open"),
+    makecopy: () => {
+      const id = routePath().match(/^\/(?:sheets\/)?b\/([A-Za-z0-9_-]+)/)?.[1];
+      if (!id) return;
+      void fetch("/api/books/" + id + "/copy", { method: "POST" })
+        .then((res) => res.json())
+        .then((body: { id?: string }) => {
+          if (body.id) location.href = withPrivateTail(bookUrl(body.id));
+        });
+    },
     find: () => openFind(false),
     replace: () => openFind(true),
     csv: () => download("csv"),

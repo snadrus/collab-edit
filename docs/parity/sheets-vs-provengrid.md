@@ -12,7 +12,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 
 | Section | Have | Partial | Missing |
 |---|---:|---:|---:|
-| File menu | 9 | 6 | 6 |
+| File menu | 10 | 6 | 5 |
 | Edit menu | 4 | 2 | 2 |
 | View menu | 0 | 2 | 4 |
 | Insert menu | 0 | 8 | 9 |
@@ -27,7 +27,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Comments, notes, version history, sharing | 4 | 2 | 6 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **93** | **43** | **102** |
+| **Total (238 rows)** | **94** | **43** | **101** |
 
 ## File menu
 
@@ -36,7 +36,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | New spreadsheet | Have | Created from ProvenStorage New menu and the p2p home | H | - | collab-edit |
 | Open | Partial | File > Open opens a local file; browsing other books is in ProvenStorage | M | S | filecoin-folders/Gelato |
 | Import (csv, tsv, xlsx, ods; insert/replace sheet options) | Partial | File > Import and drag-drop (import.ts); replaces the book, no "insert new sheet" or "append" options | H | M | collab-edit |
-| Make a copy | Missing | No File > Make a copy | M | S | collab-edit |
+| Make a copy | Have | File > Make a copy opens a new spreadsheet named Copy of the current title, with the same sheets and values | M | - | collab-edit |
 | Share > Share with others | Partial | Copies shareLink(location.href) (client.ts ~1609); per-person roles are a separate design | H | L | collab-edit |
 | Share > Publish to web | Missing | Not offered | L | M | filecoin-folders/Gelato |
 | Email (email file / collaborators) | Missing | Not offered | L | M | collab-edit |
