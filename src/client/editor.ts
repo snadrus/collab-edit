@@ -3,7 +3,7 @@ import { type Role } from "../shared/access.ts";
 import { type CaseMode, caseDelta } from "../shared/case.ts";
 import { type Attrs, type Delta, CELL, EMBED, compose, isBreak, isNoop, transformPosition } from "../shared/delta.ts";
 import { applyReplacement, findRanges, regexOk } from "../shared/find.ts";
-import { insertSectionDelta, setColumnsDelta, type SectionKind } from "../shared/section.ts";
+import { columnGap, insertSectionDelta, setColumnOptionsDelta, setColumnsDelta, type SectionKind } from "../shared/section.ts";
 import {
   type CharStyle,
   type Doc,
@@ -1784,6 +1784,8 @@ export class Editor {
     if (para.sb != null) attrs.sb = para.sb;
     if (para.sa != null) attrs.sa = para.sa;
     if (para.cols === 2 || para.cols === 3) attrs.cols = para.cols;
+    if (para.cg != null) attrs.cg = para.cg;
+    if (para.nl) attrs.nl = true;
     return attrs;
   }
 
@@ -3110,6 +3112,22 @@ export class Editor {
   setColumns(cols: 1 | 2 | 3): void {
     const delta = setColumnsDelta(this.doc, this.head, cols);
     if (!isNoop(delta)) this.localDelta(delta, this.head);
+  }
+
+  /** Gap in px and whether to draw the line between columns. */
+  setColumnOptions(gap: number, line: boolean): void {
+    const delta = setColumnOptionsDelta(this.doc, this.head, gap, line);
+    if (!isNoop(delta)) this.localDelta(delta, this.head);
+    if (this.screenReader) speak(line ? "Column line" : "No column line");
+  }
+
+  columnFrame(): { gap: number; line: boolean; gutters: { x: number; line: boolean }[] } {
+    const para = paragraphStyle(this.doc, this.head);
+    return {
+      gap: columnGap(para.cg),
+      line: para.nl !== true,
+      gutters: this.layout.gutters.map((gutter) => ({ x: gutter.x, line: gutter.line !== false })),
+    };
   }
 
   insertSection(kind: SectionKind): void {

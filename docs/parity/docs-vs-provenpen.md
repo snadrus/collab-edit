@@ -16,7 +16,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Edit menu | 7 | 0 | 0 |
 | View menu | 8 | 0 | 2 |
 | Insert menu | 24 | 2 | 4 |
-| Format menu | 21 | 2 | 9 |
+| Format menu | 22 | 1 | 9 |
 | Tools menu | 6 | 4 | 4 |
 | Extensions and Help | 1 | 1 | 2 |
 | Toolbar | 7 | 2 | 0 |
@@ -26,7 +26,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Version history and sharing | 6 | 2 | 3 |
 | Import and export | 3 | 1 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **164** | **25** | **41** |
+| **Total (230 rows)** | **165** | **24** | **41** |
 
 ## File menu
 
@@ -140,7 +140,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Line & paragraph spacing presets | Have | Toolbar spacing 1/1.15/1.5/2/custom | M | - | collab-edit |
 | Add space before / after paragraph | Partial | Custom spacing dialog; no one-click add/remove | L | S | collab-edit |
 | Keep with next / keep lines together / prevent single lines | Missing | Not offered | L | M | collab-edit |
-| Columns (1/2/3, options) | Partial | Format > Columns 1/2/3; no spacing or line-between options | L | S | collab-edit |
+| Columns (1/2/3, options) | Have | Format > Columns sets one, two, or three columns. Column options sets the spacing and can hide the line between them | L | - | collab-edit |
 | Bullets & numbering (bulleted, numbered, checklist) | Have | Format menu, Ctrl+Shift+7/8/9 | H | - | collab-edit |
 | List options (restart numbering, custom bullets) | Have | Format > Restart numbering, or the context menu, starts a numbered item at a chosen number. Continue numbering clears it. Format > Bullet style sets the bullet glyph, and Enter keeps it on the next item | M | - | collab-edit |
 | Headers & footers options (different first page, odd/even) | Missing | Header/footer exist; no options dialog | L | M | collab-edit |

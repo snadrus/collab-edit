@@ -78,6 +78,10 @@ export interface CharStyle {
   check?: true;
   /** Column count. Meaningful on a table-row break. */
   cols?: number;
+  /** Gap between text columns, in px. Absent means 18. */
+  cg?: number;
+  /** True hides the line between text columns. Absent draws it. */
+  nl?: true;
   /** Table border width in px. Absent means 1. Lives on the row break. */
   bw?: number;
   /** Table border color (`#rrggbb`). Absent means the default gray. */

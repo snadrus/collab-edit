@@ -439,6 +439,7 @@ function mountEditor(id: string, shareToken = ""): void {
     insertFootnote: (text: string) => editor.insertFootnote(text),
     spacing: () => editor.paragraphSpacing(),
     setColumns: (cols: 1 | 2 | 3) => editor.setColumns(cols),
+    columnFrame: () => editor.columnFrame(),
     insertSection: (kind: "cont" | "next") => editor.insertSection(kind),
     applyCase: (mode: "lower" | "upper" | "title") => editor.applyCase(mode),
     insertEquation: (src: string) => editor.insertEquation(src),
@@ -833,6 +834,7 @@ function mountEditor(id: string, shareToken = ""): void {
     "cols-1": () => editor.setColumns(1),
     "cols-2": () => editor.setColumns(2),
     "cols-3": () => editor.setColumns(3),
+    "column-options": () => openColumnOptions(),
     "case-lower": () => editor.applyCase("lower"),
     "case-upper": () => editor.applyCase("upper"),
     "case-title": () => editor.applyCase("title"),
@@ -2185,6 +2187,23 @@ function mountEditor(id: string, shareToken = ""): void {
   }
 
   document.querySelector("#table-props")?.addEventListener("click", () => openTableProps());
+
+  function openColumnOptions(): void {
+    const cur = editor.columnFrame();
+    const wrap = document.createElement("div");
+    wrap.className = "setup";
+    wrap.innerHTML = `<label>Spacing <input id="col-gap" type="number" min="0" max="96" step="1" value="${cur.gap}"> px</label>
+      <label><input id="col-line" type="checkbox"${cur.line ? " checked" : ""}> Line between columns</label>
+      <button type="button" id="col-apply">Apply</button>`;
+    openDialog("Column options", wrap);
+    wrap.querySelector("#col-apply")!.addEventListener("click", () => {
+      const gap = Number((wrap.querySelector("#col-gap") as HTMLInputElement).value);
+      const line = (wrap.querySelector("#col-line") as HTMLInputElement).checked;
+      editor.setColumnOptions(gap, line);
+      closeDialog();
+      editor.focus();
+    });
+  }
 
   function openBulletStyle(): void {
     const grid = document.createElement("div");
