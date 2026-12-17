@@ -46,6 +46,8 @@ import { diffWords, encodeStrokes, lookupWord } from "../shared/tools.ts";
 import { loadQueue, saveQueue } from "./offline.ts";
 import { MB, ML, MR, MT, PAGE_H, PAGE_W, RULER_H, applyPage, currentPage, setViewFit } from "./layout.ts";
 import { Editor, decodeCommands, encodeCommands, type RemoteCaret } from "./editor.ts";
+import { MORE_FONTS, fontFamilyCss, rememberFont, savedFonts } from "./fonts.ts";
+import { speak } from "./screen-reader.ts";
 import { openNotifyPanel, openPersonCardAt } from "./mentions.ts";
 import { avatarInnerHtml, learnWallet, myWallet, refreshIdentity, resolveDisplayName, selfPerson, showSelfIdentity, watchWallet } from "../shared/person.ts";
 import { mountOfflineChip } from "../shared/offline.ts";
@@ -467,6 +469,7 @@ function mountEditor(id: string, shareToken = ""): void {
     ws.send(JSON.stringify({ t: "sel", anchor: editor.anchor, head: editor.head }));
   };
 
+  let fontShown = "Open Sans";
   const refreshChrome = () => {
     const live = navigator.onLine && !!ws && ws.readyState === WebSocket.OPEN;
     if (!document.documentElement.dataset.saveOwner) status.textContent = live ? (editor.dirty() ? "Saving…" : "All changes saved") : "Offline, changes will sync";
@@ -486,7 +489,13 @@ function mountEditor(id: string, shareToken = ""): void {
     const spacing = document.querySelector("#spacing") as HTMLSelectElement;
     const lh = String(state.lh);
     spacing.value = [...spacing.options].some((o) => o.value === lh) ? lh : "custom";
+    if (MORE_FONTS.some((font) => font.name === state.font) && !savedFonts().includes(state.font)) {
+      rememberFont(state.font);
+      fillFonts();
+    }
     setSelect("font", state.font);
+    const shown = (document.querySelector("#font") as HTMLSelectElement).value;
+    if (shown && shown !== "__more__") fontShown = shown;
     const size = document.querySelector("#size") as HTMLSelectElement;
     const sizeText = String(state.size);
     if ([...size.options].some((o) => o.value === sizeText)) size.value = sizeText;
@@ -896,8 +905,16 @@ function mountEditor(id: string, shareToken = ""): void {
     editor.setHeading((ev.target as HTMLSelectElement).value as Heading);
     editor.focus();
   });
+  fillFonts();
   (document.querySelector("#font") as HTMLSelectElement).addEventListener("change", (ev) => {
-    editor.setTextAttr({ font: (ev.target as HTMLSelectElement).value });
+    const select = ev.target as HTMLSelectElement;
+    if (select.value === "__more__") {
+      select.value = fontShown;
+      openMoreFonts();
+      return;
+    }
+    fontShown = select.value;
+    editor.setTextAttr({ font: select.value });
     editor.focus();
   });
   (document.querySelector("#size") as HTMLSelectElement).addEventListener("change", (ev) => {
@@ -1987,6 +2004,64 @@ function mountEditor(id: string, shareToken = ""): void {
 
   function sendPage(): void {
     send({ t: "page", page: currentPage(), ts: Date.now() });
+  }
+
+  function fillFonts(): void {
+    const font = document.querySelector("#font") as HTMLSelectElement;
+    const current = font.value === "__more__" ? "" : font.value;
+    font.replaceChildren();
+    for (const name of ["Open Sans", "Roboto", "Lora", "Roboto Mono", ...savedFonts()]) {
+      const option = document.createElement("option");
+      option.value = name;
+      option.textContent = name;
+      font.append(option);
+    }
+    const more = document.createElement("option");
+    more.value = "__more__";
+    more.textContent = "More fonts…";
+    font.append(more);
+    if (current && [...font.options].some((option) => option.value === current)) font.value = current;
+  }
+
+  function openMoreFonts(): void {
+    const wrap = document.createElement("div");
+    wrap.className = "font-more";
+    const search = document.createElement("input");
+    search.type = "search";
+    search.placeholder = "Search fonts";
+    search.setAttribute("aria-label", "Search fonts");
+    const list = document.createElement("div");
+    list.className = "font-more-list";
+    list.setAttribute("role", "listbox");
+    list.setAttribute("aria-label", "Fonts");
+    const paint = () => {
+      const query = search.value.trim().toLowerCase();
+      list.replaceChildren();
+      for (const font of MORE_FONTS) {
+        if (query && !font.name.toLowerCase().includes(query)) continue;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.setAttribute("role", "option");
+        btn.textContent = font.name;
+        btn.style.fontFamily = fontFamilyCss(font.name);
+        btn.addEventListener("click", () => {
+          rememberFont(font.name);
+          fillFonts();
+          const select = document.querySelector("#font") as HTMLSelectElement;
+          select.value = font.name;
+          editor.setTextAttr({ font: font.name });
+          if (editor.screenReader) speak(font.name);
+          closeDialog();
+          editor.focus();
+        });
+        list.append(btn);
+      }
+    };
+    search.addEventListener("input", paint);
+    wrap.append(search, list);
+    paint();
+    openDialog("Fonts", wrap);
+    window.setTimeout(() => search.focus(), 0);
   }
 
   function openSpacing(): void {

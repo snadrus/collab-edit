@@ -7,6 +7,7 @@ import { textColumns } from "../shared/section.ts";
 import { parseChart, parseStrokes } from "../shared/tools.ts";
 
 import { type PageSpec, normalizePage, DEFAULT_PAGE, fillPage } from "../shared/page.ts";
+import { fontFamilyCss } from "./fonts.ts";
 
 export let PAGE_W = DEFAULT_PAGE.w;
 export let PAGE_H = DEFAULT_PAGE.h;
@@ -225,7 +226,7 @@ export function fontString(doc: Doc, index: number): Face {
   const style = st.i ? "italic" : "normal";
   const color = st.link ? "#1155cc" : st.color || (para.h === "subtitle" ? "#666666" : "#202124");
   return {
-    css: `${style} ${weight} ${size}px "${family}"`,
+    css: `${style} ${weight} ${size}px ${fontFamilyCss(family)}`,
     size,
     color,
     underline: !!st.u || !!st.link,
