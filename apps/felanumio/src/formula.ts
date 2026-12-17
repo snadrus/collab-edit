@@ -900,6 +900,112 @@ function solveRate(nper: number, pmt: number, pv: number, fv: number, type: numb
   return null;
 }
 
+interface Area {
+  sheet: string | null;
+  r1: number;
+  c1: number;
+  r2: number;
+  c2: number;
+}
+
+const GRID_MAX_R = 1048575;
+const GRID_MAX_C = 16383;
+
+function areaFits(area: Area): boolean {
+  return area.r1 >= 0 && area.c1 >= 0 && area.r2 >= area.r1 && area.c2 >= area.c1 && area.r2 <= GRID_MAX_R && area.c2 <= GRID_MAX_C;
+}
+
+function sheetOfAddress(raw: string): { sheet: string | null; body: string } | null {
+  const text = raw.trim();
+  if (!text) return null;
+  if (text.startsWith("'")) {
+    let name = "";
+    let i = 1;
+    while (i < text.length) {
+      if (text[i] === "'" && text[i + 1] === "'") {
+        name += "'";
+        i += 2;
+        continue;
+      }
+      if (text[i] === "'") {
+        i++;
+        break;
+      }
+      name += text[i++];
+    }
+    if (text[i] !== "!") return null;
+    return { sheet: name, body: text.slice(i + 1).trim() };
+  }
+  const bang = text.lastIndexOf("!");
+  if (bang > 0) return { sheet: text.slice(0, bang), body: text.slice(bang + 1).trim() };
+  return { sheet: null, body: text };
+}
+
+function parseA1Area(raw: string): Area | null {
+  const parts = sheetOfAddress(raw);
+  if (!parts || !parts.body) return null;
+  const [startText, endText] = parts.body.split(":");
+  const start = parseCell((startText || "").trim(), parts.sheet);
+  const end = endText ? parseCell(endText.trim(), parts.sheet) : start;
+  if (!start || !end) return null;
+  const area = {
+    sheet: start.sheet,
+    r1: Math.min(start.r, end.r),
+    c1: Math.min(start.c, end.c),
+    r2: Math.max(start.r, end.r),
+    c2: Math.max(start.c, end.c),
+  };
+  return areaFits(area) ? area : null;
+}
+
+function r1c1Index(part: string | undefined, origin: number | undefined): number | null {
+  if (part == null || part === "") return origin ?? null;
+  if (part.startsWith("[")) {
+    if (origin == null) return null;
+    const delta = Number(part.slice(1, -1));
+    return Number.isFinite(delta) ? origin + delta : null;
+  }
+  const n = Number(part);
+  return Number.isFinite(n) && n >= 1 ? n - 1 : null;
+}
+
+function parseR1C1Area(raw: string, at?: { r: number; c: number }): Area | null {
+  const parts = sheetOfAddress(raw);
+  if (!parts || !parts.body) return null;
+  const cells = parts.body.split(":");
+  if (cells.length > 2) return null;
+  const parsed = cells.map((token) => {
+    const match = /^R(\d+|\[[-+]?\d+\])?C(\d+|\[[-+]?\d+\])?$/i.exec(token.trim());
+    if (!match) return null;
+    const r = r1c1Index(match[1], at?.r);
+    const c = r1c1Index(match[2], at?.c);
+    return r == null || c == null ? null : { r, c };
+  });
+  if (parsed.some((cell) => !cell)) return null;
+  const start = parsed[0]!;
+  const end = parsed[1] || start;
+  const area = {
+    sheet: parts.sheet,
+    r1: Math.min(start.r, end.r),
+    c1: Math.min(start.c, end.c),
+    r2: Math.max(start.r, end.r),
+    c2: Math.max(start.c, end.c),
+  };
+  return areaFits(area) ? area : null;
+}
+
+function addressText(row: number, col: number, abs: number, a1: boolean, sheetName: string): string | null {
+  if (row < 1 || col < 1 || row > GRID_MAX_R + 1 || col > GRID_MAX_C + 1 || abs < 1 || abs > 4) return null;
+  const absRow = abs === 1 || abs === 2;
+  const absCol = abs === 1 || abs === 3;
+  const body = a1
+    ? `${absCol ? "$" : ""}${indexToCol(col - 1)}${absRow ? "$" : ""}${row}`
+    : `${absRow ? "R" + row : "R[" + row + "]"}${absCol ? "C" + col : "C[" + col + "]"}`;
+  if (!sheetName) return body;
+  const quoted = /[^A-Za-z0-9_]/.test(sheetName) ? `'${sheetName.replace(/'/g, "''")}'` : sheetName;
+  return quoted + "!" + body;
+}
+
 export function evaluate(grid: GridRead, sheet: string, raw: string, stack: string[] = [], at?: { r: number; c: number }): Value {
   if (!raw.startsWith("=")) {
     if (raw === "") return { t: "z" };
@@ -929,16 +1035,26 @@ export function evaluate(grid: GridRead, sheet: string, raw: string, stack: stri
     if (node.k === "bin") return evalBin(node.op, evalExpr(node.l, seen), evalExpr(node.r, seen));
     return evalCall(node.name, node.args, seen);
   };
+  const cellsIn = (area: Area, seen: string[]): Value[] => {
+    const values: Value[] = [];
+    for (let r = area.r1; r <= area.r2; r++) {
+      for (let c = area.c1; c <= area.c2; c++) values.push(evalRef({ sheet: area.sheet, r, c, absR: false, absC: false }, seen));
+    }
+    return values;
+  };
   const cellsOf = (node: Expr, seen: string[]): Value[] => {
+    if (node.k === "call" && (node.name === "OFFSET" || node.name === "INDIRECT")) {
+      const area = referenceBox(node, seen);
+      return "t" in area ? [area] : cellsIn(area, seen);
+    }
     if (node.k === "range") {
-      const sheetName = node.a.sheet || node.b.sheet || sheet;
-      const r1 = Math.min(node.a.r, node.b.r);
-      const r2 = Math.max(node.a.r, node.b.r);
-      const c1 = Math.min(node.a.c, node.b.c);
-      const c2 = Math.max(node.a.c, node.b.c);
-      const values: Value[] = [];
-      for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) values.push(evalRef({ sheet: sheetName, r, c, absR: false, absC: false }, seen));
-      return values;
+      return cellsIn({
+        sheet: node.a.sheet || node.b.sheet,
+        r1: Math.min(node.a.r, node.b.r),
+        c1: Math.min(node.a.c, node.b.c),
+        r2: Math.max(node.a.r, node.b.r),
+        c2: Math.max(node.a.c, node.b.c),
+      }, seen);
     }
     return [evalExpr(node, seen)];
   };
@@ -951,6 +1067,74 @@ export function evaluate(grid: GridRead, sheet: string, raw: string, stack: stri
     if (value.t === "n" && !value.d && grid.format?.(name, ref.r, ref.c) === "date") return { ...value, d: "date" };
     return value;
   };
+  function plainArea(node: Expr): Area | null {
+    if (node.k === "range") {
+      return {
+        sheet: node.a.sheet || node.b.sheet,
+        r1: Math.min(node.a.r, node.b.r),
+        c1: Math.min(node.a.c, node.b.c),
+        r2: Math.max(node.a.r, node.b.r),
+        c2: Math.max(node.a.c, node.b.c),
+      };
+    }
+    if (node.k === "ref") return { sheet: node.ref.sheet, r1: node.ref.r, c1: node.ref.c, r2: node.ref.r, c2: node.ref.c };
+    return null;
+  }
+  function argNumber(node: Expr | undefined, seen: string[]): number | Value {
+    if (!node) return { t: "e", e: "#VALUE!" };
+    const raw = evalExpr(node, seen);
+    if (raw.t === "e") return raw;
+    const n = num(raw);
+    return n == null ? { t: "e", e: "#VALUE!" } : n;
+  }
+  function referenceBox(node: Expr, seen: string[]): Area | Value {
+    if (node.k !== "call") return { t: "e", e: "#VALUE!" };
+    if (node.name === "INDIRECT") {
+      if (!node.args[0]) return { t: "e", e: "#VALUE!" };
+      const raw = evalExpr(node.args[0], seen);
+      if (raw.t === "e") return raw;
+      let a1 = true;
+      if (node.args[1]) {
+        const flag = evalExpr(node.args[1], seen);
+        if (flag.t === "e") return flag;
+        a1 = truthy(flag);
+      }
+      const area = a1 ? parseA1Area(text(raw)) : parseR1C1Area(text(raw), at);
+      if (!area) return { t: "e", e: "#REF!" };
+      if (area.sheet && !grid.sheets().includes(area.sheet)) return { t: "e", e: "#REF!" };
+      return area;
+    }
+    if (node.name === "OFFSET") {
+      if (!node.args[0] || !node.args[1] || !node.args[2]) return { t: "e", e: "#VALUE!" };
+      const base = plainArea(node.args[0]) || (node.args[0].k === "call" && (node.args[0].name === "OFFSET" || node.args[0].name === "INDIRECT") ? referenceBox(node.args[0], seen) : null);
+      if (!base) return { t: "e", e: "#VALUE!" };
+      if ("t" in base) return base;
+      const rows = argNumber(node.args[1], seen);
+      const cols = argNumber(node.args[2], seen);
+      const height = node.args[3] ? argNumber(node.args[3], seen) : base.r2 - base.r1 + 1;
+      const width = node.args[4] ? argNumber(node.args[4], seen) : base.c2 - base.c1 + 1;
+      if (typeof rows !== "number") return rows;
+      if (typeof cols !== "number") return cols;
+      if (typeof height !== "number") return height;
+      if (typeof width !== "number") return width;
+      const h = Math.trunc(height);
+      const w = Math.trunc(width);
+      if (h < 1 || w < 1) return { t: "e", e: "#REF!" };
+      const area = {
+        sheet: base.sheet,
+        r1: base.r1 + Math.trunc(rows),
+        c1: base.c1 + Math.trunc(cols),
+        r2: 0,
+        c2: 0,
+      };
+      area.r2 = area.r1 + h - 1;
+      area.c2 = area.c1 + w - 1;
+      if (!areaFits(area)) return { t: "e", e: "#REF!" };
+      if (area.sheet && !grid.sheets().includes(area.sheet)) return { t: "e", e: "#REF!" };
+      return area;
+    }
+    return { t: "e", e: "#VALUE!" };
+  }
   const evalBin = (op: string, l: Value, r: Value): Value => {
     if (l.t === "e") return l;
     if (r.t === "e") return r;
@@ -1992,6 +2176,33 @@ export function evaluate(grid: GridRead, sheet: string, raw: string, stack: stri
       if (nper <= 0 || (typeRaw !== 0 && typeRaw !== 1) || guess <= -1) return { t: "e", e: "#NUM!" };
       const result = solveRate(nper, pmt, pv, fv, typeRaw, guess);
       return result == null ? { t: "e", e: "#NUM!" } : { t: "n", n: result };
+    }
+    if (name === "ADDRESS") {
+      const row = readNum(0);
+      const col = readNum(1);
+      const abs = readNum(2, 1);
+      if (!asNum(row)) return row;
+      if (!asNum(col)) return col;
+      if (!asNum(abs)) return abs;
+      let a1 = true;
+      if (args[3]) {
+        const flag = evalExpr(args[3], seen);
+        if (flag.t === "e") return flag;
+        a1 = truthy(flag);
+      }
+      let sheetName = "";
+      if (args[4]) {
+        const label = evalExpr(args[4], seen);
+        if (label.t === "e") return label;
+        sheetName = text(label);
+      }
+      const written = addressText(Math.trunc(row), Math.trunc(col), Math.trunc(abs), a1, sheetName);
+      return written == null ? { t: "e", e: "#VALUE!" } : { t: "s", s: written };
+    }
+    if (name === "OFFSET" || name === "INDIRECT") {
+      const area = referenceBox({ k: "call", name, args }, seen);
+      if ("t" in area) return area;
+      return evalRef({ sheet: area.sheet, r: area.r1, c: area.c1, absR: false, absC: false }, seen);
     }
     return { t: "e", e: "#NAME?" };
   };

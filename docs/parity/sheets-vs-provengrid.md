@@ -22,12 +22,12 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Toolbar | 3 | 6 | 4 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
 | Keyboard shortcuts (Google help 181110) | 17 | 3 | 27 |
-| Functions (Google Sheets function list) | 21 | 3 | 6 |
+| Functions (Google Sheets function list) | 22 | 2 | 6 |
 | Conditional formatting, validation, filters, sort, freeze, merge, charts, pivot | 11 | 3 | 6 |
 | Comments, notes, version history, sharing | 4 | 2 | 6 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **85** | **46** | **107** |
+| **Total (238 rows)** | **86** | **45** | **107** |
 
 ## File menu
 
@@ -260,7 +260,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Info: ISBLANK, ISNUMBER, ISTEXT, ISERROR, ISNA, ISLOGICAL, NA | Have | formula.ts | M | - | collab-edit |
 | Lookup: VLOOKUP, INDEX, MATCH | Have | formula.ts | H | - | collab-edit |
 | XLOOKUP, HLOOKUP, LOOKUP, XMATCH, CHOOSE | Have | formula.ts. LOOKUP uses an approximate match on a sorted row or column | H | - | collab-edit |
-| ROW, COLUMN, ROWS, COLUMNS, OFFSET, INDIRECT, ADDRESS | Partial | ROW, COLUMN, ROWS and COLUMNS are in formula.ts, including bare ROW() and COLUMN() for the formula's own cell. OFFSET, INDIRECT and ADDRESS are not | M | M | collab-edit |
+| ROW, COLUMN, ROWS, COLUMNS, OFFSET, INDIRECT, ADDRESS | Have | formula.ts. OFFSET and INDIRECT are references, so SUM can use the whole range. A range used as one value returns its top-left cell. ADDRESS writes A1 or R1C1 text | M | - | collab-edit |
 | Text basics: CONCAT, CONCATENATE, LEFT, RIGHT, MID, LEN, LOWER, UPPER, TRIM, TEXT | Have | formula.ts | H | - | collab-edit |
 | PROPER, SUBSTITUTE, REPLACE, FIND, SEARCH, REPT, EXACT, VALUE, CHAR, CODE | Have | formula.ts | H | - | collab-edit |
 | TEXTJOIN, JOIN, SPLIT | Partial | TEXTJOIN and JOIN are in formula.ts. JOIN keeps empty cells and rejects a block that is both multiple rows and multiple columns. SPLIT is not, because it needs spill | H | M | collab-edit |

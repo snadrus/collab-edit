@@ -330,6 +330,36 @@ test("reference and lookup position functions", () => {
   assert.equal(show("=XMATCH(2.5,A1:A4,-1)"), "3");
 });
 
+test("OFFSET, INDIRECT, and ADDRESS", () => {
+  let book = emptyBook();
+  ["10", "20", "30"].forEach((v, r) => {
+    book = put(book, "Sheet1", r, 0, v);
+  });
+  book = put(book, "Sheet1", 0, 1, "7");
+  const show = (raw: string, at?: { r: number; c: number }) => displayValue(evaluate(read(book), "Sheet1", raw, [], at));
+  assert.equal(show('=INDIRECT("B1")'), "7");
+  assert.equal(show('=INDIRECT("A1:A3")'), "10");
+  assert.equal(show('=SUM(INDIRECT("A1:A3"))'), "60");
+  assert.equal(show('=INDIRECT("nope")'), "#REF!");
+  assert.equal(show("=INDIRECT(B1)"), "#REF!");
+  assert.equal(show('=INDIRECT("R2C1",FALSE)', { r: 0, c: 0 }), "20");
+  assert.equal(show('=INDIRECT("R[1]C[0]",FALSE)', { r: 0, c: 0 }), "20");
+  assert.equal(show("=OFFSET(A1,1,0)"), "20");
+  assert.equal(show("=SUM(OFFSET(A1,0,0,3,1))"), "60");
+  assert.equal(show("=OFFSET(A1,-1,0)"), "#REF!");
+  assert.equal(show("=OFFSET(A1,0,0,0,1)"), "#REF!");
+  assert.equal(show("=OFFSET(INDIRECT(\"A1\"),2,0)"), "30");
+  assert.equal(show("=ADDRESS(2,3)"), "$C$2");
+  assert.equal(show("=ADDRESS(2,3,2)"), "C$2");
+  assert.equal(show("=ADDRESS(2,3,3)"), "$C2");
+  assert.equal(show("=ADDRESS(2,3,4)"), "C2");
+  assert.equal(show("=ADDRESS(2,3,1,FALSE)"), "R2C3");
+  assert.equal(show("=ADDRESS(2,3,4,FALSE)"), "R[2]C[3]");
+  assert.equal(show('=ADDRESS(1,1,1,TRUE,"My Sheet")'), "'My Sheet'!$A$1");
+  assert.equal(show("=ADDRESS(0,1)"), "#VALUE!");
+  assert.equal(show('=INDIRECT(ADDRESS(1,2))'), "7");
+});
+
 test("date difference and workday functions", () => {
   const show = (raw: string) => displayValue(evaluate(read(emptyBook()), "Sheet1", raw));
   assert.equal(show('=DATEDIF(DATE(2020,1,15),DATE(2023,4,10),"Y")'), "3");
@@ -438,6 +468,9 @@ test("new function names round-trip through xlsx", () => {
     "=RANK(A1,A1:A4,1)",
     "=PERCENTILE(A1:A4,0.25)",
     "=QUARTILE(A1:A4,3)",
+    '=INDIRECT("A1")',
+    "=OFFSET(A1,1,0)",
+    "=ADDRESS(1,1)",
   ];
   formulas.forEach((v, i) => {
     book = put(book, "Sheet1", i, 2, v);
