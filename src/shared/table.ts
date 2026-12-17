@@ -1,5 +1,5 @@
 import { type Attrs, type Delta, CELL, ROW, chop, isBreak } from "./delta.ts";
-import { type Doc, paraBounds } from "./doc.ts";
+import { type CharStyle, type Doc, paraBounds } from "./doc.ts";
 
 export interface TableCell {
   /** Inclusive start of the cell's text. */
@@ -59,8 +59,14 @@ export function tableAt(doc: Doc, index: number): TableRow[] | null {
   return rows;
 }
 
-function rowAttrs(cols: number): Attrs {
-  return { h: "normal", align: "left", cols };
+function rowAttrs(cols: number, from?: CharStyle): Attrs {
+  const attrs: Attrs = { h: "normal", align: "left", cols };
+  if (from?.bw != null) attrs.bw = from.bw;
+  if (from?.bc) attrs.bc = from.bc;
+  if (from?.pad != null) attrs.pad = from.pad;
+  if (from?.bg) attrs.bg = from.bg;
+  if (from?.va && from.va !== "top") attrs.va = from.va;
+  return attrs;
 }
 
 function paraBreakAttrs(doc: Doc, index: number): Attrs {
@@ -100,7 +106,7 @@ export function addRowDelta(doc: Doc, index: number): Delta | null {
   const at = row.end + 1;
   const ops = [];
   if (at > 0) ops.push({ t: "r" as const, n: at });
-  ops.push({ t: "i" as const, s: chunk, a: rowAttrs(row.cols) });
+  ops.push({ t: "i" as const, s: chunk, a: rowAttrs(row.cols, doc.styles[row.end]) });
   return chop(ops);
 }
 

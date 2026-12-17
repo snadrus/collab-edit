@@ -386,6 +386,8 @@ function mountEditor(id: string, shareToken = ""): void {
     tableRows: () => editor.tableRowCount(),
     listMarkers: () => editor.listMarkers(),
     lineBoxes: () => editor.lineBoxes(),
+    tableLooks: () => editor.tableLooks(),
+    tableFrame: () => editor.tableFrame(),
     nameVersion: (label: string) =>
       new Promise<number>((resolve) => {
         nameWait = resolve;
@@ -842,6 +844,7 @@ function mountEditor(id: string, shareToken = ""): void {
     indent: () => editor.indent(1),
     outdent: () => editor.indent(-1),
     "indent-options": () => openIndentation(),
+    "table-props": () => openTableProps(),
     bold: () => editor.toggleMark("b"),
     italic: () => editor.toggleMark("i"),
     underline: () => editor.toggleMark("u"),
@@ -2101,6 +2104,45 @@ function mountEditor(id: string, shareToken = ""): void {
     window.setTimeout(() => (wrap.querySelector("#indent-left") as HTMLInputElement).focus(), 0);
   }
 
+  function openTableProps(): void {
+    if (!editor.inTable()) {
+      toast("Click inside a table first");
+      return;
+    }
+    const cur = editor.tableLooks()[0] || { bw: 1, bc: "#bdbdbd", pad: 8, bg: "", va: "top" };
+    const wrap = document.createElement("div");
+    wrap.className = "setup";
+    wrap.innerHTML = `<label>Border width <input id="table-bw" type="number" min="0" max="8" step="1" value="${cur.bw}"> px</label>
+      <label>Border color <input id="table-bc" type="color" value="${cur.bc}" aria-label="Border color"></label>
+      <label>Cell padding <input id="table-pad" type="number" min="0" max="40" step="1" value="${cur.pad}"> px</label>
+      <label>Cell color <input id="table-bg" type="color" value="${cur.bg || "#fff3cd"}" aria-label="Cell color"></label>
+      <label><span>Fill cells</span> <input id="table-bg-on" type="checkbox"${cur.bg ? " checked" : ""}></label>
+      <label>Vertical alignment <select id="table-va" aria-label="Vertical alignment">
+        <option value="top">Top</option>
+        <option value="middle">Middle</option>
+        <option value="bottom">Bottom</option>
+      </select></label>
+      <button type="button" id="table-props-apply">Apply</button>`;
+    openDialog("Table properties", wrap);
+    (wrap.querySelector("#table-va") as HTMLSelectElement).value = cur.va;
+    wrap.querySelector("#table-props-apply")!.addEventListener("click", () => {
+      const num = (id: string) => Number((wrap.querySelector(id) as HTMLInputElement).value);
+      const filled = (wrap.querySelector("#table-bg-on") as HTMLInputElement).checked;
+      editor.setTableProps({
+        bw: num("#table-bw"),
+        bc: (wrap.querySelector("#table-bc") as HTMLInputElement).value,
+        pad: num("#table-pad"),
+        bg: filled ? (wrap.querySelector("#table-bg") as HTMLInputElement).value : "",
+        va: (wrap.querySelector("#table-va") as HTMLSelectElement).value,
+      });
+      closeDialog();
+      editor.focus();
+    });
+    window.setTimeout(() => (wrap.querySelector("#table-bw") as HTMLInputElement).focus(), 0);
+  }
+
+  document.querySelector("#table-props")?.addEventListener("click", () => openTableProps());
+
   function openRestartNumbering(): void {
     const wrap = document.createElement("div");
     wrap.className = "setup";
@@ -2674,6 +2716,7 @@ function mountEditor(id: string, shareToken = ""): void {
       addCtx(menu, "Remove row", () => editor.removeRow());
       addCtx(menu, "Add column", () => editor.addColumn());
       addCtx(menu, "Remove column", () => editor.removeColumn());
+      addCtx(menu, "Table properties", () => openTableProps());
     }
     addCtx(menu, "Comment", () => chrome.openComment());
     if (editor.mode !== "suggest") addCtx(menu, "Suggest edits", () => editor.setMode("suggest"));

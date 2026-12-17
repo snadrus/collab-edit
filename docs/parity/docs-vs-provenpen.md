@@ -16,7 +16,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Edit menu | 7 | 0 | 0 |
 | View menu | 8 | 0 | 2 |
 | Insert menu | 23 | 2 | 5 |
-| Format menu | 19 | 3 | 10 |
+| Format menu | 20 | 3 | 9 |
 | Tools menu | 5 | 4 | 5 |
 | Extensions and Help | 1 | 1 | 2 |
 | Toolbar | 6 | 3 | 0 |
@@ -26,7 +26,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Version history and sharing | 6 | 2 | 3 |
 | Import and export | 2 | 2 | 1 |
 | Offline, mobile web, accessibility | 7 | 2 | 0 |
-| **Total (230 rows)** | **154** | **28** | **48** |
+| **Total (230 rows)** | **155** | **28** | **47** |
 
 ## File menu
 
@@ -145,7 +145,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | List options (restart numbering, custom bullets) | Partial | Format > Restart numbering, or the context menu, starts a numbered item at a chosen number. Continue numbering clears it. Custom bullets are still missing | M | M | collab-edit |
 | Headers & footers options (different first page, odd/even) | Missing | Header/footer exist; no options dialog | L | M | collab-edit |
 | Page orientation | Have | Page setup | L | - | collab-edit |
-| Table > Table properties (borders, cell padding, alignment, colors) | Missing | Table tools bar only adds/removes rows/columns | M | M | collab-edit |
+| Table > Table properties (borders, cell padding, alignment, colors) | Have | Format > Table properties, the table tools bar, and the context menu set border width and color, cell padding, vertical alignment, and cell background for every row | M | - | collab-edit |
 | Table > Insert/delete row and column | Have | Table tools bar Add/Remove row/column (public/index.html:301) | H | - | collab-edit |
 | Table > Merge / unmerge cells | Missing | Not offered | M | M | collab-edit |
 | Table > Sort table / distribute rows and columns | Missing | Not offered | L | M | collab-edit |

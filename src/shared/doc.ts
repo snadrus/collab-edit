@@ -69,6 +69,16 @@ export interface CharStyle {
   check?: true;
   /** Column count. Meaningful on a table-row break. */
   cols?: number;
+  /** Table border width in px. Absent means 1. Lives on the row break. */
+  bw?: number;
+  /** Table border color (`#rrggbb`). Absent means the default gray. */
+  bc?: string;
+  /** Cell padding in px. Absent means 8. */
+  pad?: number;
+  /** Cell background (`#rrggbb`). Absent means no fill. */
+  bg?: string;
+  /** Vertical alignment of text in a table row. Absent means top. */
+  va?: "top" | "middle" | "bottom";
   /** Bookmark id on a paragraph break. */
   bm?: string;
   /** Space before, in points. Absent uses the heading default. */
