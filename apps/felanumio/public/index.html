@@ -70,6 +70,7 @@
           <button type="button" data-act="delrow">Delete row</button>
           <button type="button" data-act="delcol">Delete column</button>
           <button type="button" data-act="addsheet">Sheet</button>
+          <button type="button" data-act="insert-fn">Function</button>
           <button type="button" data-act="comment">Comment</button>
           <button type="button" data-act="link">Link</button>
           <button type="button" data-act="note">Note</button>
@@ -214,12 +215,20 @@
       <label class="swatch">Text <input id="color" type="color" value="#202124"></label>
       <label class="swatch">Fill <input id="fill" type="color" value="#ffffff"></label>
       <button type="button" class="tool" id="border" title="Borders"><span class="material-symbols-outlined">border_all</span></button>
+      <button type="button" class="tool" id="fn-sigma" title="Functions" aria-label="Functions" aria-haspopup="menu" aria-expanded="false"><span class="material-symbols-outlined">functions</span></button>
       <button type="button" class="tool" id="side-toggle" title="Comments" aria-label="Comments" aria-expanded="false"><span class="material-symbols-outlined">comment</span></button>
       <div class="toolbar-overflow" id="toolbar-overflow" hidden>
         <button type="button" id="toolbar-more" class="tool" title="More tools" aria-label="More tools" aria-haspopup="true" aria-expanded="false"><span class="material-symbols-outlined">more_horiz</span></button>
       </div>
     </div>
     <div id="toolbar-more-pop" class="toolbar-more-pop" hidden role="dialog" aria-label="More tools"></div>
+    <div id="sigma-pop" role="menu" aria-label="Functions" hidden>
+      <button type="button" role="menuitem" data-fn="SUM">SUM</button>
+      <button type="button" role="menuitem" data-fn="AVERAGE">AVERAGE</button>
+      <button type="button" role="menuitem" data-fn="COUNT">COUNT</button>
+      <button type="button" role="menuitem" data-fn="MAX">MAX</button>
+      <button type="button" role="menuitem" data-fn="MIN">MIN</button>
+    </div>
     <div class="formula-bar">
       <span id="namebox">A1</span>
       <input id="formula" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" inputmode="text">

@@ -15,11 +15,11 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | File menu | 10 | 6 | 5 |
 | Edit menu | 4 | 2 | 2 |
 | View menu | 3 | 2 | 1 |
-| Insert menu | 1 | 7 | 9 |
+| Insert menu | 2 | 7 | 8 |
 | Format menu | 10 | 3 | 7 |
 | Data menu | 7 | 0 | 6 |
 | Tools, Extensions, Help | 5 | 0 | 5 |
-| Toolbar | 5 | 6 | 2 |
+| Toolbar | 6 | 6 | 1 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
 | Keyboard shortcuts (Google help 181110) | 19 | 3 | 25 |
 | Functions (Google Sheets function list) | 24 | 2 | 4 |
@@ -27,7 +27,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **113** | **39** | **86** |
+| **Total (238 rows)** | **115** | **39** | **84** |
 
 ## File menu
 
@@ -91,7 +91,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Pivot table | Missing | Not offered | M | L | collab-edit |
 | Image (in cell / over cells) | Missing | Not offered | L | M | collab-edit |
 | Drawing | Missing | Not offered | L | M | collab-edit |
-| Function (menu of functions) | Missing | Not offered | L | S | collab-edit |
+| Function (menu of functions) | Have | Insert > Function writes SUM, AVERAGE, COUNT, MAX, or MIN over the cells above the cursor, the cells to its left, or the selection | L | - | collab-edit |
 | Link (Ctrl+K) | Partial | Imported links render blue and open (client.ts:1013); no way to add one | M | S | collab-edit |
 | Checkbox | Missing | Not offered | M | M | collab-edit |
 | Dropdown | Partial | Imported list validations render as a select (client.ts ~610-634); no UI to create | M | M | collab-edit |
@@ -174,7 +174,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Horizontal align / vertical align / wrapping / rotation | Partial | Horizontal and vertical align, and overflow / wrap / clip. No rotation | M | M | collab-edit |
 | Insert link / comment / chart | Partial | Comments panel toggle and Insert menu; no link button | M | S | collab-edit |
 | Filter / filter views | Missing | Not offered | H | L | collab-edit |
-| Functions (sigma) | Missing | Not offered | L | S | collab-edit |
+| Functions (sigma) | Have | The toolbar Functions button writes SUM, AVERAGE, COUNT, MAX, or MIN over the cells above the cursor, the cells to its left, or the selection | L | - | collab-edit |
 | Phone toolbar overflow | Have | ... overflow on phones | M | - | collab-edit |
 
 ## Context menu (right click on cells, row/column headers, tabs)

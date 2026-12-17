@@ -1492,6 +1492,8 @@ function mount(id: string, share: string): void {
     ["SUM", "SUM(range)"],
     ["AVERAGE", "AVERAGE(range)"],
     ["COUNT", "COUNT(range)"],
+    ["MAX", "MAX(range)"],
+    ["MIN", "MIN(range)"],
     ["IF", "IF(condition, if_true, if_false)"],
     ["IFS", "IFS(condition, value, ...)"],
     ["SUMIF", "SUMIF(range, criterion, sum_range)"],
@@ -3951,6 +3953,7 @@ function mount(id: string, share: string): void {
     unhide: () => openUnhide(),
     "menu-search": () => openMenuSearch(),
     functions: () => openFunctionList(),
+    "insert-fn": () => openSigma(),
     cf: () => {
       const side = document.querySelector("#cf-side") as HTMLElement;
       const box = bounds();
@@ -4122,6 +4125,11 @@ function mount(id: string, share: string): void {
     tbMoreBtn.setAttribute("aria-expanded", "false");
   };
   let menuCursor = -1;
+  const closeSigma = () => {
+    const pop = document.querySelector("#sigma-pop") as HTMLElement | null;
+    if (pop) pop.hidden = true;
+    document.querySelector("#fn-sigma")?.setAttribute("aria-expanded", "false");
+  };
   const closeMenus = () => {
     for (const el of document.querySelectorAll<HTMLElement>(".menu-pop")) el.hidden = true;
     for (const el of document.querySelectorAll<HTMLElement>(".menu-active")) el.classList.remove("menu-active");
@@ -4129,7 +4137,22 @@ function mount(id: string, share: string): void {
     document.body.classList.remove("menu-open");
     closeToolbarMore();
     closeCellMenu();
+    closeSigma();
   };
+  document.querySelector("#fn-sigma")!.addEventListener("click", (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const pop = document.querySelector("#sigma-pop") as HTMLElement;
+    const willOpen = pop.hidden;
+    closeMenus();
+    if (willOpen) openSigma();
+  });
+  document.querySelector("#sigma-pop")!.addEventListener("click", (ev) => {
+    const item = (ev.target as HTMLElement).closest("[data-fn]") as HTMLElement | null;
+    if (!item?.dataset.fn) return;
+    closeMenus();
+    insertFunction(item.dataset.fn);
+  });
   function addBlankSheet(): void {
     if (!canEdit()) return;
     const sheetId = "s" + Math.random().toString(36).slice(2, 8);
@@ -4187,6 +4210,73 @@ function mount(id: string, share: string): void {
     if (!q) return [];
     return [...document.querySelectorAll<HTMLButtonElement>("#menubar [data-act]")].filter((button) => (button.textContent || "").toLowerCase().includes(q));
   }
+  function cellFilled(r: number, c: number): boolean {
+    return !!(sheet().cells[cellKey(r, c)]?.v || "").trim();
+  }
+  function spanRef(r1: number, c1: number, r2: number, c2: number): string {
+    const a = indexToCol(c1) + (r1 + 1);
+    const b = indexToCol(c2) + (r2 + 1);
+    return a === b ? a : a + ":" + b;
+  }
+  /** Where a toolbar function should land, and the cells it should cover. */
+  function sigmaSpot(): { r: number; c: number; ref: string } | null {
+    const s = sheet();
+    const box = bounds();
+    const multi = box.r1 !== box.r2 || box.c1 !== box.c2;
+    if (multi && box.r2 + 1 < s.rows && !cellFilled(box.r2 + 1, box.c1)) {
+      return { r: box.r2 + 1, c: box.c1, ref: spanRef(box.r1, box.c1, box.r2, box.c2) };
+    }
+    if (!multi && !cellFilled(head.r, head.c)) {
+      let r1 = head.r;
+      while (r1 > 0 && cellFilled(r1 - 1, head.c)) r1--;
+      if (r1 < head.r) return { r: head.r, c: head.c, ref: spanRef(r1, head.c, head.r - 1, head.c) };
+      let c1 = head.c;
+      while (c1 > 0 && cellFilled(head.r, c1 - 1)) c1--;
+      if (c1 < head.c) return { r: head.r, c: head.c, ref: spanRef(head.r, c1, head.r, head.c - 1) };
+    }
+    return null;
+  }
+  function insertFunction(name: string): void {
+    if (!canEdit()) return;
+    if (editing) commitFormula();
+    const spot = sigmaSpot();
+    if (!spot) {
+      formula.value = "=" + name + "()";
+      editing = true;
+      const caret = formula.value.length - 1;
+      formula.focus();
+      formula.setSelectionRange(caret, caret);
+      hideSuggest();
+      renderArg();
+      paint();
+      return;
+    }
+    anchor = { r: spot.r, c: spot.c };
+    head = { r: spot.r, c: spot.c };
+    formula.value = "=" + name + "(" + spot.ref + ")";
+    editing = true;
+    commitFormula();
+    formula.focus();
+  }
+  function openSigma(): void {
+    const pop = document.querySelector("#sigma-pop") as HTMLElement;
+    const btn = document.querySelector("#fn-sigma") as HTMLElement | null;
+    pop.hidden = false;
+    btn?.setAttribute("aria-expanded", "true");
+    if (window.matchMedia("(max-width: 640px)").matches) {
+      pop.style.left = "";
+      pop.style.top = "";
+      document.body.classList.add("menu-open");
+      return;
+    }
+    const rect = btn && btn.getBoundingClientRect().width ? btn.getBoundingClientRect() : menubar.getBoundingClientRect();
+    const width = pop.offsetWidth || 180;
+    const height = pop.offsetHeight || 180;
+    pop.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) + "px";
+    let top = rect.bottom + 4;
+    if (top + height > window.innerHeight - 8) top = Math.max(8, rect.top - height - 4);
+    pop.style.top = top + "px";
+  }
   function openFunctionList(): void {
     const card = document.querySelector("#dialog-card") as HTMLElement;
     card.replaceChildren();
@@ -4237,6 +4327,13 @@ function mount(id: string, share: string): void {
     if (search && !search.hidden && ev.key === "Escape") {
       ev.preventDefault();
       search.hidden = true;
+      formula.focus();
+      return;
+    }
+    const sigma = document.querySelector("#sigma-pop") as HTMLElement | null;
+    if (sigma && !sigma.hidden && ev.key === "Escape") {
+      ev.preventDefault();
+      closeMenus();
       formula.focus();
       return;
     }
@@ -4366,7 +4463,9 @@ function mount(id: string, share: string): void {
     const target = ev.target as HTMLElement;
     const cellMenu = document.querySelector("#cell-menu") as HTMLElement | null;
     if (cellMenu && !cellMenu.hidden && !target.closest("#cell-menu")) cellMenu.hidden = true;
-    if (document.body.classList.contains("menu-open") && !target.closest("#menubar, #toolbar-more-pop, #toolbar-overflow, #cell-menu")) closeMenus();
+    if (document.body.classList.contains("menu-open") && !target.closest("#menubar, #toolbar-more-pop, #toolbar-overflow, #cell-menu, #sigma-pop, #fn-sigma")) closeMenus();
+    const sigma = document.querySelector("#sigma-pop") as HTMLElement | null;
+    if (sigma && !sigma.hidden && !target.closest("#sigma-pop, #fn-sigma")) closeSigma();
     const pop = document.querySelector("#filter-pop") as HTMLElement | null;
     if (!pop || pop.hidden) return;
     if ((ev.target as HTMLElement).closest("#filter-pop, .filter-btn")) return;
