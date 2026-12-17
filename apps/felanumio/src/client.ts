@@ -2290,6 +2290,49 @@ function mount(id: string, share: string): void {
     (document.querySelector("#valid-dialog") as HTMLElement).hidden = true;
     formula.focus();
   });
+  function splitPieces(value: string, sep: string): string[] {
+    if (!value || value.startsWith("=") || !sep) return [];
+    const text = value.startsWith("'") ? value.slice(1) : value;
+    const parts = sep === " " ? text.trim().split(/\s+/).filter((part) => part !== "") : text.split(sep);
+    return parts.length > 1 ? parts : [];
+  }
+  function chosenSep(values: string[], pick: string, custom: string): string {
+    if (pick === "custom") return custom;
+    if (pick !== "auto") return pick;
+    let best = "";
+    let hits = 0;
+    for (const sep of [",", ";", "\t", " "]) {
+      const n = values.filter((value) => splitPieces(value, sep).length > 0).length;
+      if (n > hits) { best = sep; hits = n; }
+    }
+    return best;
+  }
+  document.querySelector("#split-sep")!.addEventListener("change", () => {
+    (document.querySelector("#split-custom-label") as HTMLElement).hidden = (document.querySelector("#split-sep") as HTMLSelectElement).value !== "custom";
+  });
+  document.querySelector("#split-cancel")!.addEventListener("click", () => {
+    (document.querySelector("#split-dialog") as HTMLElement).hidden = true;
+    formula.focus();
+  });
+  document.querySelector("#split-ok")!.addEventListener("click", () => {
+    const dialog = document.querySelector("#split-dialog") as HTMLElement;
+    const pick = (document.querySelector("#split-sep") as HTMLSelectElement).value;
+    const custom = (document.querySelector("#split-custom") as HTMLInputElement).value;
+    const box = bounds();
+    const values: string[] = [];
+    for (let r = box.r1; r <= box.r2; r++) values.push(sheet().cells[cellKey(r, box.c1)]?.v || "");
+    const sep = chosenSep(values, pick, custom);
+    if (!sep) return;
+    const ops: GridOp[] = [];
+    for (let r = box.r1; r <= box.r2; r++) {
+      splitPieces(sheet().cells[cellKey(r, box.c1)]?.v || "", sep).forEach((part, i) => {
+        ops.push({ t: "set", sheet: sheet().id, r, c: box.c1 + i, v: part });
+      });
+    }
+    dialog.hidden = true;
+    if (ops.length) submit(ops);
+    formula.focus();
+  });
   document.querySelector("#cf-add")!.addEventListener("click", () => {
     const range = parseA1Range((document.querySelector("#cf-range") as HTMLInputElement).value.trim());
     if (!range) return;
@@ -3208,6 +3251,12 @@ function mount(id: string, share: string): void {
     note: () => openCellDialog("note"),
     "sort-range-az": () => sortRange("az"),
     "sort-range-za": () => sortRange("za"),
+    "split-col": () => {
+      (document.querySelector("#split-dialog") as HTMLElement).hidden = false;
+      (document.querySelector("#split-sep") as HTMLSelectElement).value = "auto";
+      (document.querySelector("#split-custom") as HTMLInputElement).value = "";
+      (document.querySelector("#split-custom-label") as HTMLElement).hidden = true;
+    },
     validate: () => {
       const box = bounds();
       (document.querySelector("#valid-dialog") as HTMLElement).hidden = false;

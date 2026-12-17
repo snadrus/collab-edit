@@ -115,6 +115,7 @@
           <button type="button" data-act="sort-range-az">Sort range A to Z</button>
           <button type="button" data-act="sort-range-za">Sort range Z to A</button>
           <button type="button" data-act="validate">Data validation</button>
+          <button type="button" data-act="split-col">Split text to columns</button>
         </div>
       </div>
       <div class="menu"><button type="button" class="menu-btn" data-menu="help">Help</button>
@@ -232,6 +233,24 @@
       <button type="button" role="menuitem" id="sheet-rename">Rename</button>
       <button type="button" role="menuitem" id="sheet-duplicate">Duplicate</button>
       <button type="button" role="menuitem" id="sheet-delete">Delete</button>
+    </div>
+    <div id="split-dialog" class="sheet-dialog" role="dialog" aria-label="Split text to columns" hidden>
+      <p>Split text to columns</p>
+      <label>Separator
+        <select id="split-sep">
+          <option value="auto">Detect</option>
+          <option value=",">Comma</option>
+          <option value=";">Semicolon</option>
+          <option value="\t">Tab</option>
+          <option value=" ">Space</option>
+          <option value="custom">Custom</option>
+        </select>
+      </label>
+      <label id="split-custom-label" hidden>Custom <input id="split-custom" type="text" placeholder="|"></label>
+      <div class="dialog-actions">
+        <button type="button" id="split-ok">Split</button>
+        <button type="button" id="split-cancel">Cancel</button>
+      </div>
     </div>
     <div id="valid-dialog" class="sheet-dialog" role="dialog" aria-label="Data validation" hidden>
       <p>Data validation</p>
