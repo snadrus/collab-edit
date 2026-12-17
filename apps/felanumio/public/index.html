@@ -125,6 +125,7 @@
           <button type="button" data-act="sort-range-az">Sort range A to Z</button>
           <button type="button" data-act="sort-range-za">Sort range Z to A</button>
           <button type="button" data-act="sort-range">Sort range...</button>
+          <button type="button" data-act="names">Named ranges</button>
           <button type="button" data-act="validate">Data validation</button>
           <button type="button" data-act="split-col">Split text to columns</button>
           <button type="button" data-act="dedupe">Remove duplicates</button>
@@ -275,6 +276,17 @@
         <button type="button" id="cleanup-trim" hidden>Trim whitespace</button>
         <button type="button" id="cleanup-dedupe" hidden>Remove duplicates</button>
         <button type="button" id="cleanup-close">Close</button>
+      </div>
+    </div>
+    <div id="name-dialog" class="sheet-dialog" role="dialog" aria-label="Named ranges" hidden>
+      <p>Named ranges</p>
+      <p id="name-ref"></p>
+      <label>Name <input id="name-input" type="text" autocomplete="off" spellcheck="false"></label>
+      <p id="name-error" hidden></p>
+      <ul id="name-list"></ul>
+      <div class="dialog-actions">
+        <button type="button" id="name-ok">Save</button>
+        <button type="button" id="name-cancel">Close</button>
       </div>
     </div>
     <div id="sort-dialog" class="sheet-dialog" role="dialog" aria-label="Sort range" hidden>

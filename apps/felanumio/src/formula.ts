@@ -21,6 +21,7 @@ type Expr =
   | { k: "ref"; ref: Ref }
   | { k: "range"; a: Ref; b: Ref }
   | { k: "call"; name: string; args: Expr[] }
+  | { k: "name"; name: string }
   | { k: "bin"; op: string; l: Expr; r: Expr }
   | { k: "neg"; x: Expr };
 
@@ -287,7 +288,7 @@ class Parser {
       return { k: "ref", ref: tok.ref };
     }
     if (tok.t === "id") {
-      if (this.peek().t !== "lp") throw new Error("#NAME?");
+      if (this.peek().t !== "lp") return { k: "name", name: tok.s };
       this.take();
       const args: Expr[] = [];
       if (this.peek().t !== "rp") {
@@ -445,6 +446,7 @@ function walk(expr: Expr, fn: (ref: Ref) => Ref): Expr {
   if (expr.k === "neg") return { k: "neg", x: walk(expr.x, fn) };
   if (expr.k === "bin") return { k: "bin", op: expr.op, l: walk(expr.l, fn), r: walk(expr.r, fn) };
   if (expr.k === "call") return { k: "call", name: expr.name, args: expr.args.map((arg) => walk(arg, fn)) };
+  if (expr.k === "name") return expr;
   return expr;
 }
 
@@ -454,6 +456,7 @@ function printExpr(expr: Expr): string {
   if (expr.k === "str") return `"${expr.s.replace(/"/g, '""')}"`;
   if (expr.k === "ref") return formatRef(expr.ref);
   if (expr.k === "range") return formatRef(expr.a) + ":" + formatRef(expr.b);
+  if (expr.k === "name") return expr.name;
   if (expr.k === "neg") return "-" + printExpr(expr.x);
   if (expr.k === "bin") return printExpr(expr.l) + expr.op + printExpr(expr.r);
   return expr.name + "(" + expr.args.map(printExpr).join(",") + ")";
@@ -534,6 +537,8 @@ export interface GridRead {
   format?(sheet: string, r: number, c: number): string | undefined;
   /** Identity of this calculation. RAND and RANDBETWEEN stay fixed until the object changes. */
   token?: () => object;
+  /** Named ranges on a sheet, used in place of A1:B2. */
+  names?(sheet: string): { name: string; r1: number; c1: number; r2: number; c2: number }[];
 }
 
 const randDraws = new WeakMap<object, Map<string, number[]>>();
@@ -1084,9 +1089,27 @@ export function evaluate(grid: GridRead, sheet: string, raw: string, stack: stri
     }
     if (node.k === "ref") return evalRef(node.ref, seen);
     if (node.k === "range") return { t: "e", e: "#VALUE!" };
+    if (node.k === "name") {
+      const area = nameArea(node.name);
+      if (!area) return { t: "e", e: "#NAME?" };
+      if (area.r1 === area.r2 && area.c1 === area.c2) return evalRef({ sheet: area.sheet, r: area.r1, c: area.c1, absR: false, absC: false }, seen);
+      return { t: "e", e: "#VALUE!" };
+    }
     if (node.k === "bin") return evalBin(node.op, evalExpr(node.l, seen), evalExpr(node.r, seen));
     return evalCall(node.name, node.args, seen);
   };
+  function nameArea(name: string): Area | null {
+    const want = name.toUpperCase();
+    const lookup = (sheetName: string) => (grid.names?.(sheetName) || []).find((item) => item.name.toUpperCase() === want);
+    const local = lookup(sheet);
+    if (local) return { sheet, r1: local.r1, c1: local.c1, r2: local.r2, c2: local.c2 };
+    for (const other of grid.sheets()) {
+      if (other === sheet) continue;
+      const hit = lookup(other);
+      if (hit) return { sheet: other, r1: hit.r1, c1: hit.c1, r2: hit.r2, c2: hit.c2 };
+    }
+    return null;
+  }
   const cellsIn = (area: Area, seen: string[]): Value[] => {
     const values: Value[] = [];
     for (let r = area.r1; r <= area.r2; r++) {
@@ -1098,6 +1121,10 @@ export function evaluate(grid: GridRead, sheet: string, raw: string, stack: stri
     if (node.k === "call" && (node.name === "OFFSET" || node.name === "INDIRECT")) {
       const area = referenceBox(node, seen);
       return "t" in area ? [area] : cellsIn(area, seen);
+    }
+    if (node.k === "name") {
+      const area = nameArea(node.name);
+      return area ? cellsIn(area, seen) : [{ t: "e", e: "#NAME?" }];
     }
     if (node.k === "range") {
       return cellsIn({
@@ -1130,6 +1157,7 @@ export function evaluate(grid: GridRead, sheet: string, raw: string, stack: stri
       };
     }
     if (node.k === "ref") return { sheet: node.ref.sheet, r1: node.ref.r, c1: node.ref.c, r2: node.ref.r, c2: node.ref.c };
+    if (node.k === "name") return nameArea(node.name);
     return null;
   }
   function argNumber(node: Expr | undefined, seen: string[]): number | Value {
@@ -1226,6 +1254,10 @@ export function evaluate(grid: GridRead, sheet: string, raw: string, stack: stri
       };
     }
     if (node?.k === "ref") return { sheet: node.ref.sheet, r1: node.ref.r, r2: node.ref.r, c1: node.ref.c, c2: node.ref.c };
+    if (node?.k === "name") {
+      const area = nameArea(node.name);
+      return area ? { sheet: area.sheet, r1: area.r1, r2: area.r2, c1: area.c1, c2: area.c2 } : null;
+    }
     return null;
   };
   const boxCount = (box: Box) => (box.r2 - box.r1 + 1) * (box.c2 - box.c1 + 1);

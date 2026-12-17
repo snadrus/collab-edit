@@ -70,6 +70,14 @@ export interface CfRule {
   maxColor?: string;
 }
 
+export interface NamedRange {
+  name: string;
+  r1: number;
+  c1: number;
+  r2: number;
+  c2: number;
+}
+
 export interface Sheet {
   id: string;
   name: string;
@@ -83,6 +91,8 @@ export interface Sheet {
   merges?: Merge[];
   validations?: Validation[];
   rules?: CfRule[];
+  /** Sheet-scoped names. A formula can use the name in place of the range. */
+  names?: NamedRange[];
 }
 
 export interface ChartSeries {
@@ -118,7 +128,7 @@ export interface Book {
 }
 
 export interface GridOp {
-  t: "set" | "insrow" | "delrow" | "inscol" | "delcol" | "resize" | "freeze" | "merge" | "valid" | "cfrule" | "addsheet" | "rensheet" | "delsheet" | "dupsheet" | "chart" | "unchart" | "load";
+  t: "set" | "insrow" | "delrow" | "inscol" | "delcol" | "resize" | "freeze" | "merge" | "valid" | "cfrule" | "names" | "addsheet" | "rensheet" | "delsheet" | "dupsheet" | "chart" | "unchart" | "load";
   sheet: string;
   mode?: "replace" | "insert" | "append" | "patch";
   book?: Book;
@@ -147,6 +157,7 @@ export interface GridOp {
   merges?: Merge[];
   validations?: Validation[];
   rules?: CfRule[];
+  names?: NamedRange[];
 }
 
 export interface GridDelta {
@@ -184,6 +195,7 @@ function normalizeBook(book: Book): Book {
       merges: (sheet.merges || []).map((merge) => ({ ...merge })),
       validations: (sheet.validations || []).map((rule) => ({ ...rule, list: [...rule.list] })),
       rules: (sheet.rules || []).map((rule) => ({ ...rule })),
+      names: (sheet.names || []).map((item) => ({ ...item })),
     })),
   };
 }
@@ -251,6 +263,7 @@ function shallowBook(book: Book): Book {
       merges: (sheet.merges || []).map((merge) => ({ ...merge })),
       validations: (sheet.validations || []).map((rule) => ({ ...rule, list: [...rule.list] })),
       rules: (sheet.rules || []).map((rule) => ({ ...rule })),
+      names: (sheet.names || []).map((item) => ({ ...item })),
     })),
   };
 }
@@ -339,6 +352,10 @@ function applyOp(book: Book, op: GridOp): void {
     sheet.rules = (op.rules || []).map((rule) => ({ ...rule }));
     return;
   }
+  if (op.t === "names") {
+    sheet.names = (op.names || []).map((item) => ({ ...item }));
+    return;
+  }
   if (op.t === "resize" && op.index != null && op.size) {
     const size = Math.max(20, Math.min(400, Math.round(op.size)));
     if (op.axis === "col") sheet.colW[String(op.index)] = size;
@@ -354,6 +371,7 @@ function applyOp(book: Book, op: GridOp): void {
     sheet.merges = shiftRects(sheet.merges || [], axis, at, n, del);
     sheet.validations = shiftRects(sheet.validations || [], axis, at, n, del);
     sheet.rules = shiftRects(sheet.rules || [], axis, at, n, del);
+    sheet.names = shiftRects(sheet.names || [], axis, at, n, del);
     for (const chart of book.charts) {
       if (chart.sheet !== sheet.id) continue;
       const axis = op.t.endsWith("row") ? "r" : "c";
@@ -422,6 +440,7 @@ function adoptSheet(src: Sheet): Sheet {
     merges: (src.merges || []).map((merge) => ({ ...merge })),
     validations: (src.validations || []).map((rule) => ({ ...rule, list: [...rule.list] })),
     rules: (src.rules || []).map((rule) => ({ ...rule })),
+    names: (src.names || []).map((item) => ({ ...item })),
   };
 }
 
@@ -543,16 +562,17 @@ function transformOp(applied: GridOp, ours: GridOp, weWin: boolean): GridOp[] {
     return weWin ? [ours] : [];
   }
   if (ours.sheet !== applied.sheet) return [ours];
-  if ((ours.t === "valid" || ours.t === "cfrule") && structAxis(applied.t)) {
+  if ((ours.t === "valid" || ours.t === "cfrule" || ours.t === "names") && structAxis(applied.t)) {
     const axis = structAxis(applied.t);
     if (!axis) return [ours];
     const at = applied.index || 0;
     const n = applied.n || 1;
     const del = applied.t.startsWith("del");
     if (ours.t === "valid") return [{ ...ours, validations: shiftRects(ours.validations || [], axis, at, n, del) }];
+    if (ours.t === "names") return [{ ...ours, names: shiftRects(ours.names || [], axis, at, n, del) }];
     return [{ ...ours, rules: shiftRects(ours.rules || [], axis, at, n, del) }];
   }
-  if ((ours.t === "valid" && applied.t === "valid") || (ours.t === "cfrule" && applied.t === "cfrule")) return weWin ? [ours] : [];
+  if ((ours.t === "valid" && applied.t === "valid") || (ours.t === "cfrule" && applied.t === "cfrule") || (ours.t === "names" && applied.t === "names")) return weWin ? [ours] : [];
   if (ours.t === "merge" && structAxis(applied.t)) {
     const axis = structAxis(applied.t);
     if (!axis) return [ours];
@@ -593,6 +613,7 @@ function shiftSheetCells(sheet: Sheet, axis: "row" | "col", at: number, n: numbe
     merges: shiftRects(sheet.merges || [], axis, at, n, del),
     validations: shiftRects(sheet.validations || [], axis, at, n, del),
     rules: shiftRects(sheet.rules || [], axis, at, n, del),
+    names: shiftRects(sheet.names || [], axis, at, n, del),
   };
 }
 

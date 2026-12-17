@@ -17,7 +17,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | View menu | 1 | 2 | 3 |
 | Insert menu | 0 | 8 | 9 |
 | Format menu | 6 | 4 | 10 |
-| Data menu | 5 | 0 | 8 |
+| Data menu | 6 | 0 | 7 |
 | Tools, Extensions, Help | 4 | 0 | 6 |
 | Toolbar | 5 | 6 | 2 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
@@ -27,7 +27,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Comments, notes, version history, sharing | 4 | 2 | 6 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **101** | **41** | **96** |
+| **Total (238 rows)** | **102** | **41** | **95** |
 
 ## File menu
 
@@ -135,7 +135,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Create a filter / filter views | Missing | Not offered | H | L | collab-edit |
 | Slicer | Missing | Not offered | L | L | collab-edit |
 | Protect sheets and ranges | Missing | Not offered | M | L | collab-edit |
-| Named ranges | Missing | Not offered | M | M | collab-edit |
+| Named ranges | Have | Data > Named ranges names the selection. SUM(Total) and a one-cell name both use it, and inserting a row moves the name with the cells | M | - | collab-edit |
 | Named functions | Missing | Not offered | L | L | collab-edit |
 | Randomize range | Missing | Not offered | L | S | collab-edit |
 | Column stats | Missing | Not offered | L | M | collab-edit |

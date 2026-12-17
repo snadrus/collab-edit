@@ -165,6 +165,7 @@ function mount(id: string, share: string): void {
     raw: (name, r, c) => book().sheets.find((item) => item.name === name)?.cells[cellKey(r, c)]?.v || "",
     format: (name, r, c) => book().sheets.find((item) => item.name === name)?.cells[cellKey(r, c)]?.style?.format,
     token: () => book(),
+    names: (name) => book().sheets.find((item) => item.name === name)?.names || [],
   });
 
   const send = (msg: unknown) => {
@@ -185,6 +186,11 @@ function mount(id: string, share: string): void {
       if (op.t === "merge") {
         const target = book().sheets.find((item) => item.id === op.sheet);
         out.unshift({ t: "merge", sheet: op.sheet, merges: (target?.merges || []).map((merge) => ({ ...merge })) });
+        continue;
+      }
+      if (op.t === "names") {
+        const target = book().sheets.find((item) => item.id === op.sheet);
+        out.unshift({ t: "names", sheet: op.sheet, names: (target?.names || []).map((item) => ({ ...item })) });
         continue;
       }
       if (op.t === "valid" || op.t === "cfrule") {
@@ -2430,6 +2436,10 @@ function mount(id: string, share: string): void {
     (document.querySelector("#split-dialog") as HTMLElement).hidden = true;
     formula.focus();
   });
+  document.querySelector("#name-ok")!.addEventListener("click", () => saveName());
+  document.querySelector("#name-cancel")!.addEventListener("click", () => {
+    (document.querySelector("#name-dialog") as HTMLElement).hidden = true;
+  });
   document.querySelector("#sort-ok")!.addEventListener("click", () => commitSortDialog());
   document.querySelector("#sort-cancel")!.addEventListener("click", () => {
     (document.querySelector("#sort-dialog") as HTMLElement).hidden = true;
@@ -3176,6 +3186,60 @@ function mount(id: string, share: string): void {
     (document.querySelector("#sort-dialog") as HTMLElement).hidden = true;
     applySort(header, keys);
   }
+  function nameRefText(): string {
+    const box = bounds();
+    const start = indexToCol(box.c1) + (box.r1 + 1);
+    const end = indexToCol(box.c2) + (box.r2 + 1);
+    return start === end ? start : start + ":" + end;
+  }
+  function renderNameList(): void {
+    const list = document.querySelector("#name-list") as HTMLElement;
+    list.replaceChildren();
+    for (const item of sheet().names || []) {
+      const li = document.createElement("li");
+      const label = document.createElement("span");
+      const start = indexToCol(item.c1) + (item.r1 + 1);
+      const end = indexToCol(item.c2) + (item.r2 + 1);
+      label.textContent = item.name + " " + (start === end ? start : start + ":" + end);
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Delete";
+      remove.addEventListener("click", () => {
+        const next = (sheet().names || []).filter((entry) => entry.name.toUpperCase() !== item.name.toUpperCase());
+        submit([{ t: "names", sheet: sheet().id, names: next }]);
+        renderNameList();
+        formula.focus();
+      });
+      li.append(label, remove);
+      list.append(li);
+    }
+  }
+  function openNames(): void {
+    (document.querySelector("#name-ref") as HTMLElement).textContent = "Refers to " + nameRefText();
+    (document.querySelector("#name-input") as HTMLInputElement).value = "";
+    (document.querySelector("#name-error") as HTMLElement).hidden = true;
+    renderNameList();
+    (document.querySelector("#name-dialog") as HTMLElement).hidden = false;
+    (document.querySelector("#name-input") as HTMLInputElement).focus();
+  }
+  function saveName(): void {
+    const input = document.querySelector("#name-input") as HTMLInputElement;
+    const err = document.querySelector("#name-error") as HTMLElement;
+    const name = input.value.trim();
+    const upper = name.toUpperCase();
+    const ok = /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !/^[A-Za-z]+\d+$/.test(name) && upper !== "TRUE" && upper !== "FALSE";
+    if (!ok) {
+      err.hidden = false;
+      err.textContent = "Use a name like Total, not a cell such as A1.";
+      return;
+    }
+    const box = bounds();
+    const next = (sheet().names || []).filter((item) => item.name.toUpperCase() !== upper);
+    next.push({ name, r1: box.r1, c1: box.c1, r2: box.r2, c2: box.c2 });
+    submit([{ t: "names", sheet: sheet().id, names: next }]);
+    (document.querySelector("#name-dialog") as HTMLElement).hidden = true;
+    formula.focus();
+  }
   function renderRules(): void {
     const list = document.querySelector("#cf-list") as HTMLElement;
     list.innerHTML = "";
@@ -3506,6 +3570,7 @@ function mount(id: string, share: string): void {
     "sort-range-az": () => sortRange("az"),
     "sort-range-za": () => sortRange("za"),
     "sort-range": () => openSortDialog(),
+    names: () => openNames(),
     dedupe: () => {
       const ops = dedupeOps(cleanupRange());
       if (ops.length) submit(ops);

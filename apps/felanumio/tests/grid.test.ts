@@ -18,6 +18,7 @@ function read(book: Book): GridRead {
   return {
     sheets: () => book.sheets.map((sheet) => sheet.name),
     raw: (name, r, c) => book.sheets.find((sheet) => sheet.name === name)?.cells[cellKey(r, c)]?.v || "",
+    names: (name) => book.sheets.find((sheet) => sheet.name === name)?.names || [],
   };
 }
 
@@ -653,4 +654,19 @@ test("scientific, accounting, financial, time, date time, and duration formats",
   assert.equal(displayValue(n(dateSerial(2026, 1, 15, 13, 5)), "datetime"), "2026-01-15 13:05");
   assert.equal(displayValue(n(1.5), "duration"), "36:00:00");
   assert.equal(displayValue(n(-0.25), "duration"), "-6:00:00");
+});
+
+test("a named range sums, a one-cell name returns the cell, and a row insert moves it", () => {
+  let book = emptyBook();
+  const id = book.sheets[0].id;
+  book = put(book, "Sheet1", 0, 0, "2");
+  book = put(book, "Sheet1", 1, 0, "3");
+  book = applyBook(book, { ops: [{ t: "names", sheet: id, names: [{ name: "Total", r1: 0, c1: 0, r2: 1, c2: 0 }, { name: "Price", r1: 0, c1: 0, r2: 0, c2: 0 }] }] });
+  const show = (current: Book, raw: string) => displayValue(evaluate(read(current), "Sheet1", raw));
+  assert.equal(show(book, "=SUM(Total)"), "5");
+  assert.equal(show(book, "=Price"), "2");
+  assert.equal(show(book, "=Missing"), "#NAME?");
+  book = applyBook(book, { ops: [{ t: "insrow", sheet: id, index: 0, n: 1 }] });
+  assert.equal(show(book, "=SUM(Total)"), "5");
+  assert.equal(show(book, "=Price"), "2");
 });
