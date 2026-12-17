@@ -3319,6 +3319,48 @@ function mount(id: string, share: string): void {
     if (ops.length) submit(ops);
     formula.focus();
   }
+  function randomizeRange(): void {
+    if (!canEdit()) return;
+    const s = sheet();
+    const box = bounds();
+    const header = (document.querySelector("#sort-header") as HTMLInputElement | null)?.checked !== false;
+    const start = header ? box.r1 + 1 : box.r1;
+    if (start >= box.r2) return;
+    const rows: { cells: { c: number; cell?: Cell }[] }[] = [];
+    for (let r = start; r <= box.r2; r++) {
+      const cells: { c: number; cell?: Cell }[] = [];
+      for (let c = box.c1; c <= box.c2; c++) cells.push({ c, cell: s.cells[cellKey(r, c)] });
+      rows.push({ cells });
+    }
+    for (let i = rows.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const swap = rows[i];
+      rows[i] = rows[j];
+      rows[j] = swap;
+    }
+    const ops: GridOp[] = [];
+    rows.forEach((row, i) => {
+      const nr = start + i;
+      for (const item of row.cells) {
+        const cur = s.cells[cellKey(nr, item.c)];
+        const nextV = item.cell?.v || "";
+        const same = nextV === (cur?.v || "") && JSON.stringify(item.cell?.style || null) === JSON.stringify(cur?.style || null) && (item.cell?.link || "") === (cur?.link || "") && (item.cell?.note || "") === (cur?.note || "");
+        if (same) continue;
+        ops.push({
+          t: "set",
+          sheet: s.id,
+          r: nr,
+          c: item.c,
+          v: nextV,
+          style: item.cell?.style ? { ...item.cell.style } : null,
+          link: item.cell?.link ?? null,
+          note: item.cell?.note ?? null,
+        });
+      }
+    });
+    if (ops.length) submit(ops);
+    formula.focus();
+  }
   function sortRange(dir: "az" | "za"): void {
     const box = bounds();
     const header = (document.querySelector("#sort-header") as HTMLInputElement | null)?.checked !== false;
@@ -3794,6 +3836,7 @@ function mount(id: string, share: string): void {
     link: () => openCellDialog("link"),
     note: () => openCellDialog("note"),
     "sort-range-az": () => sortRange("az"),
+    randomize: () => randomizeRange(),
     "sort-range-za": () => sortRange("za"),
     "sort-range": () => openSortDialog(),
     names: () => openNames(),

@@ -17,7 +17,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | View menu | 2 | 2 | 2 |
 | Insert menu | 1 | 7 | 9 |
 | Format menu | 9 | 4 | 7 |
-| Data menu | 6 | 0 | 7 |
+| Data menu | 7 | 0 | 6 |
 | Tools, Extensions, Help | 5 | 0 | 5 |
 | Toolbar | 5 | 6 | 2 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
@@ -27,7 +27,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **110** | **40** | **88** |
+| **Total (238 rows)** | **111** | **40** | **87** |
 
 ## File menu
 
@@ -137,7 +137,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Protect sheets and ranges | Missing | Not offered | M | L | collab-edit |
 | Named ranges | Have | Data > Named ranges names the selection. SUM(Total) and a one-cell name both use it, and inserting a row moves the name with the cells | M | - | collab-edit |
 | Named functions | Missing | Not offered | L | L | collab-edit |
-| Randomize range | Missing | Not offered | L | S | collab-edit |
+| Randomize range | Have | Data > Randomize range shuffles the selection. A checked header row stays put | L | - | collab-edit |
 | Column stats | Missing | Not offered | L | M | collab-edit |
 | Data validation (list, list from range, number, text, date, checkbox, custom formula; reject or warn) | Have | Data > Data validation edits a list, a list from a range, a checkbox, a number, a date, text, or a custom formula, and can reject or warn | H | - | collab-edit |
 | Data cleanup (remove duplicates, trim whitespace, suggestions) | Have | Data menu removes duplicate rows, trims extra spaces, and Cleanup suggestions offers whichever of those it finds. One undo puts the cells back | M | - | collab-edit |
