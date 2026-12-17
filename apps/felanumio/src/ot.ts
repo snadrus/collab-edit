@@ -9,6 +9,8 @@ export interface CellStyle {
   numFmt?: string;
   align?: "left" | "center" | "right";
   border?: boolean;
+  /** overflow draws past the cell, wrap grows the row, clip stays inside the column. */
+  wrap?: "overflow" | "wrap" | "clip";
 }
 
 export interface Cell {

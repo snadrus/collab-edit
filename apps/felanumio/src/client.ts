@@ -220,6 +220,7 @@ function mount(id: string, share: string): void {
     submit([{ t: "set", sheet: sheet().id, r: head.r, c: head.c, style: { ...styleOf(), ...patch } }]);
   };
 
+  let brush: CellStyle | null = null;
   let filterOn = false;
   const filterAllow = new Map<number, Set<string>>();
   function rowPassesFilter(s: Sheet, r: number): boolean {
@@ -240,13 +241,29 @@ function mount(id: string, share: string): void {
   function colW(s: Sheet, c: number): number {
     return s.colW[String(c)] || DEFAULT_W;
   }
+  // Built once per layout. Scanning every cell for every row made a 10k-row import lock the page.
+  let wrapLines = new Map<number, number>();
   function rowH(s: Sheet, r: number): number {
     if (filterOn && !rowPassesFilter(s, r)) return 0;
-    return s.rowH[String(r)] || DEFAULT_H;
+    const fixed = s.rowH[String(r)];
+    if (fixed) return fixed;
+    return DEFAULT_H * Math.min(wrapLines.get(r) || 1, 12);
   }
   function ensurePrefix(s: Sheet): void {
     const key = sizeVersion + ":" + s.rows + "x" + s.cols + ":" + s.freezeR + ":" + s.freezeC + ":" + filterSig();
     if (key === prefixKey) return;
+    wrapLines = new Map();
+    for (const [id, cell] of Object.entries(s.cells)) {
+      if (cell?.style?.wrap !== "wrap" || !cell.v) continue;
+      const comma = id.indexOf(",");
+      const r = Number(id.slice(0, comma));
+      if (s.rowH[String(r)]) continue;
+      const c = Number(id.slice(comma + 1));
+      const text = shown(s, r, c);
+      if (!text) continue;
+      const width = Math.max(16, colW(s, c) - 10);
+      wrapLines.set(r, Math.max(wrapLines.get(r) || 1, Math.ceil((text.length * 7.2) / width)));
+    }
     prefixR = new Array(s.rows + 1);
     prefixC = new Array(s.cols + 1);
     prefixR[0] = 0;
@@ -372,6 +389,45 @@ function mount(id: string, share: string): void {
     ensurePrefix(s);
   }
 
+  function drawLabel(o: CanvasRenderingContext2D, text: string, cell: Cell | undefined, x: number, y: number, w: number, h: number): void {
+    const wrap = cell?.style?.wrap;
+    const clip = wrap === "clip" || wrap === "wrap";
+    if (clip) {
+      o.save();
+      o.beginPath();
+      o.rect(x + 1, y + 1, Math.max(0, w - 2), Math.max(0, h - 2));
+      o.clip();
+    }
+    const al = o.textAlign;
+    const tx = al === "center" ? x + w / 2 : al === "right" ? x + w - 6 : x + 6;
+    if (wrap === "wrap") {
+      const maxW = Math.max(8, w - 12);
+      const parts = text.split(/(\s+)/);
+      const lines: string[] = [];
+      let line = "";
+      for (const part of parts) {
+        const trial = line + part;
+        if (line && o.measureText(trial).width > maxW) {
+          lines.push(line.replace(/\s+$/, ""));
+          line = part.replace(/^\s+/, "");
+        } else line = trial;
+      }
+      if (line) lines.push(line.replace(/\s+$/, ""));
+      (lines.length ? lines : [text]).forEach((ln, i) => o.fillText(ln, tx, y + 12 + i * 16));
+    } else o.fillText(text, tx, y + h / 2, Math.max(8, w - 10));
+    if (cell?.style?.u || cell?.style?.strike) {
+      const width = Math.min(o.measureText(text).width, Math.max(8, w - 10));
+      const x0 = al === "center" ? tx - width / 2 : al === "right" ? tx - width : tx;
+      const yLine = cell.style.strike ? y + h / 2 : y + h / 2 + 6;
+      o.beginPath();
+      o.strokeStyle = o.fillStyle as string;
+      o.moveTo(x0, yLine);
+      o.lineTo(x0 + width, yLine);
+      o.stroke();
+    }
+    if (clip) o.restore();
+  }
+
   function renderTile(s: Sheet, tr: number, tc: number): { canvas: HTMLCanvasElement; texts: string[]; w: number; h: number } {
     const r0 = tr * TILE_R;
     const c0 = tc * TILE_C;
@@ -455,8 +511,7 @@ function mount(id: string, share: string): void {
             align = nextAlign;
             o.textAlign = nextAlign;
           }
-          const tx = nextAlign === "center" ? px + cw / 2 : nextAlign === "right" ? px + cw - 6 : px + 6;
-          o.fillText(text, tx, py + rh / 2);
+          drawLabel(o, text, cell, px, py, cw, rh);
         }
         px += cw;
       }
@@ -517,21 +572,9 @@ function mount(id: string, share: string): void {
         lastPainted.push(text);
         ctx.fillStyle = cell?.style?.color || (cell?.link ? "#0563c1" : "#202124");
         ctx.font = `${cell?.style?.i ? "italic " : ""}${cell?.style?.b ? "700 " : ""}13px Roboto, sans-serif`;
-        const al = cellAlign(s, r, c);
-        ctx.textAlign = al;
+        ctx.textAlign = cellAlign(s, r, c);
         ctx.textBaseline = "middle";
-        const tx = al === "center" ? x + w / 2 : al === "right" ? x + w - 6 : x + 6;
-        ctx.fillText(text, tx, y + h / 2, Math.max(8, w - 10));
-        if (cell?.style?.u || cell?.style?.strike) {
-          const width = Math.min(ctx.measureText(text).width, Math.max(8, w - 10));
-          const x0 = al === "center" ? tx - width / 2 : al === "right" ? tx - width : tx;
-          const yLine = cell.style.strike ? y + h / 2 : y + h / 2 + 6;
-          ctx.beginPath();
-          ctx.strokeStyle = ctx.fillStyle as string;
-          ctx.moveTo(x0, yLine);
-          ctx.lineTo(x0 + width, yLine);
-          ctx.stroke();
-        }
+        drawLabel(ctx, text, cell, x, y, w, h);
       }
     };
     const blit = (r0: number, r1: number, c0: number, c1: number) => {
@@ -1417,6 +1460,12 @@ function mount(id: string, share: string): void {
     if (!ev.shiftKey) anchor = { ...head };
     selAxis = "cell";
     allStage = 0;
+    if (brush && canEdit() && !ev.shiftKey) {
+      const paintStyle = brush;
+      brush = null;
+      document.querySelector("#paint")?.classList.remove("on");
+      submit([{ t: "set", sheet: s.id, r: cell.r, c: cell.c, style: { ...paintStyle } }]);
+    }
     sendSel();
     paint();
     formula.focus();
@@ -1649,6 +1698,20 @@ function mount(id: string, share: string): void {
       ev.preventDefault();
       if (editing) commitFormula();
       setStyle({ strike: !styleOf().strike });
+    } else if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && !ev.altKey && (ev.code === "KeyL" || ev.code === "KeyE" || ev.code === "KeyR")) {
+      ev.preventDefault();
+      if (editing) commitFormula();
+      setStyle({ align: ev.code === "KeyL" ? "left" : ev.code === "KeyE" ? "center" : "right" });
+    } else if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && !ev.altKey && (ev.code === "Digit1" || ev.code === "Digit4" || ev.code === "Digit5")) {
+      ev.preventDefault();
+      if (editing) commitFormula();
+      if (ev.code === "Digit1") setStyle({ format: "number", numFmt: "0.00" });
+      else if (ev.code === "Digit4") setStyle({ format: "currency", numFmt: "$#,##0.00" });
+      else setStyle({ format: "percent" });
+    } else if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && (ev.code === "Backslash" || ev.key === "\\")) {
+      ev.preventDefault();
+      if (editing) commitFormula();
+      submit([{ t: "set", sheet: sheet().id, r: head.r, c: head.c, style: null }]);
     }
   });
   formula.addEventListener("input", () => {
@@ -1670,6 +1733,39 @@ function mount(id: string, share: string): void {
   document.querySelector("#color")!.addEventListener("change", (ev) => setStyle({ color: (ev.target as HTMLInputElement).value }));
   document.querySelector("#fill")!.addEventListener("change", (ev) => setStyle({ fill: (ev.target as HTMLInputElement).value === "#ffffff" ? undefined : (ev.target as HTMLInputElement).value }));
   document.querySelector("#border")!.addEventListener("click", () => setStyle({ border: !styleOf().border }));
+  const decimalsOf = (style: CellStyle, raw: string): number => {
+    const fmt = style.numFmt || "";
+    if (fmt.includes(".")) return (fmt.split(".")[1] || "").replace(/[^0#]/g, "").length;
+    if (style.format === "currency" || style.format === "number") return 2;
+    if (style.format === "percent") return 0;
+    const frac = raw.split(".")[1] || "";
+    return frac.replace(/\D/g, "").length;
+  };
+  const bumpDecimal = (dir: number) => {
+    const style = styleOf();
+    const raw = sheet().cells[cellKey(head.r, head.c)]?.v || "";
+    const next = Math.max(0, Math.min(8, decimalsOf(style, raw) + dir));
+    const format = style.format === "percent" || style.format === "currency" ? style.format : "number";
+    const zeros = next ? "." + "0".repeat(next) : "";
+    const numFmt = format === "percent" ? "0" + zeros + "%" : format === "currency" ? "$#,##0" + zeros : "0" + zeros;
+    setStyle({ format, numFmt });
+  };
+  document.querySelector("#dec-up")!.addEventListener("click", () => bumpDecimal(1));
+  document.querySelector("#dec-down")!.addEventListener("click", () => bumpDecimal(-1));
+  document.querySelector("#wrap")!.addEventListener("change", (ev) => {
+    const value = (ev.target as HTMLSelectElement).value;
+    setStyle({ wrap: value === "wrap" || value === "clip" ? value : undefined });
+  });
+  document.querySelector("#paint")!.addEventListener("click", () => {
+    const button = document.querySelector("#paint")!;
+    if (brush) {
+      brush = null;
+      button.classList.remove("on");
+      return;
+    }
+    brush = { ...styleOf() };
+    button.classList.add("on");
+  });
   title.addEventListener("change", () => {
     send({ t: "title", title: title.value, ts: Date.now() });
     syncTabTitle();

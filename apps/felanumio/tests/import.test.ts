@@ -184,3 +184,15 @@ test("xlsx and ods export round-trip values", () => {
   assert.equal(ods.sheets[0].cells["0,0"].v, "A");
   assert.equal(show(ods, ods.sheets[0].name, 1, 1), "2");
 });
+
+test("xlsx and ods keep underline and strikethrough", () => {
+  const book = importText("tiny.csv", "hi,there\n", defaultImportOptions(), ["s1"]);
+  book.sheets[0].cells["0,0"].style = { u: true };
+  book.sheets[0].cells["0,1"].style = { strike: true };
+  const again = importBytes("tiny.xlsx", bookXlsx(book), defaultImportOptions(), ["s1"]);
+  assert.equal(again.sheets[0].cells["0,0"].style?.u, true);
+  assert.equal(again.sheets[0].cells["0,1"].style?.strike, true);
+  const ods = importBytes("tiny.ods", bookOds(book), defaultImportOptions(), ["s1"]);
+  assert.equal(ods.sheets[0].cells["0,0"].style?.u, true);
+  assert.equal(ods.sheets[0].cells["0,1"].style?.strike, true);
+});

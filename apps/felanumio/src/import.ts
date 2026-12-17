@@ -375,14 +375,18 @@ function parseStyles(xml: string): { xfs: XStyle[]; dxfs: string[] } {
   if (!xml) return { xfs: [], dxfs: [] };
   const fmts = { ...BUILTIN_FMT };
   for (const tag of grab(/<numFmts\b[\s\S]*?<\/numFmts>/.exec(xml)?.[0] || "", "numFmt")) fmts[Number(attr(tag, "numFmtId"))] = attr(tag, "formatCode");
-  const fonts: { b: boolean; i: boolean; color: string }[] = [];
+  const fonts: { b: boolean; i: boolean; u: boolean; strike: boolean; color: string }[] = [];
   for (const font of grab(/<fonts\b[\s\S]*?<\/fonts>/.exec(xml)?.[0] || "", "font")) {
     const colorTag = /<color\b[^>]*\/?>/.exec(font)?.[0] || "";
     const rgb = attr(colorTag, "rgb");
     const theme = attr(colorTag, "theme");
+    const underline = font.match(/<u\b[^>]*\/?>/)?.[0] || "";
+    const strike = font.match(/<strike\b[^>]*\/?>/)?.[0] || "";
     fonts.push({
       b: /<b\b/.test(font) && attr(font.match(/<b\b[^>]*\/?>/)?.[0] || "", "val") !== "0",
       i: /<i\b/.test(font) && attr(font.match(/<i\b[^>]*\/?>/)?.[0] || "", "val") !== "0",
+      u: !!underline && attr(underline, "val") !== "none" && attr(underline, "val") !== "0",
+      strike: !!strike && attr(strike, "val") !== "0",
       color: rgb ? cssColor(rgb) : theme === "10" ? "#0563C1" : "",
     });
   }
@@ -398,11 +402,13 @@ function parseStyles(xml: string): { xfs: XStyle[]; dxfs: string[] } {
   const xfs: XStyle[] = [];
   for (const xf of grab(/<cellXfs\b[\s\S]*?<\/cellXfs>/.exec(xml)?.[0] || "", "xf")) {
     const open = xf.match(/<xf\b[^>]*>/)?.[0] || xf;
-    const font = fonts[Number(attr(open, "fontId") || 0)] || { b: false, i: false, color: "" };
+    const font = fonts[Number(attr(open, "fontId") || 0)] || { b: false, i: false, u: false, strike: false, color: "" };
     const fmt = fmts[Number(attr(open, "numFmtId") || 0)] || "general";
     const style: CellStyle = {};
     if (font.b) style.b = true;
     if (font.i) style.i = true;
+    if (font.u) style.u = true;
+    if (font.strike) style.strike = true;
     if (font.color && font.color.toUpperCase() !== "#000000") style.color = font.color;
     const fill = fills[Number(attr(open, "fillId") || 0)] || "";
     if (fill && fill.toUpperCase() !== "#FFFFFF") style.fill = fill;
@@ -827,8 +833,16 @@ function importOds(bytes: Uint8Array, options: ImportOptions, existingIds: strin
   tables.forEach((table, index) => {
     const chunk = table.split(/<\/table:table>/)[0];
     const name = attr(chunk.slice(0, 300), "table:name") || "Sheet" + (index + 1);
+    const styleFlags = new Map<string, { u?: true; strike?: true }>();
+    for (const block of xml.match(/<style:style\b[\s\S]*?<\/style:style>/g) || []) {
+      const name = attr(block.slice(0, 240), "style:name");
+      const u = /text-underline-style="solid"/.test(block);
+      const strike = /text-line-through-style="solid"/.test(block);
+      if (name && (u || strike)) styleFlags.set(name, { ...(u ? { u: true as const } : {}), ...(strike ? { strike: true as const } : {}) });
+    }
     const rows: string[][] = [];
     const formulas = new Map<string, string>();
+    const marks = new Map<string, { u?: true; strike?: true }>();
     for (const rowXml of chunk.split(/<table:table-row\b/).slice(1)) {
       const rowChunk = rowXml.split(/<\/table:table-row>/)[0];
       const rowRepeat = Math.min(100, Number(attr(rowChunk.slice(0, 200), "table:number-rows-repeated") || 1));
@@ -840,6 +854,8 @@ function importOds(bytes: Uint8Array, options: ImportOptions, existingIds: strin
         const formula = attr(open, "table:formula");
         const type = attr(open, "office:value-type");
         const value = attr(open, "office:value");
+        const mark = styleFlags.get(attr(open, "table:style-name"));
+        if (mark) marks.set(rows.length + "," + line.length, mark);
         const text = [...cell.matchAll(/<text:p\b[^>]*>([\s\S]*?)<\/text:p>/g)].map((m) => decodeXml(m[1].replace(/<[^>]+>/g, ""))).join("\n");
         let shown = formula ? formula : type === "float" && value ? value : text;
         for (let n = 0; n < repeat; n++) {
@@ -859,6 +875,10 @@ function importOds(bytes: Uint8Array, options: ImportOptions, existingIds: strin
       const converted = odsFormula(formula);
       const prev = sheet.cells[key] || {};
       sheet.cells[key] = { ...prev, v: isValidFormula(converted) ? converted : options.invalidFormulaAsText ? "'" + converted : converted };
+    }
+    for (const [key, mark] of marks) {
+      const prev = sheet.cells[key] || {};
+      sheet.cells[key] = { ...prev, style: { ...prev.style, ...mark } };
     }
     sheets.push(sheet);
   });
@@ -972,7 +992,19 @@ function colName(index: number): string {
   return s;
 }
 
-function sheetXml(sheet: Sheet): string {
+function fontKey(style?: CellStyle): string {
+  return `${style?.b ? 1 : 0}${style?.i ? 1 : 0}${style?.u ? 1 : 0}${style?.strike ? 1 : 0}`;
+}
+
+function stylesXml(keys: string[]): string {
+  const fonts = keys
+    .map((key) => `<font>${key[0] === "1" ? "<b/>" : ""}${key[1] === "1" ? "<i/>" : ""}${key[2] === "1" ? "<u/>" : ""}${key[3] === "1" ? "<strike/>" : ""}<sz val="11"/><name val="Calibri"/></font>`)
+    .join("");
+  const xfs = keys.map((_, i) => `<xf numFmtId="0" fontId="${i}" fillId="0" borderId="0" xfId="0" applyFont="1"/>`).join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="${keys.length}">${fonts}</fonts><fills count="1"><fill><patternFill patternType="none"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${keys.length}">${xfs}</cellXfs></styleSheet>`;
+}
+
+function sheetXml(sheet: Sheet, styleAt: (cell: Cell) => number): string {
   const rows: string[] = [];
   for (let r = 0; r < sheet.rows; r++) {
     const cells: string[] = [];
@@ -981,9 +1013,10 @@ function sheetXml(sheet: Sheet): string {
       if (!cell?.v) continue;
       const ref = colName(c) + (r + 1);
       const value = cell.v.startsWith("'") ? cell.v.slice(1) : cell.v;
-      if (value.startsWith("=")) cells.push(`<c r="${ref}"><f>${escXml(value.slice(1))}</f></c>`);
-      else if (canonicalNumber(value) != null) cells.push(`<c r="${ref}" t="n"><v>${escXml(value)}</v></c>`);
-      else cells.push(`<c r="${ref}" t="inlineStr"><is><t>${escXml(value)}</t></is></c>`);
+      const mark = styleAt(cell) ? ` s="${styleAt(cell)}"` : "";
+      if (value.startsWith("=")) cells.push(`<c r="${ref}"${mark}><f>${escXml(value.slice(1))}</f></c>`);
+      else if (canonicalNumber(value) != null) cells.push(`<c r="${ref}"${mark} t="n"><v>${escXml(value)}</v></c>`);
+      else cells.push(`<c r="${ref}"${mark} t="inlineStr"><is><t>${escXml(value)}</t></is></c>`);
     }
     if (cells.length) rows.push(`<row r="${r + 1}">${cells.join("")}</row>`);
   }
@@ -993,14 +1026,23 @@ function sheetXml(sheet: Sheet): string {
 export function bookXlsx(book: Book): Uint8Array {
   const files: Record<string, Uint8Array> = {};
   const overrides = book.sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("");
-  files["[Content_Types].xml"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${overrides}</Types>`);
+  files["[Content_Types].xml"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${overrides}</Types>`);
   files["_rels/.rels"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
   const sheetTags = book.sheets.map((sheet, i) => `<sheet name="${escXml(sheet.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("");
   files["xl/workbook.xml"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheetTags}</sheets></workbook>`);
   const rels = book.sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("");
-  files["xl/_rels/workbook.xml.rels"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels}</Relationships>`);
+  files["xl/_rels/workbook.xml.rels"] = strToU8(`<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels}<Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
+  const keys = ["0000"];
+  for (const sheet of book.sheets) {
+    for (const cell of Object.values(sheet.cells)) {
+      const key = fontKey(cell?.style);
+      if (key !== "0000" && !keys.includes(key)) keys.push(key);
+    }
+  }
+  files["xl/styles.xml"] = strToU8(stylesXml(keys));
+  const styleAt = (cell: Cell) => Math.max(0, keys.indexOf(fontKey(cell.style)));
   book.sheets.forEach((sheet, i) => {
-    files[`xl/worksheets/sheet${i + 1}.xml`] = strToU8(sheetXml(sheet));
+    files[`xl/worksheets/sheet${i + 1}.xml`] = strToU8(sheetXml(sheet, styleAt));
   });
   return zipSync(files);
 }
@@ -1015,7 +1057,15 @@ function toOdsFormula(formula: string): string {
   return "of:=" + next;
 }
 
+function odsMark(style?: CellStyle): string {
+  if (style?.u && style.strike) return "ce-us";
+  if (style?.u) return "ce-u";
+  if (style?.strike) return "ce-s";
+  return "";
+}
+
 export function bookOds(book: Book): Uint8Array {
+  const used = new Set<string>();
   const tables = book.sheets.map((sheet) => {
     const rows: string[] = [];
     for (let r = 0; r < sheet.rows; r++) {
@@ -1024,20 +1074,30 @@ export function bookOds(book: Book): Uint8Array {
       for (let c = 0; c < sheet.cols; c++) {
         const cell = sheet.cells[cellKey(r, c)];
         const value = cell?.v?.startsWith("'") ? cell.v.slice(1) : cell?.v || "";
+        const mark = odsMark(cell?.style);
+        if (mark) used.add(mark);
+        const named = mark ? ` table:style-name="${mark}"` : "";
         if (!value) {
-          cells.push(`<table:table-cell/>`);
+          cells.push(`<table:table-cell${named}/>`);
           continue;
         }
         any = true;
-        if (value.startsWith("=")) cells.push(`<table:table-cell table:formula="${escXml(toOdsFormula(value))}" office:value-type="float"/>`);
-        else if (canonicalNumber(value) != null) cells.push(`<table:table-cell office:value-type="float" office:value="${escXml(value)}"><text:p>${escXml(value)}</text:p></table:table-cell>`);
-        else cells.push(`<table:table-cell office:value-type="string"><text:p>${escXml(value)}</text:p></table:table-cell>`);
+        if (value.startsWith("=")) cells.push(`<table:table-cell${named} table:formula="${escXml(toOdsFormula(value))}" office:value-type="float"/>`);
+        else if (canonicalNumber(value) != null) cells.push(`<table:table-cell${named} office:value-type="float" office:value="${escXml(value)}"><text:p>${escXml(value)}</text:p></table:table-cell>`);
+        else cells.push(`<table:table-cell${named} office:value-type="string"><text:p>${escXml(value)}</text:p></table:table-cell>`);
       }
       if (any) rows.push(`<table:table-row>${cells.join("")}</table:table-row>`);
     }
     return `<table:table table:name="${escXml(sheet.name)}">${rows.join("")}</table:table>`;
   });
-  const content = `<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"><office:body><office:spreadsheet>${tables.join("")}</office:spreadsheet></office:body></office:document-content>`;
+  const styles = [...used]
+    .map((name) => {
+      const underline = name.includes("u") ? ` style:text-underline-style="solid"` : "";
+      const strike = name.endsWith("s") ? ` style:text-line-through-style="solid"` : "";
+      return `<style:style style:name="${name}" style:family="table-cell"><style:text-properties${underline}${strike}/></style:style>`;
+    })
+    .join("");
+  const content = `<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"><office:automatic-styles>${styles}</office:automatic-styles><office:body><office:spreadsheet>${tables.join("")}</office:spreadsheet></office:body></office:document-content>`;
   const manifest = `<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.spreadsheet"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>`;
   return zipSync({
     mimetype: [strToU8("application/vnd.oasis.opendocument.spreadsheet"), { level: 0 }],

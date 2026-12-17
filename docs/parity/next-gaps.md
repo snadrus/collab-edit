@@ -43,6 +43,8 @@ Done. Ctrl+X cuts a range in one undoable step, Ctrl+A / Ctrl+Space / Shift+Spac
 
 ## Batch 3: Grid formatting basics (about 3h)
 
+Done. Underline and strikethrough round-trip through xlsx and ods (the stored key stays `strike`). Ctrl+Shift+L/E/R align, Ctrl+Shift+1/4/5 set number, currency and percent, and Ctrl+\ clears formatting. Increase and decrease decimal buttons, a wrap/overflow/clip menu that grows an unfixed row, and a paint-format brush are in the toolbar, including on a phone. `p2p/e2e/grid-format-basics.spec.ts`.
+
 1. **Underline and strikethrough.** Add `u` and `s` to CellStyle (ot.ts), with Ctrl+U, Alt+Shift+5, toolbar buttons, and xlsx/ods import and export.
    - Acceptance (unit + e2e): Ctrl+U on A1 sets style.u, the canvas draws an underline, and an exported then re-imported .xlsx keeps the underline and strikethrough.
 2. **Alignment and number-format keys.** Ctrl+Shift+L/E/R alignment, Ctrl+Shift+1 (number), 4 (currency) and 5 (percent), plus Ctrl+\ to clear formatting.

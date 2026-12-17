@@ -185,7 +185,7 @@ const PEN_TOOLS = [
   "#spacing",
 ];
 
-const GRID_TOOLS = ["#bold", "#italic", "#underline", "#strike", "#format", "#align", ".swatch:has(#color)", ".swatch:has(#fill)", "#border", "#side-toggle"];
+const GRID_TOOLS = ["#bold", "#italic", "#underline", "#strike", "#format", "#align", "#dec-down", "#dec-up", "#wrap", "#paint", ".swatch:has(#color)", ".swatch:has(#fill)", "#border", "#side-toggle"];
 
 async function assertToolbarReachable(page: Page, tools: string[]): Promise<void> {
   const vw = page.viewportSize()!.width;
