@@ -2585,7 +2585,7 @@ export class Editor {
       this.moveParagraph(key === "arrowup" ? -1 : 1);
       return true;
     }
-    if (e.shiftKey && e.key === "F10") {
+    if ((e.shiftKey && e.key === "F10") || (meta && e.shiftKey && !e.altKey && code === "KeyX")) {
       e.preventDefault();
       const box = caretBox(this.layout, this.head);
       const pageEl = this.pagesEl.children[box.page] as HTMLElement | undefined;

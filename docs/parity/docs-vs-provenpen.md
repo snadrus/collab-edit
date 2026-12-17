@@ -21,12 +21,12 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Extensions and Help | 1 | 1 | 2 |
 | Toolbar | 6 | 3 | 0 |
 | Context menu (right click) | 8 | 1 | 3 |
-| Keyboard shortcuts (Google help 179738) | 36 | 1 | 9 |
+| Keyboard shortcuts (Google help 179738) | 37 | 0 | 9 |
 | Comments, suggestions, mentions | 6 | 3 | 4 |
 | Version history and sharing | 5 | 3 | 3 |
 | Import and export | 2 | 2 | 1 |
 | Offline, mobile web, accessibility | 6 | 3 | 0 |
-| **Total (230 rows)** | **143** | **32** | **55** |
+| **Total (230 rows)** | **144** | **31** | **55** |
 
 ## File menu
 
@@ -266,7 +266,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Tab / Shift+Tab move between table cells | Have | editor.ts | H | - | collab-edit |
 | Ctrl+Alt+O, Ctrl+Alt+Shift+O header and footer move / edit | Missing | No handler | L | S | collab-edit |
 | Alt+F / E / V / I / O / T / N / H open menus (Chrome) | Have | Alt+F/E/V/I/O/T/N/H open File, Edit, View, Insert, Format, Tools, Extensions, Help | M | - | collab-edit |
-| Ctrl+Shift+X context menu | Partial | Shift+F10 works; Ctrl+Shift+X not bound | L | S | collab-edit |
+| Ctrl+Shift+X context menu | Have | Ctrl+Shift+X and Shift+F10 open the context menu at the caret | L | - | collab-edit |
 | Comment card J / K / R / E / U | Have | J/K move, R reply, E edit, U resolve | L | - | collab-edit |
 | Ctrl+Alt+Y image alt text | Missing | Context menu only | L | S | collab-edit |
 

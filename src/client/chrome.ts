@@ -531,6 +531,7 @@ export function mountChrome(
       ["Find / replace", "Ctrl+F / Ctrl+H"],
       ["Find next", "Ctrl+G"],
       ["Comment", "Ctrl+Alt+M"],
+      ["Context menu", "Ctrl+Shift+X"],
       ["Clear formatting", "Ctrl+\\"],
       ["Copy / paste formatting", "Ctrl+Alt+C / Ctrl+Alt+V"],
       ["Indent / outdent", "Ctrl+] / Ctrl+["],
