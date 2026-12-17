@@ -534,7 +534,7 @@ export function layoutDoc(doc: Doc, ctx: CanvasRenderingContext2D): Layout {
         numberRun = 0;
         numberLv = para.lv || 0;
       }
-      numberRun += 1;
+      numberRun = para.ls != null && para.ls > 0 ? para.ls : numberRun + 1;
       marker = numberRun + ".";
     } else if (para.list === "check") {
       numberRun = 0;

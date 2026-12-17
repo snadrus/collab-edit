@@ -162,6 +162,7 @@ export function renderScreenReader(root: HTMLElement, doc: Doc, anchor: number, 
       const wrap = document.createElement(list === "numbered" ? "ol" : "ul");
       const item = document.createElement("li");
       if (list === "check") item.setAttribute("aria-checked", para.check ? "true" : "false");
+      if (list === "numbered" && para.ls != null && para.ls > 1) wrap.setAttribute("start", String(para.ls));
       item.append(...block.childNodes);
       wrap.append(item);
       root.append(wrap);

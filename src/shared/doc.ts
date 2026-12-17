@@ -56,6 +56,8 @@ export interface CharStyle {
   align?: Align;
   list?: ListKind;
   lv?: number;
+  /** Numbered-list start. Absent continues from the previous item. */
+  ls?: number;
   /** Line-spacing multiple. Absent means 1.15. */
   lh?: number;
   ind?: number;

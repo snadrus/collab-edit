@@ -457,8 +457,26 @@ export class Editor {
 
   toggleList(kind: ListKind): void {
     const para = paragraphStyle(this.doc, this.head);
-    if (para.list === kind) this.setParagraph({ list: null, lv: null });
-    else this.setParagraph({ list: kind, lv: para.lv || 0 });
+    if (para.list === kind) this.setParagraph({ list: null, lv: null, ls: null });
+    else this.setParagraph({ list: kind, lv: para.lv || 0, ls: null });
+  }
+
+  /** Start this numbered item at `start`, or continue from the item above when start is null. */
+  setListStart(start: number | null): void {
+    if (!this.canEdit()) return;
+    const end = paraBounds(this.doc, this.head).end;
+    const para = paragraphStyle(this.doc, this.head);
+    if (start == null) {
+      this.localDelta(this.patchIndices([end], { ls: null }), this.head);
+      return;
+    }
+    const n = Math.max(1, Math.min(999, Math.round(start)));
+    const patch: Attrs = para.list === "numbered" ? { ls: n } : { list: "numbered", lv: para.lv || 0, ls: n };
+    this.localDelta(this.patchIndices([end], patch), this.head);
+  }
+
+  listMarkers(): string[] {
+    return this.layout.lines.filter((line) => line.hard && line.marker).map((line) => line.marker as string);
   }
 
   setRole(role: Role): void {
@@ -471,7 +489,7 @@ export class Editor {
   clearFormatting(): void {
     const wipe: Attrs = { b: null, i: null, u: null, strike: null, sup: null, sub: null, sc: null, font: null, size: null, color: null, hl: null, link: null };
     if (this.anchor !== this.head) this.applyText(wipe);
-    this.setParagraph({ h: "normal", align: "left", list: null, lv: null, lh: null, sb: null, sa: null, ind: null, hr: null, check: null });
+    this.setParagraph({ h: "normal", align: "left", list: null, lv: null, ls: null, lh: null, sb: null, sa: null, ind: null, hr: null, check: null });
     this.typing = {};
   }
 
