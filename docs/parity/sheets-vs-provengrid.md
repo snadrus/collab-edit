@@ -15,7 +15,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | File menu | 10 | 6 | 5 |
 | Edit menu | 4 | 2 | 2 |
 | View menu | 1 | 2 | 3 |
-| Insert menu | 0 | 8 | 9 |
+| Insert menu | 1 | 7 | 9 |
 | Format menu | 6 | 4 | 10 |
 | Data menu | 6 | 0 | 7 |
 | Tools, Extensions, Help | 5 | 0 | 5 |
@@ -27,7 +27,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Comments, notes, version history, sharing | 5 | 2 | 5 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **104** | **41** | **93** |
+| **Total (238 rows)** | **105** | **40** | **93** |
 
 ## File menu
 
@@ -86,7 +86,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Cells and shift right / down | Missing | Not offered | L | M | collab-edit |
 | Rows above / below | Partial | Row above only | H | S | collab-edit |
 | Columns left / right | Partial | Column left only | H | S | collab-edit |
-| Sheet (Shift+F11) | Partial | + tab adds a sheet; no Insert menu item or shortcut | M | S | collab-edit |
+| Sheet (Shift+F11) | Have | Insert > Sheet, Shift+F11, and the + tab add a sheet and switch to it | M | - | collab-edit |
 | Chart | Partial | Insert > Chart makes a bar chart in the side panel (client.ts paintChart 676) | M | L | collab-edit |
 | Pivot table | Missing | Not offered | M | L | collab-edit |
 | Image (in cell / over cells) | Missing | Not offered | L | M | collab-edit |

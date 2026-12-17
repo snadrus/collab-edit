@@ -3806,6 +3806,7 @@ function mount(id: string, share: string): void {
       setSide(true);
       paintThreads();
     },
+    addsheet: () => addBlankSheet(),
     chart: () => {
       const box = bounds();
       const mark: ChartMark = {
