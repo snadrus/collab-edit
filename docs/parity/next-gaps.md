@@ -12,6 +12,8 @@ How to work each batch:
 
 ## Batch 1: Grid editing keys and cell context menu (about 3h)
 
+Done. Ctrl+X cuts a range in one undoable step, Ctrl+A / Ctrl+Space / Shift+Space / Home / End select, F2 edits in place, Insert has row below and column right, Ctrl+Alt+= and Ctrl+Alt+- insert and delete, and a cell context menu (bottom sheet on a phone) has cut, copy, paste, insert, delete, and comment. `p2p/e2e/grid-edit-keys.spec.ts`.
+
 1. **Grid Ctrl+X cut.** Cut copies the range, like Copy does, then clears the source cells in one undoable op.
    - Acceptance (e2e): type `a` in A1 and `b` in A2, select A1:A2, press Ctrl+X, select C1, press Ctrl+V. C1:C2 = a, b and A1:A2 are empty. Ctrl+Z restores A1:A2.
 2. **Grid selection keys.** Ctrl+A selects the used range, then the whole sheet on a second press. Ctrl+Space selects the column and Shift+Space selects the row. Home and End jump to the row start or end when not editing.

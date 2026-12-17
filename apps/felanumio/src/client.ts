@@ -3,7 +3,7 @@ import { mountOfflineChip } from "../../../src/shared/offline.ts";
 import { hostBase, routePath, shareLink, withKeptQuery } from "../../../p2p/src/host-base.ts";
 import { caretColor, selectionColor } from "../../../packages/core/src/presence.ts";
 import { hexAlpha } from "../../../packages/core/src/palette.ts";
-import { a1ToIndex, canonicalNumber, displayValue, evaluate, indexToCol, parseTyped, shiftFormula, type GridRead } from "./formula.ts";
+import { a1ToIndex, canonicalNumber, displayValue, evaluate, indexToCol, parseTyped, shiftFormula, shiftFormulaStructure, type GridRead } from "./formula.ts";
 import { bookOds, bookXlsx, chartPoints, convertField, defaultImportOptions, detectSeparator, importBytes, parseDelimited, parseHtmlTable, sheetCsv, sheetPdf, uniqueComments, type ImportOptions } from "./import.ts";
 import { type Book, type Cell, type CellStyle, type ChartMark, type GridOp, type Merge, type Sheet, cellKey } from "./ot.ts";
 import { GridClient } from "./sync.ts";
@@ -127,6 +127,10 @@ function mount(id: string, share: string): void {
   let sheetIndex = 0;
   let anchor = { r: 0, c: 0 };
   let head = { r: 0, c: 0 };
+  /** "row" / "col" after Shift+Space or Ctrl+Space, so insert and delete act on the whole row or column. */
+  let selAxis: "cell" | "row" | "col" = "cell";
+  /** 1 after the first Ctrl+A (used range), 2 after the second (the whole sheet). */
+  let allStage = 0;
   let scrollX = 0;
   let scrollY = 0;
   let editing = false;
@@ -1213,6 +1217,8 @@ function mount(id: string, share: string): void {
   /** Put the cursor at (r, c), clamped, and scroll the stage so the cell is on screen (as Sheets does). */
   function jumpTo(r: number, c: number, extend: boolean): void {
     commitFormula();
+    selAxis = "cell";
+    allStage = 0;
     const s = sheet();
     head = { r: Math.max(0, Math.min(s.rows - 1, r)), c: Math.max(0, Math.min(s.cols - 1, c)) };
     if (!extend) anchor = { ...head };
@@ -1363,6 +1369,24 @@ function mount(id: string, share: string): void {
     if (document.activeElement === formula) formula.blur();
   };
   canvas.addEventListener("pointerdown", (ev) => {
+    if (ev.button === 2) {
+      ev.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const cell = hit(ev.clientX - rect.left, ev.clientY - rect.top);
+      const box = bounds();
+      const inside = cell.r >= box.r1 && cell.r <= box.r2 && cell.c >= box.c1 && cell.c <= box.c2;
+      if (!cell.edge && !inside) {
+        commitFormula();
+        head = { r: cell.r, c: cell.c };
+        anchor = { ...head };
+        selAxis = "cell";
+        allStage = 0;
+        sendSel();
+        paint();
+      }
+      formula.focus();
+      return;
+    }
     if (ev.pointerType === "touch") {
       touch = { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
       return;
@@ -1391,6 +1415,8 @@ function mount(id: string, share: string): void {
     commitFormula();
     head = { r: cell.r, c: cell.c };
     if (!ev.shiftKey) anchor = { ...head };
+    selAxis = "cell";
+    allStage = 0;
     sendSel();
     paint();
     formula.focus();
@@ -1478,6 +1504,13 @@ function mount(id: string, share: string): void {
       commitFormula();
       move(ev.shiftKey ? -1 : 1, 0, false);
     } else if (ev.key === "Escape") {
+      const menu = document.querySelector("#cell-menu") as HTMLElement | null;
+      if (menu && !menu.hidden) {
+        ev.preventDefault();
+        closeCellMenu();
+        formula.focus();
+        return;
+      }
       editing = false;
       paint();
     } else if (!editing && (ev.ctrlKey || ev.metaKey) && (ev.key.toLowerCase() === "z" || ev.key.toLowerCase() === "y")) {
@@ -1495,6 +1528,97 @@ function mount(id: string, share: string): void {
       ev.preventDefault();
       const to = edge(ev.key === "ArrowDown" ? 1 : ev.key === "ArrowUp" ? -1 : 0, ev.key === "ArrowRight" ? 1 : ev.key === "ArrowLeft" ? -1 : 0);
       jumpTo(to.r, to.c, ev.shiftKey);
+    } else if (ev.key === "F2") {
+      ev.preventDefault();
+      editing = true;
+      const len = formula.value.length;
+      formula.setSelectionRange(len, len);
+    } else if ((ev.key === "F10" && ev.shiftKey) || ev.key === "ContextMenu") {
+      ev.preventDefault();
+      const s = sheet();
+      ensurePrefix(s);
+      const rect = canvas.getBoundingClientRect();
+      openCellMenu(rect.left + colX(s, head.c) + 12, rect.top + rowY(s, head.r) + 12);
+    } else if (!editing && !ev.ctrlKey && !ev.metaKey && !ev.altKey && (ev.key === "Home" || ev.key === "End")) {
+      ev.preventDefault();
+      if (ev.key === "Home") jumpTo(head.r, 0, ev.shiftKey);
+      else {
+        let c = 0;
+        for (const key of Object.keys(sheet().cells)) {
+          const [rs, cs] = key.split(",").map(Number);
+          if (rs === head.r && sheet().cells[key]?.v) c = Math.max(c, cs);
+        }
+        jumpTo(head.r, c, ev.shiftKey);
+      }
+    } else if (!editing && (ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === "a") {
+      ev.preventDefault();
+      const s = sheet();
+      if (allStage === 1) {
+        anchor = { r: 0, c: 0 };
+        head = { r: s.rows - 1, c: s.cols - 1 };
+        allStage = 2;
+      } else {
+        let r1 = head.r;
+        let c1 = head.c;
+        let r2 = head.r;
+        let c2 = head.c;
+        let any = false;
+        for (const key of Object.keys(s.cells)) {
+          if (!s.cells[key]?.v) continue;
+          const [rs, cs] = key.split(",").map(Number);
+          if (!any) {
+            r1 = r2 = rs;
+            c1 = c2 = cs;
+            any = true;
+          } else {
+            r1 = Math.min(r1, rs);
+            c1 = Math.min(c1, cs);
+            r2 = Math.max(r2, rs);
+            c2 = Math.max(c2, cs);
+          }
+        }
+        anchor = { r: r1, c: c1 };
+        head = { r: r2, c: c2 };
+        allStage = 1;
+      }
+      selAxis = "cell";
+      paint();
+    } else if (!editing && ev.key === " " && ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+      ev.preventDefault();
+      const s = sheet();
+      const r1 = Math.min(anchor.r, head.r);
+      const r2 = Math.max(anchor.r, head.r);
+      anchor = { r: r1, c: 0 };
+      head = { r: r2, c: s.cols - 1 };
+      selAxis = "row";
+      allStage = 0;
+      paint();
+    } else if (!editing && ev.key === " " && (ev.ctrlKey || ev.metaKey) && !ev.altKey) {
+      ev.preventDefault();
+      const s = sheet();
+      const c1 = Math.min(anchor.c, head.c);
+      const c2 = Math.max(anchor.c, head.c);
+      anchor = { r: 0, c: c1 };
+      head = { r: s.rows - 1, c: c2 };
+      selAxis = "col";
+      allStage = 0;
+      paint();
+    } else if (!editing && (ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === "x") {
+      ev.preventDefault();
+      cutCells();
+    } else if (!editing && (ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === "v" && clip) {
+      ev.preventDefault();
+      pasteClip(clip.grid);
+    } else if (!editing && (ev.ctrlKey || ev.metaKey) && ev.altKey && (ev.code === "Equal" || ev.key === "=" || ev.key === "+")) {
+      ev.preventDefault();
+      const box = bounds();
+      if (selAxis === "col") structure("inscol", box.c1, box.c2 - box.c1 + 1);
+      else structure("insrow", box.r1, box.r2 - box.r1 + 1);
+    } else if (!editing && (ev.ctrlKey || ev.metaKey) && ev.altKey && (ev.code === "Minus" || ev.key === "-" || ev.key === "_")) {
+      ev.preventDefault();
+      const box = bounds();
+      if (selAxis === "col") structure("delcol", box.c1, box.c2 - box.c1 + 1);
+      else structure("delrow", box.r1, box.r2 - box.r1 + 1);
     } else if (!editing && (ev.key === "Delete" || ev.key === "Backspace") && canEdit()) {
       ev.preventDefault();
       const box = bounds();
@@ -1921,11 +2045,114 @@ function mount(id: string, share: string): void {
     if (ops.length) submit(ops);
   }
 
+  let clip: { grid: string[][] } | null = null;
+  let cutDepth = -1;
+  function formulaFixups(s: Sheet, axis: "row" | "col", at: number, n: number, del: boolean): GridOp[] {
+    const ops: GridOp[] = [];
+    for (const [key, cell] of Object.entries(s.cells)) {
+      const v = cell.v || "";
+      if (!v.startsWith("=")) continue;
+      const next = shiftFormulaStructure(v, s.name, axis, at, n, del);
+      if (next === v) continue;
+      let r = Number(key.split(",")[0]);
+      let c = Number(key.split(",")[1]);
+      const index = axis === "row" ? r : c;
+      if (!del && index >= at) {
+        if (axis === "row") r += n;
+        else c += n;
+      } else if (del && index >= at && index < at + n) continue;
+      else if (del && index >= at + n) {
+        if (axis === "row") r -= n;
+        else c -= n;
+      }
+      ops.push({ t: "set", sheet: s.id, r, c, v: next });
+    }
+    return ops;
+  }
+  function structure(kind: "insrow" | "delrow" | "inscol" | "delcol", index: number, n: number): void {
+    if (!canEdit()) return;
+    const s = sheet();
+    const axis = kind.endsWith("row") ? "row" : "col";
+    const count = Math.max(1, Math.min(20, n));
+    const fix = formulaFixups(s, axis, index, count, kind.startsWith("del"));
+    submit([{ t: kind, sheet: s.id, index, n: count }, ...fix]);
+    formula.focus();
+  }
+  function foldCut(): void {
+    if (cutDepth < 1 || undoStack.length !== cutDepth + 1) {
+      cutDepth = -1;
+      return;
+    }
+    const pasteStep = undoStack.pop();
+    const cutStep = undoStack.pop();
+    if (pasteStep && cutStep) undoStack.push({ undo: [...pasteStep.undo, ...cutStep.undo], redo: [...cutStep.redo, ...pasteStep.redo] });
+    cutDepth = -1;
+  }
+  function pasteClip(grid: string[][]): void {
+    pasteRaw(grid);
+    foldCut();
+    formula.focus();
+  }
+  function rememberClip(): void {
+    clip = { grid: selectionGrid() };
+  }
+  function cutCells(): void {
+    if (!canEdit()) return;
+    if (editing) commitFormula();
+    rememberClip();
+    const tsv = gridTsv(selectionShown());
+    const html = copyHtml();
+    const box = bounds();
+    const s = sheet();
+    const ops: GridOp[] = [];
+    for (let r = box.r1; r <= box.r2; r++) {
+      for (let c = box.c1; c <= box.c2; c++) {
+        if (s.cells[cellKey(r, c)]?.v) ops.push({ t: "set", sheet: s.id, r, c, v: "" });
+      }
+    }
+    if (ops.length) submit(ops);
+    cutDepth = ops.length ? undoStack.length : -1;
+    const item = new ClipboardItem({
+      "text/plain": new Blob([tsv], { type: "text/plain" }),
+      "text/html": new Blob([html], { type: "text/html" }),
+    });
+    void navigator.clipboard.write([item]).catch(() => undefined);
+    formula.focus();
+  }
+  function closeCellMenu(): void {
+    const menu = document.querySelector("#cell-menu") as HTMLElement | null;
+    if (menu) menu.hidden = true;
+    document.body.classList.remove("menu-open");
+  }
+  function openCellMenu(x: number, y: number): void {
+    const menu = document.querySelector("#cell-menu") as HTMLElement | null;
+    if (!menu) return;
+    menu.hidden = false;
+    if (window.matchMedia("(max-width: 640px)").matches) {
+      menu.style.left = "";
+      menu.style.top = "";
+      document.body.classList.add("menu-open");
+      return;
+    }
+    const width = menu.offsetWidth || 180;
+    const height = menu.offsetHeight || 40;
+    menu.style.left = Math.max(8, Math.min(x, window.innerWidth - width - 8)) + "px";
+    menu.style.top = Math.max(8, Math.min(y, window.innerHeight - height - 8)) + "px";
+  }
+
+  const rowSpan = () => selAxis === "col"
+    ? { index: head.r, n: 1 }
+    : { index: Math.min(anchor.r, head.r), n: Math.abs(head.r - anchor.r) + 1 };
+  const colSpan = () => selAxis === "row"
+    ? { index: head.c, n: 1 }
+    : { index: Math.min(anchor.c, head.c), n: Math.abs(head.c - anchor.c) + 1 };
   const actions: Record<string, () => void> = {
-    insrow: () => submit([{ t: "insrow", sheet: sheet().id, index: head.r, n: 1 }]),
-    inscol: () => submit([{ t: "inscol", sheet: sheet().id, index: head.c, n: 1 }]),
-    delrow: () => submit([{ t: "delrow", sheet: sheet().id, index: head.r, n: 1 }]),
-    delcol: () => submit([{ t: "delcol", sheet: sheet().id, index: head.c, n: 1 }]),
+    insrow: () => { const span = rowSpan(); structure("insrow", span.index, span.n); },
+    insrowbelow: () => { const span = rowSpan(); structure("insrow", span.index + span.n, span.n); },
+    inscol: () => { const span = colSpan(); structure("inscol", span.index, span.n); },
+    inscolright: () => { const span = colSpan(); structure("inscol", span.index + span.n, span.n); },
+    delrow: () => { const span = rowSpan(); structure("delrow", span.index, span.n); },
+    delcol: () => { const span = colSpan(); structure("delcol", span.index, span.n); },
     bold: () => setStyle({ b: !styleOf().b }),
     italic: () => setStyle({ i: !styleOf().i }),
     underline: () => setStyle({ u: !styleOf().u }),
@@ -1944,7 +2171,10 @@ function mount(id: string, share: string): void {
     shortcuts: () => openGridShortcuts(),
     undo: () => undoRedo(false),
     redo: () => undoRedo(true),
+    cut: () => cutCells(),
     copy: () => {
+      rememberClip();
+      cutDepth = -1;
       const tsv = gridTsv(selectionShown());
       const html = copyHtml();
       const item = new ClipboardItem({
@@ -1954,6 +2184,10 @@ function mount(id: string, share: string): void {
       void navigator.clipboard.write([item]).catch(() => navigator.clipboard.writeText(tsv));
     },
     paste: () => {
+      if (clip) {
+        pasteClip(clip.grid);
+        return;
+      }
       editing = false;
       void (async () => {
         try {
@@ -2018,7 +2252,7 @@ function mount(id: string, share: string): void {
     const own = html ? tregridPaste(html) : null;
     if (own && own.length) {
       ev.preventDefault();
-      pasteRaw(own);
+      pasteClip(own);
       return;
     }
     const table = html ? parseHtmlTable(html) : null;
@@ -2034,8 +2268,13 @@ function mount(id: string, share: string): void {
     if (editing && document.activeElement === formula) return;
     if (!ev.clipboardData) return;
     ev.preventDefault();
+    rememberClip();
     ev.clipboardData.setData("text/plain", gridTsv(selectionShown()));
     ev.clipboardData.setData("text/html", copyHtml());
+  });
+  canvas.addEventListener("contextmenu", (ev) => {
+    ev.preventDefault();
+    openCellMenu(ev.clientX, ev.clientY);
   });
   for (const type of ["dragenter", "dragover", "drop"] as const) {
     stage.addEventListener(type, (ev) => {
@@ -2064,7 +2303,7 @@ function mount(id: string, share: string): void {
   const closeMenus = () => {
     for (const el of document.querySelectorAll<HTMLElement>(".menu-pop")) el.hidden = true;
     closeToolbarMore();
-    document.body.classList.remove("menu-open");
+    closeCellMenu();
   };
   const openToolbarMore = () => {
     if (!tbMorePop || !tbMoreBtn || tbMorePop.hidden === false) return;
@@ -2162,8 +2401,17 @@ function mount(id: string, share: string): void {
     closeMenus();
     actions[act.dataset.act]?.();
   });
+  document.querySelector("#cell-menu")!.addEventListener("click", (ev) => {
+    const act = (ev.target as HTMLElement).closest("[data-act]") as HTMLElement | null;
+    if (!act?.dataset.act) return;
+    closeCellMenu();
+    actions[act.dataset.act]?.();
+  });
   document.addEventListener("pointerdown", (ev) => {
-    if (document.body.classList.contains("menu-open") && !(ev.target as HTMLElement).closest("#menubar, #toolbar-more-pop, #toolbar-overflow")) closeMenus();
+    const target = ev.target as HTMLElement;
+    const cellMenu = document.querySelector("#cell-menu") as HTMLElement | null;
+    if (cellMenu && !cellMenu.hidden && !target.closest("#cell-menu")) cellMenu.hidden = true;
+    if (document.body.classList.contains("menu-open") && !target.closest("#menubar, #toolbar-more-pop, #toolbar-overflow, #cell-menu")) closeMenus();
     const pop = document.querySelector("#filter-pop") as HTMLElement | null;
     if (!pop || pop.hidden) return;
     if ((ev.target as HTMLElement).closest("#filter-pop, .filter-btn")) return;

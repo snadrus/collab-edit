@@ -466,6 +466,40 @@ export function shiftFormula(formula: string, dr: number, dc: number): string {
   }
 }
 
+/** Shift refs when rows or columns are inserted or deleted. A ref that pointed at a deleted row or column becomes #REF!. */
+export function shiftFormulaStructure(formula: string, sheetName: string, axis: "row" | "col", at: number, n: number, del: boolean): string {
+  if (!formula.startsWith("=")) return formula;
+  const mapIndex = (index: number): number | null => {
+    if (!del) return index >= at ? index + n : index;
+    if (index >= at && index < at + n) return null;
+    if (index >= at + n) return index - n;
+    return index;
+  };
+  try {
+    let changed = false;
+    let dead = false;
+    const expr = walk(parseFormula(formula), (ref) => {
+      if (ref.sheet && ref.sheet !== sheetName) return ref;
+      const next = { ...ref };
+      const index = axis === "row" ? ref.r : ref.c;
+      const mapped = mapIndex(index);
+      if (mapped == null) {
+        dead = true;
+        return ref;
+      }
+      if (mapped !== index) changed = true;
+      if (axis === "row") next.r = mapped;
+      else next.c = mapped;
+      return next;
+    });
+    if (dead) return "=#REF!";
+    if (!changed) return formula;
+    return "=" + printExpr(expr);
+  } catch {
+    return formula;
+  }
+}
+
 export interface GridRead {
   raw(sheet: string, r: number, c: number): string;
   sheets(): string[];

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { displayValue, evaluate, formulaDeps, shiftFormula, type GridRead } from "../src/formula.ts";
+import { displayValue, evaluate, formulaDeps, shiftFormula, shiftFormulaStructure, type GridRead } from "../src/formula.ts";
 import { bookXlsx, defaultImportOptions, importBytes } from "../src/import.ts";
 import {
   type Book,
@@ -274,6 +274,10 @@ test("a bulk load converges with a concurrent edit", () => {
 test("fill shifts relative refs and keeps absolute ones", () => {
   assert.equal(shiftFormula("=B1+1", 1, 0), "=B2+1");
   assert.equal(shiftFormula("=$B$1+C1", 2, 1), "=$B$1+D3");
+  assert.equal(shiftFormulaStructure("=A2", "Sheet1", "row", 1, 1, false), "=A3");
+  assert.equal(shiftFormulaStructure("=A1", "Sheet1", "row", 1, 1, false), "=A1");
+  assert.equal(shiftFormulaStructure("=Sheet2!A2", "Sheet1", "row", 1, 1, false), "=Sheet2!A2");
+  assert.equal(shiftFormulaStructure("=A2", "Sheet1", "row", 1, 1, true), "=#REF!");
   const deps = formulaDeps("=SUM(Sheet2!A1:A2)+B1");
   assert.equal(deps.length, 3);
   assert.equal(deps[0].sheet, "Sheet2");

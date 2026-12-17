@@ -49,6 +49,7 @@
           <button type="button" data-act="redo">Redo <kbd>Ctrl+Y</kbd></button>
           <button type="button" data-act="find">Find</button>
           <button type="button" data-act="replace">Find and replace</button>
+          <button type="button" data-act="cut">Cut</button>
           <button type="button" data-act="copy">Copy</button>
           <button type="button" data-act="paste">Paste</button>
         </div>
@@ -56,7 +57,9 @@
       <div class="menu"><button type="button" class="menu-btn" data-menu="insert">Insert</button>
         <div class="menu-pop" data-pop="insert" hidden>
           <button type="button" data-act="insrow">Row above</button>
+          <button type="button" data-act="insrowbelow">Row below</button>
           <button type="button" data-act="inscol">Column left</button>
+          <button type="button" data-act="inscolright">Column right</button>
           <button type="button" data-act="delrow">Delete row</button>
           <button type="button" data-act="delcol">Delete column</button>
           <button type="button" data-act="comment">Comment</button>
@@ -156,6 +159,18 @@
     </div>
     <nav id="tabs"></nav>
     <div id="filter-pop" hidden></div>
+    <div id="cell-menu" role="menu" hidden>
+      <button type="button" role="menuitem" data-act="cut">Cut</button>
+      <button type="button" role="menuitem" data-act="copy">Copy</button>
+      <button type="button" role="menuitem" data-act="paste">Paste</button>
+      <button type="button" role="menuitem" data-act="insrow">Insert row above</button>
+      <button type="button" role="menuitem" data-act="insrowbelow">Insert row below</button>
+      <button type="button" role="menuitem" data-act="inscol">Insert column left</button>
+      <button type="button" role="menuitem" data-act="inscolright">Insert column right</button>
+      <button type="button" role="menuitem" data-act="delrow">Delete row</button>
+      <button type="button" role="menuitem" data-act="delcol">Delete column</button>
+      <button type="button" role="menuitem" data-act="comment">Comment</button>
+    </div>
     <div id="sheet-menu" role="menu" hidden>
       <button type="button" role="menuitem" id="sheet-rename">Rename</button>
       <button type="button" role="menuitem" id="sheet-duplicate">Duplicate</button>
