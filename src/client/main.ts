@@ -385,6 +385,7 @@ function mountEditor(id: string, shareToken = ""): void {
     insertTable: (rows: number, cols: number) => editor.insertTable(rows, cols),
     tableRows: () => editor.tableRowCount(),
     listMarkers: () => editor.listMarkers(),
+    lineBoxes: () => editor.lineBoxes(),
     nameVersion: (label: string) =>
       new Promise<number>((resolve) => {
         nameWait = resolve;
@@ -839,6 +840,7 @@ function mountEditor(id: string, shareToken = ""): void {
     check: () => editor.toggleList("check"),
     indent: () => editor.indent(1),
     outdent: () => editor.indent(-1),
+    "indent-options": () => openIndentation(),
     bold: () => editor.toggleMark("b"),
     italic: () => editor.toggleMark("i"),
     underline: () => editor.toggleMark("u"),
@@ -2066,6 +2068,36 @@ function mountEditor(id: string, shareToken = ""): void {
     paint();
     openDialog("Fonts", wrap);
     window.setTimeout(() => search.focus(), 0);
+  }
+
+  function openIndentation(): void {
+    const para = editor.paraAt(editor.head);
+    const left = ((para.ind || 0) * 0.5).toFixed(1);
+    const right = ((para.ir || 0) / 72).toFixed(2);
+    const special = para.fi != null && para.fi > 0 ? "first" : para.fi != null && para.fi < 0 ? "hanging" : "none";
+    const by = (Math.abs(para.fi || 0) / 72).toFixed(2);
+    const wrap = document.createElement("div");
+    wrap.className = "setup";
+    wrap.innerHTML = `<label>Left <input id="indent-left" type="number" min="0" max="4" step="0.5" value="${left}"> in</label>
+      <label>Right <input id="indent-right" type="number" min="0" max="6" step="0.1" value="${right}"> in</label>
+      <label>Special <select id="indent-special" aria-label="Special indent">
+        <option value="none">None</option>
+        <option value="first">First line</option>
+        <option value="hanging">Hanging</option>
+      </select></label>
+      <label>By <input id="indent-by" type="number" min="0" max="6" step="0.1" value="${by}"> in</label>
+      <button type="button" id="indent-apply">Apply</button>`;
+    openDialog("Indentation options", wrap);
+    (wrap.querySelector("#indent-special") as HTMLSelectElement).value = special;
+    wrap.querySelector("#indent-apply")!.addEventListener("click", () => {
+      const num = (id: string) => Number((wrap.querySelector(id) as HTMLInputElement).value);
+      const kind = (wrap.querySelector("#indent-special") as HTMLSelectElement).value;
+      const specialKind = kind === "first" || kind === "hanging" ? kind : "none";
+      editor.setIndentation(num("#indent-left"), num("#indent-right"), specialKind, num("#indent-by"));
+      closeDialog();
+      editor.focus();
+    });
+    window.setTimeout(() => (wrap.querySelector("#indent-left") as HTMLInputElement).focus(), 0);
   }
 
   function openRestartNumbering(): void {
