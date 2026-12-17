@@ -16,10 +16,10 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Edit menu | 4 | 2 | 2 |
 | View menu | 1 | 2 | 3 |
 | Insert menu | 0 | 8 | 9 |
-| Format menu | 5 | 4 | 11 |
+| Format menu | 6 | 4 | 10 |
 | Data menu | 5 | 0 | 8 |
 | Tools, Extensions, Help | 4 | 0 | 6 |
-| Toolbar | 4 | 6 | 3 |
+| Toolbar | 5 | 6 | 2 |
 | Context menu (right click on cells, row/column headers, tabs) | 0 | 1 | 7 |
 | Keyboard shortcuts (Google help 181110) | 18 | 3 | 26 |
 | Functions (Google Sheets function list) | 24 | 2 | 4 |
@@ -27,7 +27,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Comments, notes, version history, sharing | 4 | 2 | 6 |
 | Import and export | 4 | 1 | 1 |
 | Offline, mobile web, accessibility | 4 | 2 | 2 |
-| **Total (238 rows)** | **99** | **41** | **98** |
+| **Total (238 rows)** | **101** | **41** | **96** |
 
 ## File menu
 
@@ -112,7 +112,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Increase / decrease decimal places | Missing | Not offered | M | S | collab-edit |
 | Text > Bold / Italic | Have | Format menu, toolbar; Ctrl+B (Ctrl+I in progress) | H | - | collab-edit |
 | Text > Underline / Strikethrough | Missing | CellStyle has no u or s fields (ot.ts) | M | S | collab-edit |
-| Font family / font size | Missing | One font, one size | M | M | collab-edit |
+| Font family / font size | Have | Format menu and the toolbar set Roboto, Georgia, or Courier New, and size 10, 13, 18, or 24 | M | - | collab-edit |
 | Text color / fill color | Have | Toolbar color pickers | H | - | collab-edit |
 | Alignment > Horizontal left / center / right | Have | Toolbar align | H | - | collab-edit |
 | Alignment > Vertical top / middle / bottom | Missing | Not offered | L | S | collab-edit |
@@ -167,7 +167,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Undo / Redo / Print / Paint format | Partial | Undo/redo via keys and Edit menu; no toolbar buttons for print or paint format | M | S | collab-edit |
 | Zoom | Have | Toolbar zoom select from 50% to 200% | M | - | collab-edit |
 | Currency / percent / decimal -/+ / more formats (123) | Partial | One number-format select; no decimal buttons | M | S | collab-edit |
-| Font / size | Missing | Not offered | M | M | collab-edit |
+| Font / size | Have | Toolbar font and size selects. The cell text uses that face and size | M | - | collab-edit |
 | Bold / Italic | Have | Toolbar | H | - | collab-edit |
 | Strikethrough / text color | Partial | Text color yes; no strikethrough | M | S | collab-edit |
 | Fill color / borders / merge | Partial | Fill and a border toggle; no merge button | M | M | collab-edit |

@@ -241,6 +241,7 @@ function mount(id: string, share: string): void {
       const sel = document.querySelector("#format") as HTMLSelectElement | null;
       if (sel && [...sel.options].some((option) => option.value === patch.format)) sel.value = patch.format;
     }
+    syncFontControls();
   };
 
   let brush: CellStyle | null = null;
@@ -287,7 +288,16 @@ function mount(id: string, share: string): void {
     paint();
   }
   function cellFont(style?: CellStyle): string {
-    return `${style?.i ? "italic " : ""}${style?.b ? "700 " : ""}${Math.max(8, Math.round(13 * zoom))}px Roboto, sans-serif`;
+    const size = Math.max(8, Math.round((style?.size || 13) * zoom));
+    const family = style?.font === "Georgia" ? "Georgia, serif" : style?.font === "Courier New" ? '"Courier New", monospace' : "Roboto, sans-serif";
+    return `${style?.i ? "italic " : ""}${style?.b ? "700 " : ""}${size}px ${family}`;
+  }
+  function syncFontControls(): void {
+    const style = sheet().cells[cellKey(head.r, head.c)]?.style;
+    const font = document.querySelector("#font") as HTMLSelectElement | null;
+    const size = document.querySelector("#size") as HTMLSelectElement | null;
+    if (font && document.activeElement !== font) font.value = style?.font || "Roboto";
+    if (size && document.activeElement !== size) size.value = String(style?.size || 13);
   }
   // Built once per layout. Scanning every cell for every row made a 10k-row import lock the page.
   let wrapLines = new Map<number, number>();
@@ -966,6 +976,7 @@ function mount(id: string, share: string): void {
     paintThreads();
     paintFilters();
     announceCell();
+    syncFontControls();
     (window as unknown as { __sheet: unknown }).__sheet = api;
   }
 
@@ -2266,6 +2277,8 @@ function mount(id: string, share: string): void {
   document.querySelector("#underline")!.addEventListener("click", () => setStyle({ u: !styleOf().u }));
   document.querySelector("#strike")!.addEventListener("click", () => setStyle({ strike: !styleOf().strike }));
   document.querySelector("#format")!.addEventListener("change", (ev) => setStyle({ format: (ev.target as HTMLSelectElement).value as CellStyle["format"] }));
+  document.querySelector("#font")!.addEventListener("change", (ev) => setStyle({ font: (ev.target as HTMLSelectElement).value }));
+  document.querySelector("#size")!.addEventListener("change", (ev) => setStyle({ size: Number((ev.target as HTMLSelectElement).value) }));
   document.querySelector("#zoom")!.addEventListener("change", (ev) => setZoom(Number((ev.target as HTMLSelectElement).value)));
   document.querySelector("#align")!.addEventListener("change", (ev) => setStyle({ align: (ev.target as HTMLSelectElement).value as CellStyle["align"] }));
   document.querySelector("#color")!.addEventListener("change", (ev) => setStyle({ color: (ev.target as HTMLInputElement).value }));
@@ -3465,6 +3478,12 @@ function mount(id: string, share: string): void {
     italic: () => setStyle({ i: !styleOf().i }),
     underline: () => setStyle({ u: !styleOf().u }),
     strike: () => setStyle({ strike: !styleOf().strike }),
+    "font-roboto": () => setStyle({ font: "Roboto" }),
+    "font-georgia": () => setStyle({ font: "Georgia" }),
+    "font-courier": () => setStyle({ font: "Courier New" }),
+    "size-10": () => setStyle({ size: 10 }),
+    "size-18": () => setStyle({ size: 18 }),
+    "size-24": () => setStyle({ size: 24 }),
     scientific: () => setStyle({ format: "scientific", numFmt: "0.00E+00" }),
     accounting: () => setStyle({ format: "accounting", numFmt: '"$"#,##0.00' }),
     financial: () => setStyle({ format: "financial", numFmt: '"$"#,##0.00;("$"#,##0.00)' }),

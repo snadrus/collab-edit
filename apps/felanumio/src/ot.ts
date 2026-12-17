@@ -8,6 +8,10 @@ export interface CellStyle {
   format?: "general" | "number" | "percent" | "currency" | "date" | "scientific" | "accounting" | "financial" | "time" | "datetime" | "duration";
   numFmt?: string;
   align?: "left" | "center" | "right";
+  /** Roboto, Georgia, or Courier New. Absent is Roboto. */
+  font?: string;
+  /** Point size. Absent is 13. */
+  size?: number;
   border?: boolean;
   /** overflow draws past the cell, wrap grows the row, clip stays inside the column. */
   wrap?: "overflow" | "wrap" | "clip";

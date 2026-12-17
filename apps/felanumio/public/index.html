@@ -81,6 +81,12 @@
           <button type="button" data-act="italic">Italic</button>
           <button type="button" data-act="underline">Underline</button>
           <button type="button" data-act="strike">Strikethrough</button>
+          <button type="button" data-act="font-roboto">Font Roboto</button>
+          <button type="button" data-act="font-georgia">Font Georgia</button>
+          <button type="button" data-act="font-courier">Font Courier New</button>
+          <button type="button" data-act="size-10">Size 10</button>
+          <button type="button" data-act="size-18">Size 18</button>
+          <button type="button" data-act="size-24">Size 24</button>
           <button type="button" data-act="scientific">Scientific</button>
           <button type="button" data-act="accounting">Accounting</button>
           <button type="button" data-act="financial">Financial</button>
@@ -143,6 +149,17 @@
       <button type="button" class="tool" id="italic" title="Italic"><span class="material-symbols-outlined">format_italic</span></button>
       <button type="button" class="tool" id="underline" title="Underline" aria-label="Underline"><span class="material-symbols-outlined">format_underlined</span></button>
       <button type="button" class="tool" id="strike" title="Strikethrough" aria-label="Strikethrough"><span class="material-symbols-outlined">strikethrough_s</span></button>
+      <select id="font" aria-label="Font">
+        <option value="Roboto" selected>Roboto</option>
+        <option value="Georgia">Georgia</option>
+        <option value="Courier New">Courier New</option>
+      </select>
+      <select id="size" aria-label="Font size">
+        <option value="10">10</option>
+        <option value="13" selected>13</option>
+        <option value="18">18</option>
+        <option value="24">24</option>
+      </select>
       <select id="format">
         <option value="general">General</option>
         <option value="number">Number</option>
