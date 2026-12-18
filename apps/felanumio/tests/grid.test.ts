@@ -693,6 +693,19 @@ test("a named range sums, a one-cell name returns the cell, and a row insert mov
   assert.equal(show(book, "=Price"), "2");
 });
 
+test("a sheet tab color is last-writer and clears", () => {
+  const book = emptyBook();
+  const id = book.sheets[0].id;
+  const green: GridDelta = { ops: [{ t: "sheetcolor", sheet: id, color: "#188038" }] };
+  const blue: GridDelta = { ops: [{ t: "sheetcolor", sheet: id, color: "#1a73e8" }] };
+  const left = applyBook(applyBook(book, green), transformGrid(blue, green, false));
+  const right = applyBook(applyBook(book, blue), transformGrid(green, blue, true));
+  assert.equal(bookEqual(left, right), true);
+  assert.equal(left.sheets[0].color, "#188038");
+  const cleared = applyBook(left, { ops: [{ t: "sheetcolor", sheet: id, color: "red" }] });
+  assert.equal(cleared.sheets[0].color, undefined);
+});
+
 test("IMAGE accepts a picture URL and Sheets fit modes", () => {
   const book = emptyBook();
   const ok = evaluate(read(book), "Sheet1", '=IMAGE("https://example.com/a.png")');

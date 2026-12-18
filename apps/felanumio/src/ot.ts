@@ -126,6 +126,8 @@ export interface Sheet {
   hideR?: number[];
   /** Column indexes that draw at zero width. */
   hideC?: number[];
+  /** Tab color, one of the sheet palette. Absent means no color. */
+  color?: string;
 }
 
 export interface ChartSeries {
@@ -165,7 +167,7 @@ export interface Book {
 }
 
 export interface GridOp {
-  t: "set" | "insrow" | "delrow" | "inscol" | "delcol" | "resize" | "freeze" | "merge" | "valid" | "cfrule" | "names" | "views" | "protect" | "hide" | "addsheet" | "rensheet" | "delsheet" | "dupsheet" | "hidesheet" | "movesheet" | "chart" | "unchart" | "load";
+  t: "set" | "insrow" | "delrow" | "inscol" | "delcol" | "resize" | "freeze" | "merge" | "valid" | "cfrule" | "names" | "views" | "protect" | "hide" | "addsheet" | "rensheet" | "delsheet" | "dupsheet" | "hidesheet" | "movesheet" | "sheetcolor" | "chart" | "unchart" | "load";
   sheet: string;
   mode?: "replace" | "insert" | "append" | "patch";
   book?: Book;
@@ -215,6 +217,13 @@ export interface GridDelta {
 // Like a new Google Sheet: 1000 rows, columns A–Z (painting is virtualized).
 export const DEFAULT_ROWS = 1000;
 export const DEFAULT_COLS = 26;
+
+const TAB_COLORS = new Set(["#d93025", "#e37400", "#f9ab00", "#188038", "#1a73e8", "#9334e6", "#5f6368"]);
+
+function cleanTabColor(raw: string | undefined): string {
+  const color = (raw || "").toLowerCase();
+  return TAB_COLORS.has(color) ? color : "";
+}
 
 export function emptySheet(id: string, name: string): Sheet {
   return { id, name, rows: DEFAULT_ROWS, cols: DEFAULT_COLS, cells: {}, rowH: {}, colW: {}, freezeR: 0, freezeC: 0, merges: [], validations: [], rules: [] };
@@ -389,6 +398,14 @@ function applyOp(book: Book, op: GridOp): void {
   if (op.t === "rensheet") {
     const sheet = sheetOf(book, op.sheet);
     if (sheet && op.name) sheet.name = op.name.slice(0, 40);
+    return;
+  }
+  if (op.t === "sheetcolor") {
+    const sheet = sheetOf(book, op.sheet);
+    if (!sheet) return;
+    const color = cleanTabColor(op.color);
+    if (color) sheet.color = color;
+    else delete sheet.color;
     return;
   }
   if (op.t === "hidesheet") {
@@ -689,6 +706,7 @@ function transformOp(applied: GridOp, ours: GridOp, weWin: boolean): GridOp[] {
     return [ours];
   }
   if (ours.t === "rensheet" && applied.t === "rensheet" && ours.sheet === applied.sheet) return weWin ? [ours] : [];
+  if (ours.t === "sheetcolor" && applied.t === "sheetcolor" && ours.sheet === applied.sheet) return weWin ? [ours] : [];
   if (ours.t === "hidesheet" && applied.t === "hidesheet" && ours.sheet === applied.sheet) return weWin ? [ours] : [];
   if (ours.t === "chart" && applied.t === "chart" && ours.id && ours.id === applied.id) return weWin ? [ours] : [];
   if (ours.t === "unchart" && applied.t === "unchart" && ours.id === applied.id) return [];

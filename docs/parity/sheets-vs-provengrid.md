@@ -188,7 +188,7 @@ Items marked "in progress (top six)" are being built now (see docs/parity-ranked
 | Comment / Insert note / Insert link | Have | The cell menu adds a comment, a note, or a link on the active cell | M | - | collab-edit |
 | Sort range / randomize / conditional formatting / data validation | Have | The cell menu sorts the range, randomizes it, and opens conditional formatting and data validation | M | - | collab-edit |
 | Row/column header: hide, resize, freeze, group | Partial | Right-click a row or column header to resize it, freeze up to it, or hide it. View unhides rows or columns. Grouping is not offered | M | M | collab-edit |
-| Sheet tab: delete, duplicate, copy to, rename, change color, hide, protect, move left/right | Partial | The sheet menu renames, deletes, duplicates, hides, and moves the tab left or right. Copy to, color, and protect are still missing | M | M | collab-edit |
+| Sheet tab: delete, duplicate, copy to, rename, change color, hide, protect, move left/right | Partial | The sheet menu renames, deletes, duplicates, hides, moves the tab left or right, and sets a tab color. Copy to and protect are still missing | M | M | collab-edit |
 
 ## Keyboard shortcuts (Google help 181110)
 

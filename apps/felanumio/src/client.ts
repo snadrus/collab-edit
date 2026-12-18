@@ -227,6 +227,11 @@ function mount(id: string, share: string): void {
         out.unshift({ t: "hidesheet", sheet: op.sheet, hidden: !!target?.hidden });
         continue;
       }
+      if (op.t === "sheetcolor") {
+        const target = book().sheets.find((item) => item.id === op.sheet);
+        out.unshift({ t: "sheetcolor", sheet: op.sheet, color: target?.color || "" });
+        continue;
+      }
       if (op.t === "valid" || op.t === "cfrule") {
         const target = book().sheets.find((item) => item.id === op.sheet);
         if (op.t === "valid") out.unshift({ t: "valid", sheet: op.sheet, validations: (target?.validations || []).map((rule) => ({ ...rule, list: [...rule.list] })) });
@@ -1372,6 +1377,7 @@ function mount(id: string, share: string): void {
       btn.type = "button";
       btn.className = index === sheetIndex ? "sheet on" : "sheet";
       btn.textContent = item.name;
+      if (item.color) btn.style.boxShadow = `inset 0 -3px 0 ${item.color}`;
       btn.addEventListener("click", () => {
         sheetIndex = index;
         anchor = { r: 0, c: 0 };
@@ -1410,6 +1416,15 @@ function mount(id: string, share: string): void {
     add.addEventListener("click", () => addBlankSheet());
     root.appendChild(add);
   }
+  document.querySelector("#sheet-menu")!.addEventListener("click", (ev) => {
+    const swatch = (ev.target as HTMLElement).closest("[data-sheet-color]") as HTMLElement | null;
+    if (!swatch) return;
+    const id = sheetMenuId;
+    closeSheetMenu();
+    if (!id || !canEdit()) return;
+    submit([{ t: "sheetcolor", sheet: id, color: swatch.dataset.sheetColor || "" }]);
+    paint();
+  });
   document.querySelector("#sheet-duplicate")!.addEventListener("click", () => {
     const src = book().sheets.find((entry) => entry.id === sheetMenuId);
     closeSheetMenu();
