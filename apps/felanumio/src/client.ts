@@ -5189,7 +5189,13 @@ function mount(id: string, share: string): void {
     document.body.classList.add("menu-open");
     const items = [...pop.querySelectorAll<HTMLButtonElement>(":scope > button")];
     menuCursor = items.length ? 0 : -1;
-    items.forEach((el, i) => el.classList.toggle("menu-active", i === menuCursor));
+    markMenu(items);
+  }
+  function markMenu(items: HTMLButtonElement[]): void {
+    items.forEach((el, i) => {
+      el.classList.toggle("menu-active", i === menuCursor);
+      if (i === menuCursor) el.scrollIntoView({ block: "nearest" });
+    });
   }
   document.querySelector("#fn-sigma")!.addEventListener("click", (ev) => {
     ev.preventDefault();
@@ -5433,7 +5439,7 @@ function mount(id: string, share: string): void {
       ev.stopPropagation();
       menuCursor = ev.key === "ArrowDown" ? Math.min(items.length - 1, menuCursor + 1) : Math.max(0, menuCursor - 1);
       if (menuCursor < 0) menuCursor = 0;
-      items.forEach((el, i) => el.classList.toggle("menu-active", i === menuCursor));
+      markMenu(items);
     } else if (ev.key === "Enter" && menuCursor >= 0) {
       ev.preventDefault();
       ev.stopPropagation();
