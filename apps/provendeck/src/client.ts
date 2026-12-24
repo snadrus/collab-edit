@@ -10,8 +10,6 @@ import {
   type DeckObject,
   type Layout,
   type ShapeKind,
-  DECK_H,
-  DECK_W,
   applyLayout,
   blankDeck,
   cellKey,
@@ -27,6 +25,8 @@ import {
   type TemplateName,
 } from "./model.ts";
 import { type DeckOp, apply, insertDelta, invert, moveSlideOp } from "./ot.ts";
+import { type FidelityReport, exportPptx, importPptx } from "./pptx.ts";
+import { exportPdf } from "./pdf.ts";
 
 const STORE_KEY = "deck:local";
 const SID = sessionStorage.getItem("provendeck-sid") || crypto.randomUUID().replace(/-/g, "").slice(0, 16);
@@ -54,6 +54,15 @@ let threads: DeckThread[] = [];
 let remotes: { sid: string; name: string; color: string; slide: string; obj: string | null }[] = [];
 let deckId = "";
 let liveReady = false;
+let fidelity: FidelityReport | null = null;
+
+function deckW(): number {
+  return deck.size.w;
+}
+
+function deckH(): number {
+  return deck.size.h;
+}
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 
@@ -227,7 +236,7 @@ function renderFilmstrip(): void {
     btn.setAttribute("aria-current", i === slideIndex ? "true" : "false");
     const mini = document.createElement("div");
     mini.className = "mini";
-    mini.style.background = item.bg || deck.theme.bg;
+    mini.style.background = item.bg?.startsWith("data:") ? deck.theme.bg : item.bg || deck.theme.bg;
     const title = item.objects.find((obj) => obj.type === "text" && obj.placeholder === "title");
     mini.textContent = title && title.type === "text" ? textPlain(title.text) || "Slide " + (i + 1) : "Slide " + (i + 1);
     const num = document.createElement("div");
@@ -280,12 +289,12 @@ function renderFilmstrip(): void {
 function fitCanvas(): void {
   const canvas = $("#canvas");
   const wrap = $("#canvas-wrap");
+  canvas.style.width = deckW() + "px";
+  canvas.style.height = deckH() + "px";
   if (phone()) {
-    const scale = Math.min(1, (wrap.clientWidth - 16) / DECK_W);
+    const scale = Math.min(1, (wrap.clientWidth - 16) / deckW());
     canvas.style.transform = `scale(${scale})`;
-    canvas.style.width = DECK_W + "px";
-    canvas.style.height = DECK_H + "px";
-    wrap.style.minHeight = DECK_H * scale + 16 + "px";
+    wrap.style.minHeight = deckH() * scale + 16 + "px";
   } else {
     canvas.style.transform = `scale(${zoom})`;
     wrap.style.minHeight = "";
@@ -295,7 +304,11 @@ function fitCanvas(): void {
 function renderCanvas(): void {
   const canvas = $("#canvas");
   const current = slide();
-  canvas.style.background = current.bg || deck.theme.bg;
+  if (current.bg?.startsWith("data:")) {
+    canvas.style.background = `${deck.theme.bg} url("${current.bg}") center / cover no-repeat`;
+  } else {
+    canvas.style.background = current.bg || deck.theme.bg;
+  }
   canvas.innerHTML = "";
   const objects = [...current.objects].sort((a, b) => a.z - b.z || a.id.localeCompare(b.id));
   for (const obj of objects) {
@@ -577,6 +590,7 @@ function render(): void {
   paintAvatars();
   paintRole();
   paintComments();
+  paintFidelity();
   (window as unknown as { __deck: unknown }).__deck = api();
 }
 
@@ -594,6 +608,7 @@ function api() {
     role: () => role,
     threads: () => threads,
     remotes: () => remotes,
+    fidelity: () => fidelity,
     forceOp: (ops: DeckOp[]) => {
       if (!live || !client) return;
       const wire = client.push(ops);
@@ -605,7 +620,7 @@ function api() {
 function canvasPoint(event: PointerEvent): { x: number; y: number } {
   const canvas = $("#canvas");
   const box = canvas.getBoundingClientRect();
-  const scale = box.width / DECK_W;
+  const scale = box.width / deckW();
   return { x: (event.clientX - box.left) / scale, y: (event.clientY - box.top) / scale };
 }
 
@@ -729,8 +744,10 @@ function placeSheet(): void {
 function closeMenus(): void {
   $("#insert-pop").hidden = true;
   $("#arrange-pop").hidden = true;
+  $("#file-pop").hidden = true;
   $("#insert-btn").setAttribute("aria-expanded", "false");
   $("#arrange-btn").setAttribute("aria-expanded", "false");
+  $("#file-btn").setAttribute("aria-expanded", "false");
 }
 
 function insertObject(kind: string): void {
@@ -791,11 +808,11 @@ function arrange(kind: string): void {
   if (kind === "back" && obj) commit([{ t: "obj:zorder", slideId: slide().id, objId: obj.id, z: minZ() - 1 }]);
   if (!obj) return;
   if (kind === "left") commit([{ t: "obj:patch", slideId: slide().id, objId: obj.id, patch: { x: 0 } }]);
-  if (kind === "center") commit([{ t: "obj:patch", slideId: slide().id, objId: obj.id, patch: { x: (DECK_W - obj.w) / 2 } }]);
-  if (kind === "right") commit([{ t: "obj:patch", slideId: slide().id, objId: obj.id, patch: { x: DECK_W - obj.w } }]);
+  if (kind === "center") commit([{ t: "obj:patch", slideId: slide().id, objId: obj.id, patch: { x: (deckW() - obj.w) / 2 } }]);
+  if (kind === "right") commit([{ t: "obj:patch", slideId: slide().id, objId: obj.id, patch: { x: deckW() - obj.w } }]);
   if (kind === "top") commit([{ t: "obj:patch", slideId: slide().id, objId: obj.id, patch: { y: 0 } }]);
-  if (kind === "middle") commit([{ t: "obj:patch", slideId: slide().id, objId: obj.id, patch: { y: (DECK_H - obj.h) / 2 } }]);
-  if (kind === "bottom") commit([{ t: "obj:patch", slideId: slide().id, objId: obj.id, patch: { y: DECK_H - obj.h } }]);
+  if (kind === "middle") commit([{ t: "obj:patch", slideId: slide().id, objId: obj.id, patch: { y: (deckH() - obj.h) / 2 } }]);
+  if (kind === "bottom") commit([{ t: "obj:patch", slideId: slide().id, objId: obj.id, patch: { y: deckH() - obj.h } }]);
   if (kind === "distribute-h" || kind === "distribute-v") {
     const objs = [...slide().objects].sort((a, b) => (kind === "distribute-h" ? a.x - b.x : a.y - b.y));
     if (objs.length < 3) return;
@@ -822,6 +839,86 @@ function arrange(kind: string): void {
 function flushEditing(): void {
   const active = document.activeElement as HTMLElement | null;
   if (active && active.classList.contains("edit")) active.blur();
+}
+
+function saveBlob(bytes: BlobPart, name: string, type: string): void {
+  const blob = new Blob([bytes], { type });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function fileTitle(ext: string): string {
+  return (deck.title || "Untitled") + ext;
+}
+
+function paintFidelity(): void {
+  const banner = $("#fidelity");
+  if (!banner) return;
+  const items = fidelity?.items || [];
+  banner.hidden = !items.length;
+  if (!items.length) return;
+  $("#fidelity-summary").textContent = items.length === 1 ? "1 item was skipped or approximated during import" : items.length + " items were skipped or approximated during import";
+  const list = $("#fidelity-list");
+  list.innerHTML = "";
+  for (const item of items) {
+    const li = document.createElement("li");
+    li.textContent = "Slide " + item.slide + ": " + item.reason + " (" + item.kind + ")";
+    list.append(li);
+  }
+}
+
+function applyImportedDeck(next: Deck, report?: FidelityReport | null): void {
+  deck = next;
+  slideIndex = 0;
+  selectedId = null;
+  undoStack = [];
+  redoStack = [];
+  fidelity = report && report.items.length ? report : null;
+  threads = (deck.threads || []).map((item) => sanitizeDeckThread(item)).filter((item): item is DeckThread => !!item);
+  paintFidelity();
+  render();
+  scheduleSave();
+}
+
+async function importPptxFile(file: File): Promise<void> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const result = await importPptx(bytes);
+  applyImportedDeck(result.deck, result.report);
+  announce(result.report.items.length ? "Imported with a fidelity report" : "Imported presentation");
+}
+
+async function importPsdeckFile(file: File): Promise<void> {
+  applyImportedDeck(parseDeck(await file.text()), null);
+  announce("Imported presentation");
+}
+
+async function downloadPptx(): Promise<void> {
+  flushEditing();
+  const bytes = await exportPptx({ ...deck, ...(threads.length ? { threads } : {}) });
+  saveBlob(bytes as BlobPart, fileTitle(".pptx"), "application/vnd.openxmlformats-officedocument.presentationml.presentation");
+}
+
+async function downloadPdf(notes: boolean): Promise<void> {
+  flushEditing();
+  const bytes = await exportPdf(deck, { notes });
+  saveBlob(bytes as BlobPart, fileTitle(".pdf"), "application/pdf");
+}
+
+function downloadPsdeck(): void {
+  flushEditing();
+  saveBlob(serializeDeck({ ...deck, ...(threads.length ? { threads } : {}) }), fileTitle(".psdeck"), "application/vnd.feladeck+json");
+}
+
+function runFileAction(kind: string): void {
+  closeMenus();
+  if (kind === "import-pptx") ($("#file-pptx") as HTMLInputElement).click();
+  if (kind === "import-psdeck") ($("#file-deck") as HTMLInputElement).click();
+  if (kind === "download-psdeck") downloadPsdeck();
+  if (kind === "download-pptx") void downloadPptx();
+  if (kind === "download-pdf") $("#pdf-dialog").hidden = false;
 }
 
 function bindUi(): void {
@@ -961,23 +1058,68 @@ function bindUi(): void {
       scheduleSave();
     });
   });
-  $("#download").addEventListener("click", () => {
-    const blob = new Blob([serializeDeck({ ...deck, ...(threads.length ? { threads } : {}) })], { type: "application/vnd.feladeck+json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = (deck.title || "Untitled") + ".psdeck";
-    a.click();
-    URL.revokeObjectURL(a.href);
+  $("#file-btn").addEventListener("click", () => {
+    const pop = $("#file-pop");
+    pop.hidden = !pop.hidden;
+    $("#file-btn").setAttribute("aria-expanded", pop.hidden ? "false" : "true");
   });
+  $("#file-pop").addEventListener("click", (event) => {
+    const btn = (event.target as HTMLElement).closest("button");
+    if (!btn) return;
+    runFileAction(btn.dataset.file || "");
+  });
+  $("#download").addEventListener("click", () => downloadPsdeck());
   $("#upload").addEventListener("click", () => ($("#file-deck") as HTMLInputElement).click());
   $("#file-deck").addEventListener("change", async () => {
-    const file = ($("#file-deck") as HTMLInputElement).files?.[0];
+    const input = $("#file-deck") as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
     if (!file) return;
-    deck = parseDeck(await file.text());
-    slideIndex = 0;
-    selectedId = null;
-    render();
-    scheduleSave();
+    await importPsdeckFile(file);
+  });
+  $("#file-pptx").addEventListener("change", async () => {
+    const input = $("#file-pptx") as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    try {
+      await importPptxFile(file);
+    } catch (err) {
+      announce(err instanceof Error ? err.message : "Could not import .pptx");
+    }
+  });
+  $("#fidelity-dismiss").addEventListener("click", () => {
+    fidelity = null;
+    paintFidelity();
+  });
+  $("#pdf-go").addEventListener("click", () => {
+    const notes = ($("#pdf-notes") as HTMLInputElement).checked;
+    $("#pdf-dialog").hidden = true;
+    void downloadPdf(notes);
+  });
+  $("#pdf-close").addEventListener("click", () => {
+    $("#pdf-dialog").hidden = true;
+  });
+  const stop = (event: DragEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  document.addEventListener("dragenter", (event) => {
+    stop(event);
+    document.body.classList.add("drop-target");
+  });
+  document.addEventListener("dragover", stop);
+  document.addEventListener("dragleave", (event) => {
+    if (event.target === document.documentElement || event.target === document.body) document.body.classList.remove("drop-target");
+  });
+  document.addEventListener("drop", (event) => {
+    stop(event);
+    document.body.classList.remove("drop-target");
+    const file = event.dataTransfer?.files?.[0];
+    if (!file) return;
+    const name = file.name.toLowerCase();
+    if (name.endsWith(".pptx")) void importPptxFile(file).catch((err) => announce(err instanceof Error ? err.message : "Could not import .pptx"));
+    else if (name.endsWith(".psdeck") || file.type === "application/json") void importPsdeckFile(file);
   });
   $("#file-image").addEventListener("change", async () => {
     const file = ($("#file-image") as HTMLInputElement).files?.[0];
@@ -1084,6 +1226,10 @@ function bindUi(): void {
       }
     }
     if (kind === "new") $("#new-slide").click();
+    if (kind === "file") {
+      $("#file-pop").hidden = false;
+      $("#file-btn").setAttribute("aria-expanded", "true");
+    }
   });
   $("#text-sheet-done").addEventListener("click", () => {
     const input = $("#text-sheet-input") as HTMLTextAreaElement;
