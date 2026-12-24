@@ -19,6 +19,11 @@ const MIME: Record<string, string> = {
   ".txt": "text/plain; charset=utf-8",
   ".map": "application/json",
   ".png": "image/png",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".pdf": "application/pdf",
+  ".wasm": "application/wasm",
+  ".bcmap": "application/octet-stream",
+  ".pfb": "application/octet-stream",
 };
 
 function copyFile(from: string, to: string): void {
@@ -41,6 +46,7 @@ export async function buildStatic(): Promise<void> {
       app: path.join(ROOT, "src/client/main.ts"),
       "sheets/app": path.join(ROOT, "apps/felanumio/src/client.ts"),
       "deck/app": path.join(ROOT, "apps/provendeck/src/client.ts"),
+      "pdf/app": path.join(ROOT, "apps/provensign/src/client.ts"),
     },
     bundle: true,
     format: "esm",
@@ -82,6 +88,18 @@ export async function buildStatic(): Promise<void> {
     path.join(DIST, "deck/index.html"),
     inject(fs.readFileSync(path.join(deck, "index.html"), "utf8"), '<script type="module" src="/deck/app.js"></script>'),
   );
+  const pdf = path.join(ROOT, "apps/provensign/public");
+  fs.mkdirSync(path.join(DIST, "pdf"), { recursive: true });
+  fs.copyFileSync(path.join(pdf, "app.css"), path.join(DIST, "pdf/app.css"));
+  fs.writeFileSync(
+    path.join(DIST, "pdf/index.html"),
+    inject(fs.readFileSync(path.join(pdf, "index.html"), "utf8"), '<script type="module" src="/pdf/app.js"></script>'),
+  );
+  const pdfjsRoot = path.join(ROOT, "node_modules/pdfjs-dist");
+  copyFile(path.join(pdfjsRoot, "build/pdf.worker.min.mjs"), path.join(DIST, "pdf/pdf.worker.min.mjs"));
+  fs.cpSync(path.join(pdfjsRoot, "wasm"), path.join(DIST, "pdf/wasm"), { recursive: true });
+  fs.cpSync(path.join(pdfjsRoot, "standard_fonts"), path.join(DIST, "pdf/standard_fonts"), { recursive: true });
+  fs.cpSync(path.join(pdfjsRoot, "cmaps"), path.join(DIST, "pdf/cmaps"), { recursive: true });
   fs.mkdirSync(path.join(DIST, "ui"), { recursive: true });
   copyFile(path.join(ROOT, "packages/ui/shell.css"), path.join(DIST, "ui/shell.css"));
 }
@@ -132,6 +150,15 @@ const server = createServer((req, res) => {
   }
   if (pathname === "/provendeck" || pathname === "/provendeck/" || pathname === "/deck" || pathname === "/deck/" || pathname.startsWith("/provendeck/d/") || pathname.startsWith("/deck/d/")) {
     sendFile(res, path.join(DIST, "deck/index.html"));
+    return;
+  }
+  if (pathname === "/provensign" || pathname === "/provensign/" || pathname === "/pdf" || pathname === "/pdf/" || pathname.startsWith("/provensign/") || pathname.startsWith("/pdf/d/")) {
+    const asset = safeFile(pathname.startsWith("/pdf/") ? pathname : pathname.replace(/^\/provensign/, "/pdf"));
+    if (asset && fs.existsSync(asset) && fs.statSync(asset).isFile() && !pathname.endsWith("/")) {
+      sendFile(res, asset);
+      return;
+    }
+    sendFile(res, path.join(DIST, "pdf/index.html"));
     return;
   }
   const file = safeFile(pathname);

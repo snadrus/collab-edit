@@ -100,6 +100,12 @@ function isDeckPage(): boolean {
   return path === "/provendeck" || path.startsWith("/provendeck/") || path === "/deck" || path.startsWith("/deck/") || spa.startsWith("/provendeck") || spa.startsWith("/deck");
 }
 
+function isPdfPage(): boolean {
+  const path = location.pathname;
+  const spa = new URLSearchParams(location.search).get("spa") || "";
+  return path === "/provensign" || path.startsWith("/provensign/") || path === "/pdf" || path.startsWith("/pdf/") || spa.startsWith("/provensign") || spa.startsWith("/pdf");
+}
+
 function deckIdFromPath(): string {
   const spa = new URLSearchParams(location.search).get("spa") || "";
   const path = spa || location.pathname;
@@ -1945,7 +1951,9 @@ if ((window as unknown as { __FELARUMI_P2P__?: boolean }).__FELARUMI_P2P__) {
   window.WebSocket = shimWebSocket as unknown as typeof WebSocket;
   installFetch();
   installApi();
-  if (isDeckPage()) {
+  if (isPdfPage()) {
+    // ProvenSign Phase 1 is a local viewer; skip ProvenPen/ProvenGrid save chrome.
+  } else if (isDeckPage()) {
     const bar = document.createElement("div");
     bar.id = "p2p-wait";
     bar.hidden = true;

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Original ProvenSign mark: a folded-corner page with a signature stroke. Not a third-party logo. -->
+  <path fill="#C5221F" d="M6 4h13l7 7v17H6z"/>
+  <path fill="#F8D7D6" d="M19 4v7h7z"/>
+  <path fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" d="M9 20c2.2-4 3.4-4 4.2-1.2.6 2.2 1.6 2.4 3-.2 1.2-2.2 2.4-2 3.4.4"/>
+  <path fill="none" stroke="#F8D7D6" stroke-width="1.4" stroke-linecap="round" d="M9 23.5h14"/>
+</svg>
