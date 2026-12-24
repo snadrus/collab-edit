@@ -16,12 +16,16 @@
       <input id="title" aria-label="PDF title" value="Untitled PDF" maxlength="200" autocomplete="off">
       <span id="status" class="status" role="status">Open a PDF to begin</span>
       <span id="page-indicator" class="page-indicator" data-testid="page-indicator">Page 0 of 0</span>
+      <div id="avatars" class="avatars" aria-label="People here"></div>
       <button type="button" id="sidebar-toggle" class="tool-text phone-only" aria-label="Pages and outline">Pages</button>
       <button type="button" id="notes-btn" class="tool-text" aria-haspopup="dialog">Notes</button>
+      <button type="button" id="comments-btn" class="tool-text" aria-haspopup="dialog">Comments</button>
       <button type="button" id="open-btn" class="tool-text">Open</button>
-      <button type="button" id="download-btn" class="share">Download</button>
+      <button type="button" id="share" class="share" aria-haspopup="dialog">Share</button>
+      <button type="button" id="download-btn" class="tool-text">Download</button>
       <input id="file-pdf" type="file" accept=".pdf,application/pdf" hidden aria-label="Open PDF">
     </header>
+    <div id="role-banner" hidden role="status"></div>
 
     <div class="toolbar" id="toolbar" role="toolbar" aria-label="Annotation tools">
       <button type="button" class="tool-text" data-tool="select" aria-pressed="true">Select</button>
@@ -67,8 +71,28 @@
         <h2>Sticky notes</h2>
         <div id="note-list"></div>
       </aside>
+      <aside id="comments" hidden role="dialog" aria-modal="true" aria-label="Comments">
+        <h2>Comments</h2>
+        <div id="comment-list"></div>
+        <form id="comment-form">
+          <label for="comment-input">Comment</label>
+          <textarea id="comment-input" rows="3" maxlength="2000"></textarea>
+          <button type="submit">Comment</button>
+        </form>
+      </aside>
     </div>
   </div>
+
+  <div id="share-dialog" hidden role="dialog" aria-modal="true" aria-label="Share">
+    <div class="card">
+      <h2>Share</h2>
+      <button type="button" id="copy-link">Copy Link</button>
+      <div id="role-links"></div>
+      <button type="button" id="share-close">Close</button>
+    </div>
+  </div>
+
+  <div id="comment-sheet" class="sheet comment-sheet" hidden role="dialog" aria-modal="true" aria-label="Comments"></div>
   <div id="live" class="sr-only" aria-live="polite"></div>
   <script type="module" src="/pdf/app.js"></script>
 </body>

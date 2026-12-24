@@ -1,5 +1,7 @@
 /** ProvenSign PDF session types. Coordinates are PDF points in page space. */
 
+import { type Thread, sanitizeThread } from "../../../packages/core/src/threads.ts";
+
 export interface Rect {
   x: number;
   y: number;
@@ -42,15 +44,26 @@ export interface SignField {
   required?: boolean;
   assignee?: string;
   label?: string;
+  completed?: boolean;
+  value?: string;
 }
 
-export interface PdfThread {
-  id: string;
+/** Comment anchored to a PDF page, optionally a rect and/or annotation. */
+export interface PdfThread extends Thread {
   page: number;
   rect?: Rect;
-  text: string;
-  author?: string;
-  resolved?: boolean;
+  annotation?: string;
+}
+
+export function sanitizePdfThread(input: unknown): PdfThread | null {
+  const thread = sanitizeThread(input);
+  if (!thread || !input || typeof input !== "object") return null;
+  const raw = input as Record<string, unknown>;
+  const page = typeof raw.page === "number" && Number.isInteger(raw.page) && raw.page >= 1 ? raw.page : 0;
+  if (!page) return null;
+  const rect = sanitizeRect(raw.rect) || undefined;
+  const annotation = typeof raw.annotation === "string" && raw.annotation ? clip(raw.annotation, 80) : undefined;
+  return { ...thread, page, ...(rect ? { rect } : {}), ...(annotation ? { annotation } : {}) };
 }
 
 export interface SignRequest {
@@ -192,11 +205,100 @@ export function sanitizeSession(input: unknown): PdfSession {
   session.annotations = Array.isArray(raw.annotations)
     ? raw.annotations.map(sanitizeAnnotation).filter((item): item is Annotation => !!item)
     : [];
-  session.fields = Array.isArray(raw.fields) ? (raw.fields as SignField[]) : [];
-  session.threads = Array.isArray(raw.threads) ? (raw.threads as PdfThread[]) : [];
-  session.signatures = Array.isArray(raw.signatures) ? (raw.signatures as PdfSignature[]) : [];
-  if (Array.isArray(raw.requests)) session.requests = raw.requests as SignRequest[];
+  session.fields = Array.isArray(raw.fields) ? raw.fields.map(sanitizeField).filter((item): item is SignField => !!item) : [];
+  session.threads = Array.isArray(raw.threads)
+    ? raw.threads.map((item) => sanitizePdfThread(item) || legacyThread(item)).filter((item): item is PdfThread => !!item)
+    : [];
+  session.signatures = Array.isArray(raw.signatures) ? raw.signatures.map(sanitizeSignature).filter((item): item is PdfSignature => !!item) : [];
+  if (Array.isArray(raw.requests)) session.requests = raw.requests.map(sanitizeRequest).filter((item): item is SignRequest => !!item);
   return session;
+}
+
+const FIELD_KINDS = new Set<string>(["signature", "initials", "date", "text", "checkbox"]);
+
+export function sanitizeField(input: unknown): SignField | null {
+  if (!input || typeof input !== "object") return null;
+  const raw = input as Record<string, unknown>;
+  const kind = typeof raw.kind === "string" ? raw.kind : "";
+  if (!FIELD_KINDS.has(kind)) return null;
+  const rect = sanitizeRect(raw.rect);
+  if (!rect) return null;
+  const page = typeof raw.page === "number" && Number.isInteger(raw.page) && raw.page >= 1 ? raw.page : 0;
+  if (!page) return null;
+  const field: SignField = {
+    id: clip(raw.id, 80) || newId("fld"),
+    kind: kind as SignFieldKind,
+    page,
+    rect,
+  };
+  if (raw.required === true) field.required = true;
+  if (typeof raw.assignee === "string" && raw.assignee.trim()) field.assignee = clip(raw.assignee, 80);
+  if (typeof raw.label === "string") field.label = clip(raw.label, 200);
+  if (raw.completed === true) field.completed = true;
+  if (typeof raw.value === "string") field.value = clip(raw.value, 4000);
+  return field;
+}
+
+export function sanitizeSignature(input: unknown): PdfSignature | null {
+  if (!input || typeof input !== "object") return null;
+  const raw = input as Record<string, unknown>;
+  const id = clip(raw.id, 80);
+  const signer = clip(raw.signer, 80);
+  const method = raw.method === "passkey" ? "passkey" : raw.method === "wallet" ? "wallet" : "";
+  const signature = clip(raw.signature, 400);
+  const contentHash = clip(raw.contentHash, 80);
+  const purpose = clip(raw.purpose, 200);
+  if (!id || !signer || !method || !signature || !contentHash) return null;
+  const stored: PdfSignature = {
+    id,
+    signer,
+    method,
+    timestamp: typeof raw.timestamp === "number" ? raw.timestamp : Date.now(),
+    contentHash,
+    signature,
+    purpose: purpose || "Sign",
+  };
+  if (typeof raw.name === "string" && raw.name.trim()) stored.name = clip(raw.name, 40);
+  if (typeof raw.basePieceCid === "string" && raw.basePieceCid) stored.basePieceCid = clip(raw.basePieceCid, 200);
+  return stored;
+}
+
+export function sanitizeRequest(input: unknown): SignRequest | null {
+  if (!input || typeof input !== "object") return null;
+  const raw = input as Record<string, unknown>;
+  const id = clip(raw.id, 80);
+  if (!id) return null;
+  const status = raw.status === "signed" || raw.status === "declined" ? raw.status : "pending";
+  const fields = Array.isArray(raw.fields) ? raw.fields.filter((item): item is string => typeof item === "string").map((item) => clip(item, 80)).filter(Boolean) : [];
+  const req: SignRequest = { id, status, fields };
+  if (typeof raw.email === "string") req.email = clip(raw.email, 120);
+  if (typeof raw.name === "string") req.name = clip(raw.name, 40);
+  return req;
+}
+
+/** Phase 1 threads stored `{ id, page, text }` without the collaborative Thread fields. */
+function legacyThread(input: unknown): PdfThread | null {
+  if (!input || typeof input !== "object") return null;
+  const raw = input as Record<string, unknown>;
+  const page = typeof raw.page === "number" && Number.isInteger(raw.page) && raw.page >= 1 ? raw.page : 0;
+  const text = clip(raw.text, 2000);
+  const id = clip(raw.id, 80);
+  if (!page || !text || !id) return null;
+  const rect = sanitizeRect(raw.rect) || undefined;
+  return {
+    id,
+    sid: clip(raw.sid, 80) || "legacy",
+    name: clip(raw.name, 40) || clip(raw.author, 40) || "Guest",
+    color: "#2196f3",
+    text,
+    ts: typeof raw.ts === "number" ? raw.ts : Date.now(),
+    quote: clip(raw.quote, 240),
+    resolved: raw.resolved === true,
+    replies: [],
+    page,
+    ...(rect ? { rect } : {}),
+    ...(typeof raw.annotation === "string" && raw.annotation ? { annotation: clip(raw.annotation, 80) } : {}),
+  };
 }
 
 export function parseSession(text: string): PdfSession {

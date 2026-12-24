@@ -36,7 +36,18 @@ describe("pdf model", () => {
       text: REDACT_LABEL,
     });
     session.fields.push({ id: "f1", kind: "signature", page: 1, rect: { x: 1, y: 2, w: 3, h: 4 } });
-    session.threads.push({ id: "t1", page: 1, text: "Please review" });
+    session.threads.push({
+      id: "thread1",
+      sid: "owner1",
+      name: "Owner",
+      color: "#2196f3",
+      text: "Please review",
+      ts: 1,
+      quote: "Hello",
+      resolved: false,
+      replies: [],
+      page: 1,
+    });
     session.signatures.push({
       id: "s1",
       signer: "0xabc",
