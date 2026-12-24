@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ProvenDeck</title>
+  <link rel="icon" href="/tredeck.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/fonts/fonts.css">
+  <link rel="stylesheet" href="/ui/shell.css">
+  <link rel="stylesheet" href="/deck/app.css">
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <a class="mark logo" href="/provendeck/" aria-label="ProvenDeck home"><img src="/tredeck.svg" alt=""></a>
+      <input id="title" aria-label="Presentation title" value="Untitled presentation" maxlength="200" autocomplete="off">
+      <span id="status" class="status" role="status">Saved on this device</span>
+      <button type="button" id="share" class="share">Share</button>
+      <button type="button" id="present" class="present">Present</button>
+    </header>
+
+    <div class="toolbar" id="toolbar" role="toolbar" aria-label="Presentation tools">
+      <button type="button" class="tool-text" id="new-slide">New slide</button>
+      <label class="tool-label">Layout
+        <select id="layout" aria-label="Layout">
+          <option value="title">Title</option>
+          <option value="title-body" selected>Title and body</option>
+          <option value="two-col">Two columns</option>
+          <option value="section">Section</option>
+          <option value="blank">Blank</option>
+        </select>
+      </label>
+      <div class="menu" id="insert-menu">
+        <button type="button" class="tool-text" id="insert-btn" aria-haspopup="true" aria-expanded="false">Insert</button>
+        <div class="menu-pop" id="insert-pop" hidden>
+          <button type="button" data-insert="text">Text box</button>
+          <button type="button" data-insert="rect">Rectangle</button>
+          <button type="button" data-insert="ellipse">Ellipse</button>
+          <button type="button" data-insert="arrow">Arrow</button>
+          <button type="button" data-insert="line">Line</button>
+          <button type="button" data-insert="image">Image from computer</button>
+          <button type="button" data-insert="table">Table</button>
+        </div>
+      </div>
+      <div class="menu" id="arrange-menu">
+        <button type="button" class="tool-text" id="arrange-btn" aria-haspopup="true" aria-expanded="false">Arrange</button>
+        <div class="menu-pop" id="arrange-pop" hidden>
+          <button type="button" data-arrange="front">Bring to front</button>
+          <button type="button" data-arrange="back">Send to back</button>
+          <button type="button" data-arrange="left">Align left</button>
+          <button type="button" data-arrange="center">Align center</button>
+          <button type="button" data-arrange="right">Align right</button>
+          <button type="button" data-arrange="top">Align top</button>
+          <button type="button" data-arrange="middle">Align middle</button>
+          <button type="button" data-arrange="bottom">Align bottom</button>
+          <button type="button" data-arrange="distribute-h">Distribute horizontally</button>
+          <button type="button" data-arrange="distribute-v">Distribute vertically</button>
+        </div>
+      </div>
+      <button type="button" class="tool" id="undo" title="Undo" aria-label="Undo">Undo</button>
+      <button type="button" class="tool" id="redo" title="Redo" aria-label="Redo">Redo</button>
+      <label class="tool-label">Zoom
+        <select id="zoom" aria-label="Zoom">
+          <option value="0.5">50%</option>
+          <option value="0.75">75%</option>
+          <option value="1" selected>100%</option>
+          <option value="1.25">125%</option>
+        </select>
+      </label>
+      <button type="button" class="tool-text" id="download">Download</button>
+      <button type="button" class="tool-text" id="upload">Open</button>
+      <input id="file-image" type="file" accept="image/*" hidden>
+      <input id="file-deck" type="file" accept=".psdeck,application/json" hidden>
+      <button type="button" class="tool-text phone-only" id="overflow-btn" aria-haspopup="true" aria-expanded="false" aria-label="More tools">More</button>
+    </div>
+
+    <div id="workspace">
+      <aside id="filmstrip" aria-label="Slides"></aside>
+      <main id="stage">
+        <div id="canvas-wrap">
+          <div id="canvas" role="application" aria-label="Slide canvas" tabindex="0"></div>
+        </div>
+        <label class="notes-label" for="notes">Speaker notes</label>
+        <textarea id="notes" aria-label="Speaker notes" placeholder="Click to add speaker notes"></textarea>
+      </main>
+      <aside id="props" aria-label="Properties">
+        <h2>Properties</h2>
+        <label>Fill <input id="prop-fill" type="color" value="#fbbc04"></label>
+        <label>Stroke <input id="prop-stroke" type="color" value="#202124"></label>
+        <label>Font
+          <select id="prop-font" aria-label="Font">
+            <option>Roboto</option>
+            <option>Georgia</option>
+            <option>Courier New</option>
+          </select>
+        </label>
+        <label>Size <input id="prop-size" type="number" min="8" max="96" value="22"></label>
+        <label>Z-order <input id="prop-z" type="number" min="0" max="999" value="1"></label>
+        <label>Slide background <input id="prop-bg" type="color" value="#ffffff"></label>
+        <label class="check"><input id="prop-hidden" type="checkbox"> Hidden slide</label>
+        <div class="slide-actions">
+          <button type="button" id="dup-slide">Duplicate slide</button>
+          <button type="button" id="del-slide">Delete slide</button>
+        </div>
+        <h3>Templates</h3>
+        <button type="button" data-template="Blank">Blank</button>
+        <button type="button" data-template="Title and body">Title and body</button>
+        <button type="button" data-template="Pitch">Pitch</button>
+      </aside>
+    </div>
+  </div>
+
+  <div id="overflow-pop" class="sheet" hidden role="dialog" aria-label="More tools">
+    <button type="button" data-overflow="insert">Insert</button>
+    <button type="button" data-overflow="layout">Layout</button>
+    <button type="button" data-overflow="arrange">Arrange</button>
+    <button type="button" data-overflow="new">New slide</button>
+    <button type="button" id="overflow-close">Close</button>
+  </div>
+
+  <div id="text-sheet" class="sheet text-sheet" hidden role="dialog" aria-label="Edit text">
+    <label for="text-sheet-input">Text</label>
+    <textarea id="text-sheet-input" rows="4"></textarea>
+    <button type="button" id="text-sheet-done">Done</button>
+  </div>
+
+  <div id="live" class="sr-only" aria-live="polite"></div>
+  <script type="module" src="/deck/app.js"></script>
+</body>
+</html>

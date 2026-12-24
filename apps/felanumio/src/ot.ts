@@ -695,10 +695,7 @@ function transformOp(applied: GridOp, ours: GridOp, weWin: boolean): GridOp[] {
     if (applied.t === "movesheet") return weWin ? [ours] : [];
     let order = [...(ours.order || [])];
     if (applied.t === "delsheet") order = order.filter((id) => id !== applied.sheet);
-    if ((applied.t === "addsheet" && applied.sheet) || (applied.t === "dupsheet" && applied.id)) {
-      const id = applied.t === "dupsheet" ? applied.id || "" : applied.sheet;
-      if (id && !order.includes(id)) order.push(id);
-    }
+    if (applied.t === "addsheet" && applied.sheet && !order.includes(applied.sheet)) order.push(applied.sheet);
     return [{ ...ours, order }];
   }
   if (ours.t === "addsheet" || applied.t === "addsheet") {
