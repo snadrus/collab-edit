@@ -1,10 +1,11 @@
 import { restoreDoc } from "../../../src/shared/doc.ts";
-import { loadRecord, saveRecord } from "../../../p2p/src/idb.ts";
+import { listRecords, loadRecord, saveRecord } from "../../../p2p/src/idb.ts";
 import { hostBase, routePath, shareLink } from "../../../p2p/src/host-base.ts";
 import { appendRoleShareRows, liveShareLink, roleTokenFromHash } from "../../../p2p/src/roles.ts";
 import { hexAlpha } from "../../../packages/core/src/palette.ts";
+import { type Book, emptyBook } from "../../felanumio/src/ot.ts";
 import { DeckClient } from "./sync.ts";
-import type { DeckThread } from "./model.ts";
+import type { DeckThread, GridEmbedObject } from "./model.ts";
 import {
   type Deck,
   type DeckObject,
@@ -28,6 +29,31 @@ import { type DeckOp, apply, insertDelta, invert, moveSlideOp } from "./ot.ts";
 import { type FidelityReport, exportPptx, importPptx } from "./pptx.ts";
 import { exportPdf } from "./pdf.ts";
 import { type PresentApi, mountPresent } from "./present.ts";
+import {
+  type GridHost,
+  SNAPSHOT_BADGE,
+  formatUpdatedAt,
+  makeGridEmbed,
+  refreshEmbed,
+  resolveEmbed,
+  snapshotFromBook,
+} from "./embed.ts";
+import { listVersions, nameVersion, previewVersion, restoreVersion } from "./versions.ts";
+import {
+  SIGN_COST,
+  SIGN_PURPOSE,
+  type DeckSigner,
+  addSignature,
+  deckContentHash,
+  deckSignState,
+  methodLabel,
+  passkeySignerFromPrf,
+  signDeck,
+  signerFromPrivateKey,
+  verifyDeck,
+} from "./sign.ts";
+import { loadPasskey } from "@provenstorage/sponsored-client";
+import { type Hex } from "viem";
 
 const STORE_KEY = "deck:local";
 const SID = sessionStorage.getItem("provendeck-sid") || crypto.randomUUID().replace(/-/g, "").slice(0, 16);
@@ -57,6 +83,11 @@ let deckId = "";
 let liveReady = false;
 let fidelity: FidelityReport | null = null;
 let present: PresentApi | null = null;
+let previewDeck: Deck | null = null;
+let previewId: string | null = null;
+let gridUnavailable = false;
+let signResults: { stored: { signer: string; method: "wallet" | "passkey"; timestamp: number; name?: string }; status: string }[] = [];
+let embedPaint = 0;
 
 function deckW(): number {
   return deck.size.w;
@@ -103,8 +134,13 @@ function sendSel(): void {
   send({ t: "sel", slide: slide().id, obj: selectedId });
 }
 
+function viewDeck(): Deck {
+  return previewDeck || deck;
+}
+
 function slide() {
-  return deck.slides[slideIndex] || deck.slides[0];
+  const current = viewDeck();
+  return current.slides[slideIndex] || current.slides[0];
 }
 
 function selected(): DeckObject | undefined {
@@ -156,7 +192,7 @@ function scheduleSave(): void {
 }
 
 function commit(ops: DeckOp[], recordUndo = true, redraw = true): void {
-  if (!ops.length || !canEdit()) return;
+  if (!ops.length || !canEdit() || previewDeck) return;
   if (recordUndo) {
     undoStack.push(invert(deck, ops));
     redoStack = [];
@@ -228,7 +264,7 @@ function replaceTextOps(obj: DeckObject, next: string, slideId = slide().id): De
 function renderFilmstrip(): void {
   const strip = $("#filmstrip");
   strip.innerHTML = "";
-  deck.slides.forEach((item, i) => {
+  viewDeck().slides.forEach((item, i) => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "thumb" + (i === slideIndex ? " on" : "");
@@ -238,7 +274,7 @@ function renderFilmstrip(): void {
     btn.setAttribute("aria-current", i === slideIndex ? "true" : "false");
     const mini = document.createElement("div");
     mini.className = "mini";
-    mini.style.background = item.bg?.startsWith("data:") ? deck.theme.bg : item.bg || deck.theme.bg;
+    mini.style.background = item.bg?.startsWith("data:") ? viewDeck().theme.bg : item.bg || viewDeck().theme.bg;
     const title = item.objects.find((obj) => obj.type === "text" && obj.placeholder === "title");
     mini.textContent = title && title.type === "text" ? textPlain(title.text) || "Slide " + (i + 1) : "Slide " + (i + 1);
     const num = document.createElement("div");
@@ -306,10 +342,11 @@ function fitCanvas(): void {
 function renderCanvas(): void {
   const canvas = $("#canvas");
   const current = slide();
+  const theme = viewDeck().theme;
   if (current.bg?.startsWith("data:")) {
-    canvas.style.background = `${deck.theme.bg} url("${current.bg}") center / cover no-repeat`;
+    canvas.style.background = `${theme.bg} url("${current.bg}") center / cover no-repeat`;
   } else {
-    canvas.style.background = current.bg || deck.theme.bg;
+    canvas.style.background = current.bg || theme.bg;
   }
   canvas.innerHTML = "";
   const objects = [...current.objects].sort((a, b) => a.z - b.z || a.id.localeCompare(b.id));
@@ -340,9 +377,9 @@ function renderCanvas(): void {
         }
       } else {
         if (obj.fill) el.style.background = obj.fill;
-        el.style.fontFamily = obj.font || deck.theme.font;
+        el.style.fontFamily = obj.font || theme.font;
         el.style.fontSize = (obj.size || 22) + "px";
-        el.style.color = obj.color || deck.theme.color;
+        el.style.color = obj.color || theme.color;
       }
       const edit = document.createElement("div");
       edit.className = "edit";
@@ -379,6 +416,7 @@ function renderCanvas(): void {
           }
           if (current.type === "text") current.text = emptyText(next);
           if (current.type === "shape") current.text = emptyText(next);
+          void paintSign();
         });
         edit.addEventListener("blur", () => {
           editing = false;
@@ -420,9 +458,11 @@ function renderCanvas(): void {
         table.append(tr);
       }
       el.append(table);
+    } else if (obj.type === "grid-embed") {
+      paintGridEmbed(el, obj);
     } else if (obj.type === "grid") {
       el.textContent = "Grid";
-    } else {
+    } else if (obj.type === "sig") {
       el.textContent = obj.signature.purpose || "Signature";
     }
     if (obj.id === selectedId) {
@@ -583,10 +623,83 @@ function openComments(): void {
   paintComments();
 }
 
+function paintTable(root: HTMLElement, headers: string[], rows: string[][]): void {
+  const table = document.createElement("table");
+  if (headers.length) {
+    const tr = document.createElement("tr");
+    for (const header of headers) {
+      const th = document.createElement("th");
+      th.textContent = header;
+      tr.append(th);
+    }
+    table.append(tr);
+  }
+  for (const row of rows) {
+    const tr = document.createElement("tr");
+    for (const cell of row) {
+      const td = document.createElement("td");
+      td.textContent = cell;
+      tr.append(td);
+    }
+    table.append(tr);
+  }
+  root.append(table);
+}
+
+function paintGridEmbed(el: HTMLElement, obj: GridEmbedObject): void {
+  const wrap = document.createElement("div");
+  wrap.className = "embed-body";
+  paintTable(wrap, obj.snapshot.headers, obj.snapshot.rows);
+  const meta = document.createElement("div");
+  meta.className = "embed-meta";
+  const badge = document.createElement("span");
+  badge.className = obj.mode === "live" ? "embed-live" : "embed-badge";
+  badge.dataset.embedBadge = obj.id;
+  badge.textContent = obj.mode === "live" ? "Live" : SNAPSHOT_BADGE;
+  const stamp = document.createElement("span");
+  stamp.className = "embed-time";
+  stamp.dataset.embedTime = obj.id;
+  stamp.textContent = obj.snapshot.updatedAt ? "Updated " + formatUpdatedAt(obj.snapshot.updatedAt) : "";
+  const refresh = document.createElement("button");
+  refresh.type = "button";
+  refresh.className = "embed-refresh";
+  refresh.dataset.embedRefresh = obj.id;
+  refresh.textContent = "Refresh";
+  refresh.addEventListener("pointerdown", (event) => event.stopPropagation());
+  refresh.addEventListener("click", (event) => {
+    event.stopPropagation();
+    void refreshGrid(obj.id);
+  });
+  meta.append(badge, stamp, refresh);
+  el.append(wrap, meta);
+  const token = ++embedPaint;
+  void resolveEmbed(gridHost(), obj).then((resolved) => {
+    if (token > embedPaint + 50) return;
+    const host = document.querySelector(`[data-obj-id="${obj.id}"]`);
+    if (!host) return;
+    const body = host.querySelector(".embed-body");
+    if (body) {
+      body.innerHTML = "";
+      paintTable(body as HTMLElement, resolved.snapshot.headers, resolved.snapshot.rows);
+    }
+    const liveBadge = host.querySelector(`[data-embed-badge="${obj.id}"]`);
+    if (liveBadge) {
+      liveBadge.textContent = resolved.live ? "Live" : SNAPSHOT_BADGE;
+      liveBadge.className = resolved.live ? "embed-live" : "embed-badge";
+    }
+    const time = host.querySelector(`[data-embed-time="${obj.id}"]`);
+    if (time) time.textContent = resolved.updatedAt ? "Updated " + formatUpdatedAt(resolved.updatedAt) : "";
+  });
+}
+
 function render(): void {
-  ($("#title") as HTMLInputElement).value = deck.title;
+  const shown = viewDeck();
+  ($("#title") as HTMLInputElement).value = shown.title;
+  ($("#title") as HTMLInputElement).readOnly = !!previewDeck || !canEdit();
   ($("#notes") as HTMLTextAreaElement).value = textPlain(slide().notes);
   ($("#notes") as HTMLTextAreaElement).dataset.slideId = slide().id;
+  document.body.classList.toggle("previewing", !!previewDeck);
+  $("#preview-banner").hidden = !previewDeck;
   renderFilmstrip();
   renderCanvas();
   renderProps();
@@ -594,8 +707,334 @@ function render(): void {
   paintRole();
   paintComments();
   paintFidelity();
+  paintHistory();
+  void paintSign();
   present?.refresh();
   (window as unknown as { __deck: unknown }).__deck = api();
+}
+
+function bookFromRecord(data: unknown): Book | null {
+  if (!data || typeof data !== "object") return null;
+  const rec = data as { book?: Book; sheets?: Book["sheets"] };
+  if (rec.book && Array.isArray(rec.book.sheets)) return rec.book;
+  if (Array.isArray(rec.sheets)) return rec as Book;
+  return null;
+}
+
+function gridHost(): GridHost {
+  const injected = (window as unknown as { __gridHost?: GridHost }).__gridHost;
+  return {
+    async listWorkbooks() {
+      if (injected) return injected.listWorkbooks();
+      const rows = await listRecords("book");
+      return rows.map((row) => {
+        const book = bookFromRecord(row.data) || emptyBook();
+        return {
+          bookId: row.id,
+          path: "/ProvenGrid/" + (row.title || "Untitled") + ".psgrid",
+          title: row.title || "Untitled spreadsheet",
+          sheets: book.sheets.map((sheet) => sheet.name),
+        };
+      });
+    },
+    async readWorkbook(source) {
+      if (gridUnavailable) return null;
+      if (injected) return injected.readWorkbook(source);
+      if (source.bookId) {
+        const saved = await loadRecord("book:" + source.bookId);
+        return bookFromRecord(saved?.data);
+      }
+      if (source.path) {
+        const rows = await listRecords("book");
+        const hit = rows.find((row) => source.path?.includes(row.title) || source.path?.includes(row.id));
+        return hit ? bookFromRecord(hit.data) : null;
+      }
+      if (source.cid) {
+        const rows = await listRecords("book");
+        const hit = rows.find((row) => row.id === source.cid);
+        return hit ? bookFromRecord(hit.data) : null;
+      }
+      return null;
+    },
+  };
+}
+
+async function refreshGrid(objId: string): Promise<void> {
+  const hostSlide = deck.slides.find((item) => item.objects.some((obj) => obj.id === objId));
+  const obj = hostSlide?.objects.find((item) => item.id === objId);
+  if (!hostSlide || !obj || obj.type !== "grid-embed" || !canEdit() || previewDeck) return;
+  const next = await refreshEmbed(gridHost(), obj);
+  commit([{ t: "obj:patch", slideId: hostSlide.id, objId, patch: { snapshot: next.snapshot, mode: next.mode } }]);
+}
+
+function paintHistory(): void {
+  const list = $("#history-list");
+  if (!list) return;
+  const rows = listVersions(deck);
+  const stamp = rows.map((row) => row.id + ":" + (row.name || "") + ":" + row.at).join("|") || "empty";
+  if (list.dataset.stamp === stamp) return;
+  list.dataset.stamp = stamp;
+  list.innerHTML = "";
+  if (!rows.length) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = "No saved versions yet.";
+    list.append(empty);
+    return;
+  }
+  for (const row of rows) {
+    const card = document.createElement("article");
+    card.className = "history-card";
+    card.dataset.versionId = row.id;
+    const title = document.createElement("strong");
+    title.textContent = row.name || "Saved version";
+    const who = document.createElement("div");
+    who.className = "who";
+    who.textContent = (row.author || "Unknown") + " · " + formatUpdatedAt(row.at);
+    const preview = document.createElement("button");
+    preview.type = "button";
+    preview.dataset.previewVersion = row.id;
+    preview.textContent = "Preview";
+    const restore = document.createElement("button");
+    restore.type = "button";
+    restore.dataset.restoreVersion = row.id;
+    restore.textContent = "Restore this version";
+    card.append(title, who, preview, restore);
+    list.append(card);
+  }
+}
+
+function openHistory(): void {
+  paintHistory();
+  if (phone()) {
+    const sheet = $("#history-sheet");
+    const panel = $("#history");
+    sheet.innerHTML = "";
+    panel.hidden = false;
+    sheet.append(panel);
+    const close = document.createElement("button");
+    close.type = "button";
+    close.id = "history-sheet-close";
+    close.textContent = "Close";
+    close.addEventListener("click", () => closeHistory());
+    sheet.append(close);
+    sheet.hidden = false;
+    return;
+  }
+  $("#history").hidden = false;
+}
+
+function closeHistory(): void {
+  const sheet = $("#history-sheet");
+  const panel = $("#history");
+  if (sheet && !sheet.hidden) {
+    sheet.hidden = true;
+    $("#props").before(panel);
+  }
+  panel.hidden = true;
+}
+
+function openPreview(id: string): void {
+  const next = previewVersion(deck, id);
+  if (!next) return;
+  previewDeck = next;
+  previewId = id;
+  slideIndex = 0;
+  selectedId = null;
+  $("#preview-label").textContent = "Previewing " + (deck.versions?.find((item) => item.id === id)?.name || "a saved version");
+  render();
+}
+
+function closePreview(): void {
+  previewDeck = null;
+  previewId = null;
+  render();
+}
+
+function restoreNamed(id: string): void {
+  if (!canEdit()) return;
+  const result = restoreVersion(deck, id, displayName());
+  if (!result) return;
+  previewDeck = null;
+  previewId = null;
+  const ops: DeckOp[] = [
+    { t: "version:name", id: result.before.id, name: result.before.name || "Before restore", at: result.before.at, author: result.before.author, deckHash: result.before.deckHash, snapshot: result.before.snapshot },
+    { t: "version:restore", id, snapshot: result.deck, versions: result.deck.versions || [] },
+  ];
+  if (live && client) commit(ops);
+  else {
+    deck = result.deck;
+    undoStack = [];
+    redoStack = [];
+    slideIndex = 0;
+    selectedId = null;
+    render();
+    scheduleSave();
+  }
+}
+
+async function nameThisVersion(): Promise<void> {
+  if (!canEdit() || previewDeck) return;
+  const name = window.prompt("Name this version");
+  if (!name?.trim()) return;
+  const { version } = nameVersion(deck, name.trim(), displayName());
+  commit([{ t: "version:name", id: version.id, name: version.name || name.trim(), at: version.at, author: version.author, deckHash: version.deckHash, snapshot: version.snapshot }]);
+}
+
+async function paintSign(): Promise<void> {
+  const stamp = $("#gold-stamp");
+  if (!stamp) return;
+  signResults = await verifyDeck(deck);
+  const state = deckSignState(signResults);
+  stamp.hidden = state === "unsigned";
+  stamp.classList.toggle("modified", state !== "valid");
+  stamp.textContent = state === "valid" ? "Verified" : state === "modified" ? "Modified after signing" : state === "invalid" ? "Invalid signature" : "Verified";
+  const list = $("#verify-list");
+  if (!list || $("#verify-dialog").hidden) return;
+  paintVerifyList();
+}
+
+function paintVerifyList(): void {
+  const list = $("#verify-list");
+  list.innerHTML = "";
+  if (!signResults.length) {
+    list.textContent = "This deck is not signed.";
+    return;
+  }
+  for (const row of signResults) {
+    const card = document.createElement("article");
+    card.className = "history-card";
+    card.dataset.signer = row.stored.signer;
+    card.dataset.method = methodLabel(row.stored.method);
+    card.dataset.status = row.status;
+    const who = document.createElement("div");
+    who.textContent = (row.stored.name || row.stored.signer) + " · " + methodLabel(row.stored.method);
+    const when = document.createElement("div");
+    when.className = "who";
+    when.textContent = formatUpdatedAt(row.stored.timestamp);
+    const status = document.createElement("div");
+    status.className = "verify-status";
+    status.textContent = row.status;
+    card.append(who, when, status);
+    list.append(card);
+  }
+}
+
+function openSign(): void {
+  $("#sign-purpose").textContent = SIGN_PURPOSE;
+  $("#sign-cost").textContent = SIGN_COST;
+  $("#sign-dialog").hidden = false;
+}
+
+async function walletSigner(): Promise<DeckSigner> {
+  const injected = (window as unknown as { __deckWalletSigner?: DeckSigner; __deckWalletKey?: Hex }).__deckWalletSigner;
+  if (injected) return injected;
+  const key = (window as unknown as { __deckWalletKey?: Hex }).__deckWalletKey;
+  if (key) return signerFromPrivateKey(key, "wallet", displayName());
+  const eth = (window as unknown as { ethereum?: { request: (args: { method: string; params?: unknown[] }) => Promise<unknown> } }).ethereum;
+  if (!eth) throw new Error("Connect a wallet to sign.");
+  const accounts = (await eth.request({ method: "eth_requestAccounts" })) as string[];
+  const address = accounts?.[0];
+  if (!address) throw new Error("The wallet returned no account.");
+  return {
+    method: "wallet",
+    address,
+    name: displayName(),
+    async sign(message: string) {
+      const hex = "0x" + [...new TextEncoder().encode(message)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      return String(await eth.request({ method: "personal_sign", params: [hex, address] }));
+    },
+  };
+}
+
+async function prfFromPasskey(): Promise<Uint8Array | null> {
+  const stored = loadPasskey();
+  if (!stored || !navigator.credentials?.get) return null;
+  try {
+    const cred = (await navigator.credentials.get({
+      publicKey: {
+        challenge: crypto.getRandomValues(new Uint8Array(32)),
+        allowCredentials: [{ type: "public-key", id: Uint8Array.from(atob(stored.credentialId.replace(/-/g, "+").replace(/_/g, "/")), (ch) => ch.charCodeAt(0)) }],
+        userVerification: "required",
+        extensions: { prf: { eval: { first: new TextEncoder().encode("ProvenDeck-sign-v1") } } } as AuthenticationExtensionsClientInputs,
+      },
+    })) as PublicKeyCredential | null;
+    const ext = cred?.getClientExtensionResults() as { prf?: { results?: { first?: ArrayBuffer } } } | undefined;
+    const first = ext?.prf?.results?.first;
+    return first ? new Uint8Array(first) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function passkeySigner(): Promise<DeckSigner> {
+  const injected = (window as unknown as { __deckPasskeySigner?: DeckSigner; __deckPasskeyKey?: Hex }).__deckPasskeySigner;
+  if (injected) return injected;
+  const key = (window as unknown as { __deckPasskeyKey?: Hex }).__deckPasskeyKey;
+  if (key) return signerFromPrivateKey(key, "passkey", displayName());
+  const prf = await prfFromPasskey();
+  if (!prf) throw new Error("No passkey signer is available.");
+  return passkeySignerFromPrf(prf, displayName());
+}
+
+async function finishSign(kind: "wallet" | "passkey"): Promise<void> {
+  try {
+    const signer = kind === "wallet" ? await walletSigner() : await passkeySigner();
+    const stored = await signDeck(deck, signer);
+    commit([{ t: "sig:add", signature: stored }]);
+    $("#sign-dialog").hidden = true;
+    announce("Signed with " + methodLabel(stored.method));
+  } catch (err) {
+    announce(err instanceof Error ? err.message : "Could not sign");
+  }
+}
+
+async function openGridDialog(): Promise<void> {
+  const books = await gridHost().listWorkbooks();
+  const bookSel = $("#grid-book") as HTMLSelectElement;
+  const sheetSel = $("#grid-sheet") as HTMLSelectElement;
+  bookSel.innerHTML = "";
+  for (const book of books) {
+    const opt = document.createElement("option");
+    opt.value = book.bookId || book.path || book.title;
+    opt.textContent = book.title;
+    opt.dataset.sheets = book.sheets.join("\n");
+    opt.dataset.path = book.path || "";
+    opt.dataset.cid = book.cid || "";
+    bookSel.append(opt);
+  }
+  $("#grid-empty").hidden = books.length > 0;
+  const fillSheets = () => {
+    sheetSel.innerHTML = "";
+    const sheets = (bookSel.selectedOptions[0]?.dataset.sheets || "Sheet1").split("\n").filter(Boolean);
+    for (const name of sheets.length ? sheets : ["Sheet1"]) {
+      const opt = document.createElement("option");
+      opt.value = name;
+      opt.textContent = name;
+      sheetSel.append(opt);
+    }
+  };
+  bookSel.onchange = fillSheets;
+  fillSheets();
+  $("#grid-dialog").hidden = false;
+}
+
+async function insertGridEmbed(): Promise<void> {
+  const bookSel = $("#grid-book") as HTMLSelectElement;
+  const sheet = ($("#grid-sheet") as HTMLSelectElement).value || "Sheet1";
+  const range = ($("#grid-range") as HTMLInputElement).value || "A1:B4";
+  const bookId = bookSel.value;
+  const path = bookSel.selectedOptions[0]?.dataset.path;
+  const cid = bookSel.selectedOptions[0]?.dataset.cid;
+  const source = { bookId, path: path || undefined, cid: cid || undefined, sheet, range };
+  const book = await gridHost().readWorkbook(source);
+  const snapshot = (book && snapshotFromBook(book, sheet, range)) || { headers: [], rows: [], updatedAt: Date.now() };
+  const object = makeGridEmbed(source, snapshot, { x: 120, y: 180, w: 640, h: 240, z: maxZ() + 1 });
+  if (!book) object.mode = "snapshot";
+  $("#grid-dialog").hidden = true;
+  commit([{ t: "obj:insert", slideId: slide().id, object }]);
+  selectedId = object.id;
+  render();
 }
 
 function api() {
@@ -614,6 +1053,15 @@ function api() {
     remotes: () => remotes,
     fidelity: () => fidelity,
     present: () => present,
+    versions: () => deck.versions || [],
+    signatures: () => deck.signatures || [],
+    signState: () => deckSignState(signResults),
+    contentHash: () => deckContentHash(deck),
+    previewId: () => previewId,
+    setGridUnavailable: (on: boolean) => {
+      gridUnavailable = on;
+      render();
+    },
     forceOp: (ops: DeckOp[]) => {
       if (!live || !client) return;
       const wire = client.push(ops);
@@ -938,6 +1386,7 @@ function runFileAction(kind: string): void {
 function bindUi(): void {
   $("#title").addEventListener("change", () => {
     if (!canEdit()) return;
+    if (previewDeck) return;
     deck = { ...deck, title: ($("#title") as HTMLInputElement).value || "Untitled presentation" };
     if (live) send({ t: "title", title: deck.title });
     scheduleSave();
@@ -983,6 +1432,7 @@ function bindUi(): void {
     const kind = btn.dataset.insert || "";
     closeMenus();
     if (kind === "image") ($("#file-image") as HTMLInputElement).click();
+    else if (kind === "grid") void openGridDialog();
     else insertObject(kind);
   });
   $("#arrange-pop").addEventListener("click", (event) => {
@@ -1147,6 +1597,36 @@ function bindUi(): void {
     render();
   });
   $("#comments-btn").addEventListener("click", () => openComments());
+  $("#history-btn").addEventListener("click", () => openHistory());
+  $("#history-close").addEventListener("click", () => closeHistory());
+  $("#name-version").addEventListener("click", () => void nameThisVersion());
+  $("#history").addEventListener("click", (event) => {
+    const btn = (event.target as HTMLElement).closest("button");
+    if (!btn) return;
+    if (btn.dataset.previewVersion) openPreview(btn.dataset.previewVersion);
+    if (btn.dataset.restoreVersion) restoreNamed(btn.dataset.restoreVersion);
+  });
+  $("#preview-close").addEventListener("click", () => closePreview());
+  $("#preview-restore").addEventListener("click", () => {
+    if (previewId) restoreNamed(previewId);
+  });
+  $("#sign-btn").addEventListener("click", () => openSign());
+  $("#sign-close").addEventListener("click", () => {
+    $("#sign-dialog").hidden = true;
+  });
+  $("#sign-wallet").addEventListener("click", () => void finishSign("wallet"));
+  $("#sign-passkey").addEventListener("click", () => void finishSign("passkey"));
+  $("#gold-stamp").addEventListener("click", () => {
+    $("#verify-dialog").hidden = false;
+    paintVerifyList();
+  });
+  $("#verify-close").addEventListener("click", () => {
+    $("#verify-dialog").hidden = true;
+  });
+  $("#grid-insert").addEventListener("click", () => void insertGridEmbed());
+  $("#grid-close").addEventListener("click", () => {
+    $("#grid-dialog").hidden = true;
+  });
   $("#comment-form").addEventListener("submit", (event) => {
     event.preventDefault();
     if (!canComment()) return;
@@ -1244,6 +1724,8 @@ function bindUi(): void {
       $("#file-btn").setAttribute("aria-expanded", "true");
     }
     if (kind === "present") present?.start();
+    if (kind === "history") openHistory();
+    if (kind === "sign") openSign();
   });
   $("#text-sheet-done").addEventListener("click", () => {
     const input = $("#text-sheet-input") as HTMLTextAreaElement;

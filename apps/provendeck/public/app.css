@@ -29,9 +29,29 @@ button { cursor: pointer; }
 .note-actions button { min-height: 28px; }
 #comment-form { display: grid; gap: 6px; }
 #comment-input { width: 100%; }
-#share-dialog, #pdf-dialog { position: fixed; inset: 0; background: rgba(32,33,36,.32); display: grid; place-items: center; z-index: 90; }
-#share-dialog[hidden], #pdf-dialog[hidden] { display: none; }
-#share-dialog .card, #pdf-dialog .card { background: #fff; border-radius: 12px; padding: 16px; width: min(420px, 92vw); display: grid; gap: 8px; }
+#share-dialog, #pdf-dialog, #grid-dialog, #sign-dialog, #verify-dialog { position: fixed; inset: 0; background: rgba(32,33,36,.32); display: grid; place-items: center; z-index: 90; }
+#share-dialog[hidden], #pdf-dialog[hidden], #grid-dialog[hidden], #sign-dialog[hidden], #verify-dialog[hidden] { display: none; }
+#share-dialog .card, #pdf-dialog .card, #grid-dialog .card, #sign-dialog .card, #verify-dialog .card { background: #fff; border-radius: 12px; padding: 16px; width: min(420px, 92vw); display: grid; gap: 8px; max-width: 100%; }
+#grid-dialog label, #sign-dialog p, #verify-dialog p { display: grid; gap: 4px; font-size: 14px; }
+#grid-dialog select, #grid-dialog input { width: 100%; min-height: 36px; }
+.hint { color: #5f6368; font-size: 13px; margin: 0; }
+.gold-stamp { border: 0; border-radius: 999px; background: #c9a227; color: #fff; font-weight: 700; padding: 4px 10px; min-height: 28px; }
+.gold-stamp.modified { background: #b06000; }
+#history { width: 280px; background: #fff; border-left: 1px solid var(--line); overflow: auto; padding: 12px; flex: none; max-width: 100%; }
+#history h2 { margin: 0 0 8px; font-size: 14px; }
+#history-list { display: grid; gap: 8px; margin: 8px 0; }
+.history-card { border: 1px solid var(--line); border-radius: 8px; padding: 8px; display: grid; gap: 6px; }
+.history-card .who { font-size: 12px; color: #5f6368; }
+.obj.grid-embed { background: #fff; }
+.obj.grid-embed table, .present-canvas .obj.grid-embed table { width: 100%; height: auto; border-collapse: collapse; font-size: 12px; }
+.obj.grid-embed th, .obj.grid-embed td { border: 1px solid #dadce0; padding: 2px 4px; }
+.embed-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 4px; font-size: 11px; background: #f8f9fa; }
+.embed-badge { color: #b06000; }
+.embed-live { color: #137333; }
+#preview-banner { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; background: #e8f0fe; }
+#preview-banner[hidden] { display: none !important; }
+body.previewing #canvas { pointer-events: none; }
+.history-sheet { max-height: 80dvh; overflow: auto; }
 #pdf-dialog label.check { display: flex; align-items: center; gap: 8px; }
 #fidelity { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 8px 12px; background: #fef7e0; border-bottom: 1px solid var(--line); }
 #fidelity[hidden] { display: none !important; }
@@ -91,9 +111,11 @@ body.drop-target { outline: 3px dashed var(--red); outline-offset: -3px; }
   #file-pop { position: fixed; left: 8px; right: 8px; top: auto; bottom: 12px; min-width: 0; }
   #comments[hidden] { display: none; }
   #comment-sheet #comments { display: block; width: 100%; border: 0; padding: 0; }
+  #history { display: none; }
+  #history-sheet #history { display: block; width: 100%; border: 0; padding: 0; }
   .avatars { max-width: 88px; }
   .avatar { width: 24px; height: 24px; font-size: 11px; }
-  #comments-btn { min-width: 44px; }
+  #comments-btn, #history-btn, #sign-btn { min-width: 44px; }
   .toolbar { flex-wrap: nowrap; overflow: hidden; }
   #workspace { flex-direction: column; height: calc(100dvh - 96px); }
   #filmstrip { width: 100%; height: auto; max-height: 38vh; border-right: 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; }
@@ -104,6 +126,8 @@ body.drop-target { outline: 3px dashed var(--red); outline-offset: -3px; }
   .share { font-size: 0; width: 44px; height: 44px; padding: 0; }
   .share::before { content: "Share"; font-size: 12px; color: #fff; }
   #title { font-size: 16px; }
+  .topbar { flex-wrap: wrap; height: auto; min-height: 56px; }
+  #gold-stamp { font-size: 11px; }
 }
 
 #follow-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; background: #e8f0fe; position: fixed; top: 0; left: 0; right: 0; z-index: 120; }

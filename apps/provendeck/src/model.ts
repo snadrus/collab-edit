@@ -76,6 +76,28 @@ export interface TableObject extends ObjBase {
 }
 
 /** Phase 5: a live ProvenGrid range embedded on a slide. */
+export interface GridSource {
+  cid?: string;
+  path?: string;
+  bookId?: string;
+  sheet: string;
+  range: string;
+}
+
+export interface GridSnapshot {
+  headers: string[];
+  rows: string[][];
+  updatedAt: number;
+}
+
+export interface GridEmbedObject extends ObjBase {
+  type: "grid-embed";
+  source: GridSource;
+  snapshot: GridSnapshot;
+  mode: "live" | "snapshot";
+}
+
+/** Legacy Phase 5 stub kept so older .psdeck files still open. */
 export interface GridEmbed {
   bookId?: string;
   sheet?: string;
@@ -104,7 +126,7 @@ export interface SigObject extends ObjBase {
   signature: StoredSignature;
 }
 
-export type DeckObject = TextObject | ShapeObject | ImageObject | TableObject | GridObject | SigObject;
+export type DeckObject = TextObject | ShapeObject | ImageObject | TableObject | GridEmbedObject | GridObject | SigObject;
 
 export interface Slide {
   id: string;
@@ -145,8 +167,24 @@ export function sanitizeDeckThread(input: unknown): DeckThread | null {
 
 export interface DeckVersion {
   id: string;
-  name: string;
+  name?: string;
   at: number;
+  author?: string;
+  deckHash?: string;
+  snapshot?: Deck;
+}
+
+export type SignMethod = "wallet" | "passkey";
+
+export interface DeckSignature {
+  id: string;
+  signer: string;
+  name?: string;
+  method: SignMethod;
+  timestamp: number;
+  contentHash: string;
+  signature: string;
+  purpose: string;
 }
 
 export interface DeckShare {
@@ -164,6 +202,7 @@ export interface Deck {
   comments?: DeckComment[];
   threads?: DeckThread[];
   versions?: DeckVersion[];
+  signatures?: DeckSignature[];
   contentCid?: string;
   share?: DeckShare;
 }
@@ -350,6 +389,16 @@ export function objectText(obj: DeckObject): TextDoc | undefined {
   return undefined;
 }
 
+export function isGridEmbed(obj: DeckObject): obj is GridEmbedObject {
+  return obj.type === "grid-embed";
+}
+
+/** Snapshot table used by the editor, present mode, and pptx/pdf export. */
+export function gridEmbedTable(obj: DeckObject): { headers: string[]; rows: string[][] } | null {
+  if (obj.type === "grid-embed") return { headers: obj.snapshot.headers, rows: obj.snapshot.rows };
+  return null;
+}
+
 export function findSlide(deck: Deck, id: string): Slide | undefined {
   return deck.slides.find((slide) => slide.id === id);
 }
@@ -392,6 +441,13 @@ function validObject(value: unknown): value is DeckObject {
     return Object.values(value.cells).every(isTextDoc);
   }
   if (value.type === "grid") return isRecord(value.embed);
+  if (value.type === "grid-embed") {
+    if (!isRecord(value.source) || typeof value.source.sheet !== "string" || typeof value.source.range !== "string") return false;
+    if (!isRecord(value.snapshot) || !Array.isArray(value.snapshot.headers) || !Array.isArray(value.snapshot.rows)) return false;
+    if (typeof value.snapshot.updatedAt !== "number") return false;
+    if (value.mode !== "live" && value.mode !== "snapshot") return false;
+    return true;
+  }
   if (value.type === "sig") return isRecord(value.signature);
   return false;
 }
@@ -425,6 +481,7 @@ export function validateDeck(value: unknown): { ok: true; deck: Deck } | { ok: f
   if (value.comments != null && !Array.isArray(value.comments)) return { ok: false, error: "Invalid comments" };
   if (value.threads != null && !Array.isArray(value.threads)) return { ok: false, error: "Invalid threads" };
   if (value.versions != null && !Array.isArray(value.versions)) return { ok: false, error: "Invalid versions" };
+  if (value.signatures != null && !Array.isArray(value.signatures)) return { ok: false, error: "Invalid signatures" };
   if (value.contentCid != null && typeof value.contentCid !== "string") return { ok: false, error: "Invalid contentCid" };
   if (value.share != null && !isRecord(value.share)) return { ok: false, error: "Invalid share" };
   return { ok: true, deck: value as unknown as Deck };

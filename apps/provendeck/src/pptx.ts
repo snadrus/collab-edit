@@ -10,6 +10,7 @@ import {
   type ShapeKind,
   type ShapeObject,
   type Slide,
+  type GridEmbedObject,
   type TableObject,
   type TextDoc,
   type TextObject,
@@ -870,6 +871,23 @@ function picXml(obj: ImageObject, id: number, embed: string): string {
   return `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="${xmlEsc(obj.id)}" descr="${xmlEsc(obj.alt)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${embed}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrmXml(obj)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
 }
 
+function embedTable(obj: GridEmbedObject): TableObject {
+  const headers = obj.snapshot.headers;
+  const body = obj.snapshot.rows;
+  const cols = Math.max(1, headers.length || body[0]?.length || 1);
+  const rows = Math.max(1, (headers.length ? 1 : 0) + body.length);
+  const cells: Record<string, ReturnType<typeof emptyText>> = {};
+  headers.forEach((header, c) => {
+    cells[cellKey(0, c)] = emptyText(header);
+  });
+  body.forEach((row, r) => {
+    row.forEach((cell, c) => {
+      cells[cellKey(headers.length ? r + 1 : r, c)] = emptyText(cell);
+    });
+  });
+  return { type: "table", id: obj.id, x: obj.x, y: obj.y, w: obj.w, h: obj.h, z: obj.z, rows, cols, cells };
+}
+
 function tableXml(obj: TableObject, id: number, theme: DeckTheme): string {
   const colW = Math.max(1, Math.round(pxEmu(obj.w) / obj.cols));
   const rowH = Math.max(1, Math.round(pxEmu(obj.h) / obj.rows));
@@ -901,6 +919,7 @@ function slideXml(slide: Slide, theme: DeckTheme, embeds: Map<string, string>, b
     if (obj.type === "text" || obj.type === "shape") parts.push(spXml(obj, nid++, theme));
     else if (obj.type === "image") parts.push(picXml(obj, nid++, embeds.get(obj.id) || "rIdImg"));
     else if (obj.type === "table") parts.push(tableXml(obj, nid++, theme));
+    else if (obj.type === "grid-embed") parts.push(tableXml(embedTable(obj), nid++, theme));
   }
   const show = slide.hidden ? ' show="0"' : "";
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
