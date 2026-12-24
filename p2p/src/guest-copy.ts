@@ -7,7 +7,17 @@
 
 import { DECK_EXT, GRID_EXT, PEN_EXT } from "./folder-save.ts";
 
-export type CopyKind = "doc" | "book" | "deck";
+export type CopyKind = "doc" | "book" | "deck" | "pdf";
+
+/** Filename suffix for a guest copy. Existing Pen / Grid / Deck extensions stay unchanged. */
+export const PDF_COPY_EXT = ".pdf";
+
+export function copyExt(kind: CopyKind): string {
+  if (kind === "doc") return PEN_EXT;
+  if (kind === "deck") return DECK_EXT;
+  if (kind === "pdf") return PDF_COPY_EXT;
+  return GRID_EXT;
+}
 
 export interface CopyOrigin {
   /** Room key of the original document, e.g. "doc:abc123". */
@@ -57,8 +67,9 @@ function copyState(kind: CopyKind): CopyState | null {
     __editor?: { copyState?: () => CopyState };
     __sheet?: { copyState?: () => CopyState };
     __deck?: { copyState?: () => CopyState };
+    __pdf?: { copyState?: () => CopyState };
   };
-  const api = kind === "doc" ? w.__editor : kind === "book" ? w.__sheet : w.__deck;
+  const api = kind === "doc" ? w.__editor : kind === "book" ? w.__sheet : kind === "pdf" ? w.__pdf : w.__deck;
   try {
     return api?.copyState?.() ?? null;
   } catch {
@@ -112,7 +123,7 @@ export const COPIES_DIR = "/Copies";
 
 export function queueCopy(kind: CopyKind, id: string, content: string, title: string): string {
   const dir = COPIES_DIR;
-  const ext = kind === "doc" ? PEN_EXT : kind === "deck" ? DECK_EXT : GRID_EXT;
+  const ext = copyExt(kind);
   const name = copyTitle(title).replace(/[\\/:*?"<>|]+/g, " ").trim() + ext;
   const path = `${dir}/${name}`;
   let ops: Record<string, unknown>[] = [];
@@ -137,7 +148,7 @@ export interface GuestCopyHooks {
   ownerOnline: () => boolean;
   ownerName: () => string;
   sendToOwner: (body: unknown) => void;
-  /** ProvenDeck guests are read-only while the owner is away, so the offer is timed from owner-away, not unsaved edits. */
+  /** ProvenDeck and ProvenSign guests are read-only while the owner is away, so the offer is timed from owner-away, not unsaved edits. */
   offerWhenAway?: boolean;
 }
 
@@ -150,10 +161,25 @@ function hostStorageMounted(): boolean {
   }
 }
 
+function pdfBytesFromCopy(content: string): Uint8Array | null {
+  try {
+    const parsed = JSON.parse(content) as { file?: unknown; base?: unknown };
+    const b64 = typeof parsed.file === "string" && parsed.file ? parsed.file : typeof parsed.base === "string" ? parsed.base : "";
+    if (!b64) return null;
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  } catch {
+    return null;
+  }
+}
+
 function downloadCopy(content: string, title: string, kind: CopyKind): void {
-  const ext = kind === "doc" ? PEN_EXT : kind === "deck" ? DECK_EXT : GRID_EXT;
+  const ext = copyExt(kind);
   const name = copyTitle(title).replace(/[\\/:*?"<>|]+/g, " ").trim() + ext;
-  const blob = new Blob([content], { type: "application/json" });
+  const pdf = kind === "pdf" ? pdfBytesFromCopy(content) : null;
+  const blob = pdf ? new Blob([pdf as BlobPart], { type: "application/pdf" }) : new Blob([content], { type: "application/json" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
   link.download = name;
@@ -184,7 +210,7 @@ export function installGuestCopy(h: GuestCopyHooks): { ownerBack: () => void; ac
     const save = document.createElement("button");
     save.type = "button";
     save.id = "p2p-copy-save";
-    save.textContent = h.kind === "deck" ? "Save a copy to My Folders (/Copies)" : "Save a copy";
+    save.textContent = h.kind === "deck" || h.kind === "pdf" ? "Save a copy to My Folders (/Copies)" : "Save a copy";
     const later = document.createElement("button");
     later.type = "button";
     later.id = "p2p-copy-later";

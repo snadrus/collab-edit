@@ -116,6 +116,13 @@ function deckIdFromPath(): string {
   return match ? match[1] : "";
 }
 
+function pdfIdFromPath(): string {
+  const spa = new URLSearchParams(location.search).get("spa") || "";
+  const path = spa || location.pathname;
+  const match = path.match(/\/(?:provensign|pdf)\/d\/([A-Za-z0-9_-]+)/) || path.match(/^\/d\/([A-Za-z0-9_-]+)/);
+  return match ? match[1] : "";
+}
+
 function injectHelloToken(data: string): string {
   try {
     const msg = JSON.parse(data) as Record<string, unknown>;
@@ -487,6 +494,16 @@ async function openPrivateDeckLink(): Promise<void> {
   if (!opened) return;
   (window as unknown as { __p2pPrivateDeck?: { deck: Deck; title: string } }).__p2pPrivateDeck = opened;
   window.dispatchEvent(new CustomEvent("provendeck-private"));
+}
+
+async function openPrivatePdfLink(): Promise<void> {
+  if (!splitPrivateFragment(location.hash).fp) return;
+  if (pdfIdFromPath()) return;
+  const bytes = await readPrivateVersion().catch(() => null);
+  if (!bytes || bytes.length < 5) return;
+  const name = new URLSearchParams(location.search).get("name") || "Private PDF";
+  (window as unknown as { __p2pPrivatePdf?: { bytes: Uint8Array; title: string } }).__p2pPrivatePdf = { bytes, title: name };
+  window.dispatchEvent(new CustomEvent("provensign-private"));
 }
 
 async function readSavedVersion(): Promise<Record<string, unknown> | null> {
@@ -1190,6 +1207,11 @@ async function hostPdf(sock: AppSocket, wire: Wire, id: string): Promise<void> {
       wire.send(from, { k: "owner" });
       return;
     }
+    if (rec.k === "copy" && pdfSession) {
+      if (receiveCopy("pdf", id, rec, pdfSession.rev)) noticeCopy(String(rec.from || "A participant"));
+      wire.send(from, { k: "copy-ack" });
+      return;
+    }
     if (rec.k === "owner" || !pdfSession) return;
     let remote = remotes.get(from);
     if (!remote) {
@@ -1215,6 +1237,17 @@ function joinPdf(sock: AppSocket, wire: Wire, id: string): void {
   const queue: string[] = [];
   let hello = "";
   let lastOwner: string | null = null;
+  const guestCopy = installGuestCopy({
+    kind: "pdf",
+    id,
+    ownerOnline: () => !!ownerPeer,
+    ownerName: () => "",
+    sendToOwner: (body) => {
+      if (ownerPeer) wire.send(ownerPeer, body);
+    },
+    offerWhenAway: true,
+  });
+  guestSave = () => guestCopy.saveNow();
   const flush = () => {
     if (!ownerPeer) return;
     for (const data of queue.splice(0)) wire.send(ownerPeer, JSON.parse(data) as unknown);
@@ -1258,6 +1291,11 @@ function joinPdf(sock: AppSocket, wire: Wire, id: string): void {
       }
       flush();
       unlock();
+      guestCopy.ownerBack();
+      return;
+    }
+    if (rec?.k === "copy-ack") {
+      guestCopy.acked();
       return;
     }
     if (!rec || rec.k) return;
@@ -2152,6 +2190,7 @@ if ((window as unknown as { __FELARUMI_P2P__?: boolean }).__FELARUMI_P2P__) {
     bar.textContent = DECK_WAIT;
     bar.style.cssText = "position:sticky;top:0;z-index:80;background:#fef7e0;color:#202124;padding:8px 16px;text-align:center";
     document.body.prepend(bar);
+    void openPrivatePdfLink();
   } else if (isDeckPage()) {
     const bar = document.createElement("div");
     bar.id = "p2p-wait";
