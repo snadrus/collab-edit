@@ -15,15 +15,16 @@
       <a class="mark logo" href="/provendeck/" aria-label="ProvenDeck home"><img src="/tredeck.svg" alt=""></a>
       <input id="title" aria-label="Presentation title" value="Untitled presentation" maxlength="200" autocomplete="off">
       <span id="status" class="status" role="status">Saved on this device</span>
+      <span id="offline-chip" class="offline-chip" data-testid="offline-chip" role="status" aria-live="polite" hidden>Offline — changes queued locally</span>
       <div id="avatars" class="avatars" aria-label="People here"></div>
       <button type="button" id="gold-stamp" class="gold-stamp" hidden>Verified</button>
-      <button type="button" id="history-btn" class="tool-text">History</button>
-      <button type="button" id="sign-btn" class="tool-text">Sign</button>
-      <button type="button" id="comments-btn" class="tool-text">Comments</button>
-      <button type="button" id="share" class="share">Share</button>
+      <button type="button" id="history-btn" class="tool-text" aria-haspopup="dialog">History</button>
+      <button type="button" id="sign-btn" class="tool-text" aria-haspopup="dialog">Sign</button>
+      <button type="button" id="comments-btn" class="tool-text" aria-haspopup="dialog">Comments</button>
+      <button type="button" id="share" class="share" aria-haspopup="dialog">Share</button>
       <button type="button" id="present" class="present">Present</button>
     </header>
-    <div id="role-banner" hidden></div>
+    <div id="role-banner" hidden role="status"></div>
 
     <div class="toolbar" id="toolbar" role="toolbar" aria-label="Presentation tools">
       <button type="button" class="tool-text" id="new-slide">New slide</button>
@@ -86,9 +87,9 @@
       </div>
       <button type="button" class="tool-text" id="download" hidden>Download</button>
       <button type="button" class="tool-text" id="upload" hidden>Open</button>
-      <input id="file-image" type="file" accept="image/*" hidden>
-      <input id="file-deck" type="file" accept=".psdeck,application/json" hidden>
-      <input id="file-pptx" type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden>
+      <input id="file-image" type="file" accept="image/*" hidden aria-label="Insert image">
+      <input id="file-deck" type="file" accept=".psdeck,application/json" hidden aria-label="Import presentation">
+      <input id="file-pptx" type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden aria-label="Import PowerPoint">
       <button type="button" class="tool-text phone-only" id="overflow-btn" aria-haspopup="true" aria-expanded="false" aria-label="More tools">More</button>
     </div>
 
@@ -99,7 +100,7 @@
     </div>
 
     <div id="workspace">
-      <aside id="filmstrip" aria-label="Slides"></aside>
+      <aside id="filmstrip" role="listbox" aria-label="Slides" tabindex="0"></aside>
       <main id="stage">
         <div id="canvas-wrap">
           <div id="canvas" role="application" aria-label="Slide canvas" tabindex="0"></div>
@@ -107,13 +108,13 @@
         <label class="notes-label" for="notes">Speaker notes</label>
         <textarea id="notes" aria-label="Speaker notes" placeholder="Click to add speaker notes"></textarea>
       </main>
-      <aside id="history" hidden aria-label="Version History">
+      <aside id="history" hidden role="dialog" aria-modal="true" aria-label="Version History">
         <h2>Version History</h2>
         <button type="button" id="name-version">Name this version</button>
         <div id="history-list"></div>
         <button type="button" id="history-close">Close</button>
       </aside>
-      <aside id="comments" hidden aria-label="Comments">
+      <aside id="comments" hidden role="dialog" aria-modal="true" aria-label="Comments">
         <h2>Comments</h2>
         <div id="comment-list"></div>
         <form id="comment-form">
@@ -150,7 +151,7 @@
     </div>
   </div>
 
-  <div id="overflow-pop" class="sheet" hidden role="dialog" aria-label="More tools">
+  <div id="overflow-pop" class="sheet" hidden role="dialog" aria-modal="true" aria-label="More tools">
     <button type="button" data-overflow="insert">Insert</button>
     <button type="button" data-overflow="layout">Layout</button>
     <button type="button" data-overflow="arrange">Arrange</button>
@@ -184,7 +185,7 @@
         <button type="button" id="present-end">End Presentation</button>
       </div>
       <div id="present-stage">
-        <div id="present-canvas" class="present-canvas"></div>
+        <div id="present-canvas" class="present-canvas" role="img" aria-label="Current slide"></div>
       </div>
     </div>
 
@@ -245,13 +246,13 @@
       </div>
     </div>
 
-    <div id="phone-remote" hidden>
+    <div id="phone-remote" hidden role="region" aria-label="Presenter Phone Remote">
       <div id="remote-pin-banner" class="pin-banner" hidden></div>
       <div id="remote-counter">1 / 1</div>
       <div id="remote-timer">00:00</div>
       <div class="remote-nav">
-        <button type="button" id="remote-prev">Previous</button>
-        <button type="button" id="remote-next">Next</button>
+        <button type="button" id="remote-prev" aria-label="Previous slide">Previous</button>
+        <button type="button" id="remote-next" aria-label="Next slide">Next</button>
       </div>
       <h2>Speaker notes</h2>
       <div id="remote-notes"></div>
@@ -270,7 +271,7 @@
     </div>
   </div>
 
-  <div id="pdf-dialog" hidden role="dialog" aria-label="Download PDF">
+  <div id="pdf-dialog" hidden role="dialog" aria-modal="true" aria-label="Download PDF">
     <div class="card">
       <h2>Download .pdf</h2>
       <label class="check"><input id="pdf-notes" type="checkbox"> Include speaker notes</label>
@@ -279,10 +280,10 @@
     </div>
   </div>
 
-  <div id="comment-sheet" class="sheet comment-sheet" hidden role="dialog" aria-label="Comments"></div>
-  <div id="history-sheet" class="sheet history-sheet" hidden role="dialog" aria-label="Version History"></div>
+  <div id="comment-sheet" class="sheet comment-sheet" hidden role="dialog" aria-modal="true" aria-label="Comments"></div>
+  <div id="history-sheet" class="sheet history-sheet" hidden role="dialog" aria-modal="true" aria-label="Version History"></div>
 
-  <div id="grid-dialog" hidden role="dialog" aria-label="Insert ProvenGrid table">
+  <div id="grid-dialog" hidden role="dialog" aria-modal="true" aria-label="Insert ProvenGrid table">
     <div class="card">
       <h2>Insert ProvenGrid table</h2>
       <p class="hint">Choose a workbook from My Folders, then a sheet and range.</p>
@@ -301,7 +302,7 @@
     </div>
   </div>
 
-  <div id="sign-dialog" hidden role="dialog" aria-label="Sign this deck">
+  <div id="sign-dialog" hidden role="dialog" aria-modal="true" aria-label="Sign this deck">
     <div class="card">
       <h2>Sign this deck</h2>
       <p id="sign-purpose">Sign this deck snapshot to prove authorship and integrity</p>
@@ -312,7 +313,7 @@
     </div>
   </div>
 
-  <div id="verify-dialog" hidden role="dialog" aria-label="Signature verification">
+  <div id="verify-dialog" hidden role="dialog" aria-modal="true" aria-label="Signature verification">
     <div class="card">
       <h2>Signature verification</h2>
       <div id="verify-list"></div>
@@ -326,7 +327,7 @@
     <button type="button" id="preview-close">Close preview</button>
   </div>
 
-  <div id="share-dialog" hidden role="dialog" aria-label="Share">
+  <div id="share-dialog" hidden role="dialog" aria-modal="true" aria-label="Share">
     <div class="card">
       <h2>Share</h2>
       <button type="button" id="copy-link">🔗 Copy Link</button>
@@ -335,7 +336,7 @@
     </div>
   </div>
 
-  <div id="text-sheet" class="sheet text-sheet" hidden role="dialog" aria-label="Edit text">
+  <div id="text-sheet" class="sheet text-sheet" hidden role="dialog" aria-modal="true" aria-label="Edit text">
     <label for="text-sheet-input">Text</label>
     <textarea id="text-sheet-input" rows="4"></textarea>
     <button type="button" id="text-sheet-done">Done</button>

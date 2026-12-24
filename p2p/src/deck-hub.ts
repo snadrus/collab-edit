@@ -537,9 +537,18 @@ export class DeckSession {
     const deck = cloneDeck(this.server.deck);
     deck.title = this.title;
     if (this.threads.length) deck.threads = this.threads;
+    if (guest) {
+      delete deck.share;
+      delete (deck as { tokens?: unknown }).tokens;
+    }
     const payload: Record<string, unknown> = { kind: "feladeck-p2p", title: this.title, deck };
     if (!guest) payload.tokens = this.tokens;
     return JSON.stringify(payload);
+  }
+
+  /** Standalone guest copy: current deck with owner share and role tokens removed. */
+  guestCopyJson(): string {
+    return this.exportJson(true);
   }
 
   guestRecord(): DeckRecord {

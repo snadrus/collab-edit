@@ -84,6 +84,10 @@ test("phone: no horizontal overflow, filmstrip, bottom sheet edits text", async 
   const film = await page.locator("#filmstrip").boundingBox();
   expect(film).toBeTruthy();
   expect(film!.width).toBeLessThanOrEqual(390);
+  const canvasBox = await page.locator("#canvas").boundingBox();
+  expect(canvasBox).toBeTruthy();
+  expect(canvasBox!.x).toBeGreaterThanOrEqual(0);
+  expect(canvasBox!.x + canvasBox!.width).toBeLessThanOrEqual(390);
 
   await page.locator("#filmstrip .thumb").first().click();
   const title = page.locator('[data-placeholder="title"]');

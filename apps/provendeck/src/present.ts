@@ -608,6 +608,11 @@ export function mountPresent(host: PresentHost): PresentApi {
       if ((event.target as HTMLElement).closest("input, textarea, [contenteditable=true]")) return;
       if (event.key === "Escape") {
         event.preventDefault();
+        const remoteQa = $("#remote-qa");
+        if (remoteQa && !remoteQa.hidden) {
+          remoteQa.hidden = true;
+          return;
+        }
         if (blank) {
           blank = null;
           paint();
@@ -617,10 +622,10 @@ export function mountPresent(host: PresentHost): PresentApi {
         return;
       }
       if (!presenting) return;
-      if (event.key === "ArrowRight" || event.key === " " || event.key === "PageDown") {
+      if (event.key === "ArrowRight" || event.key === "ArrowDown" || event.key === " " || event.key === "PageDown") {
         event.preventDefault();
         go(1);
-      } else if (event.key === "ArrowLeft" || event.key === "PageUp") {
+      } else if (event.key === "ArrowLeft" || event.key === "ArrowUp" || event.key === "PageUp") {
         event.preventDefault();
         go(-1);
       } else if (event.key === "b" || event.key === "B") {
