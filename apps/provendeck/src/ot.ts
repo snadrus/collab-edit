@@ -3,7 +3,11 @@ import { type Delta, isNoop, transform as transformDelta } from "../../../src/sh
 import {
   type Deck,
   type DeckObject,
+  type DeckSignature,
   type DeckTheme,
+  type DeckVersion,
+  type GridSnapshot,
+  type GridSource,
   type Layout,
   type Slide,
   type TextDoc,
@@ -47,6 +51,10 @@ export type ObjPatch = {
   text?: TextDoc;
   placeholder?: string | null;
   shape?: string;
+  source?: GridSource;
+  snapshot?: GridSnapshot;
+  mode?: "live" | "snapshot";
+  embed?: Record<string, unknown>;
 };
 
 export type ThemePatch = Partial<DeckTheme>;
@@ -62,7 +70,9 @@ export type DeckOp =
   | { t: "obj:zorder"; slideId: string; objId: string; z: number }
   | { t: "text:op"; slideId: string; target: TextTarget; delta: Delta; sid: string }
   | { t: "theme:update"; patch: ThemePatch }
-  | { t: "version:name"; id: string; name: string; at: number; remove?: boolean };
+  | { t: "version:name"; id: string; name: string; at: number; author?: string; deckHash?: string; snapshot?: Deck; remove?: boolean }
+  | { t: "version:restore"; id: string; snapshot: Deck; versions: DeckVersion[] }
+  | { t: "sig:add"; signature: DeckSignature };
 
 export interface DeckDelta {
   ops: DeckOp[];
@@ -213,10 +223,40 @@ export function applyOp(deck: Deck, op: DeckOp): Deck {
       return next;
     }
     const i = versions.findIndex((item) => item.id === op.id);
-    const row = { id: op.id, name: op.name, at: op.at };
+    const prev = i >= 0 ? versions[i] : undefined;
+    const row: DeckVersion = {
+      id: op.id,
+      name: op.name,
+      at: op.at,
+      ...(op.author || prev?.author ? { author: op.author || prev?.author } : {}),
+      ...(op.deckHash || prev?.deckHash ? { deckHash: op.deckHash || prev?.deckHash } : {}),
+      ...(op.snapshot || prev?.snapshot ? { snapshot: clone(op.snapshot || prev!.snapshot!) } : {}),
+    };
     if (i >= 0) versions[i] = row;
     else versions.push(row);
     next.versions = versions;
+    return next;
+  }
+  if (op.t === "version:restore") {
+    const signatures = next.signatures;
+    const restored = clone(op.snapshot);
+    next.title = restored.title;
+    next.size = restored.size;
+    next.theme = restored.theme;
+    next.slides = restored.slides;
+    if (restored.comments) next.comments = restored.comments;
+    else delete next.comments;
+    if (restored.threads) next.threads = restored.threads;
+    else delete next.threads;
+    next.versions = clone(op.versions);
+    if (signatures) next.signatures = signatures;
+    else delete next.signatures;
+    return next;
+  }
+  if (op.t === "sig:add") {
+    const signatures = next.signatures ? [...next.signatures] : [];
+    if (!signatures.some((item) => item.id === op.signature.id)) signatures.push(clone(op.signature));
+    next.signatures = signatures;
     return next;
   }
   return next;
@@ -372,6 +412,14 @@ function transformOne(applied: DeckOp, ours: DeckOp, weWin: boolean): DeckOp[] {
     if (applied.t === "version:name" && applied.id === ours.id) return weWin ? [ours] : [];
     return [ours];
   }
+  if (ours.t === "version:restore") {
+    if (applied.t === "version:restore") return weWin ? [ours] : [];
+    return [ours];
+  }
+  if (ours.t === "sig:add") {
+    if (applied.t === "sig:add" && applied.signature.id === ours.signature.id) return weWin ? [ours] : [];
+    return [ours];
+  }
   return [ours];
 }
 
@@ -469,7 +517,26 @@ export function invertOp(deck: Deck, op: DeckOp): DeckOp[] {
   if (op.t === "version:name") {
     const prev = deck.versions?.find((item) => item.id === op.id);
     if (!prev) return [{ t: "version:name", id: op.id, name: "", at: op.at, remove: true }];
-    return [{ t: "version:name", id: prev.id, name: prev.name, at: prev.at }];
+    return [{
+      t: "version:name",
+      id: prev.id,
+      name: prev.name || "",
+      at: prev.at,
+      ...(prev.author ? { author: prev.author } : {}),
+      ...(prev.deckHash ? { deckHash: prev.deckHash } : {}),
+      ...(prev.snapshot ? { snapshot: clone(prev.snapshot) } : {}),
+    }];
+  }
+  if (op.t === "version:restore") {
+    return [{
+      t: "version:restore",
+      id: op.id,
+      snapshot: clone({ ...deck, versions: undefined, signatures: undefined }),
+      versions: clone(deck.versions || []),
+    }];
+  }
+  if (op.t === "sig:add") {
+    return [];
   }
   return [];
 }

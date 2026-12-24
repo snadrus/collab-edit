@@ -156,6 +156,25 @@ export function mountPresent(host: PresentHost): PresentApi {
           table.append(tr);
         }
         el.append(table);
+      } else if (obj.type === "grid-embed") {
+        const table = document.createElement("table");
+        const head = document.createElement("tr");
+        for (const header of obj.snapshot.headers) {
+          const th = document.createElement("th");
+          th.textContent = header;
+          head.append(th);
+        }
+        table.append(head);
+        for (const row of obj.snapshot.rows) {
+          const tr = document.createElement("tr");
+          for (const cell of row) {
+            const td = document.createElement("td");
+            td.textContent = cell;
+            tr.append(td);
+          }
+          table.append(tr);
+        }
+        el.append(table);
       }
       root.append(el);
     }

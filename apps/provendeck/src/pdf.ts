@@ -284,6 +284,26 @@ async function drawObject(deck: Deck, obj: DeckObject, cmds: string[], pageH: nu
     if (plain) drawText(cmds, plain, x, y, w, h, (obj.size || 22) * PX, obj.color || deck.theme.color, pageH);
     return;
   }
+  if (obj.type === "grid-embed") {
+    const headers = obj.snapshot.headers;
+    const body = obj.snapshot.rows;
+    const rows = Math.max(1, (headers.length ? 1 : 0) + body.length);
+    const cols = Math.max(1, headers.length || body[0]?.length || 1);
+    const cw = w / cols;
+    const rh = h / rows;
+    cmds.push("0.85 0.86 0.88 RG", "0.8 w");
+    const grid = [headers, ...body];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const cx = x + c * cw;
+        const cy = pageH - y - (r + 1) * rh;
+        cmds.push(`${cx.toFixed(2)} ${cy.toFixed(2)} ${cw.toFixed(2)} ${rh.toFixed(2)} re S`);
+        const cell = grid[r]?.[c] || "";
+        if (cell) drawText(cmds, cell, cx, y + r * rh, cw, rh, 11, deck.theme.color, pageH);
+      }
+    }
+    return;
+  }
   if (obj.type === "table") {
     const rows = obj.rows;
     const cols = obj.cols;

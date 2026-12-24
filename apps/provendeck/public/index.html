@@ -16,6 +16,9 @@
       <input id="title" aria-label="Presentation title" value="Untitled presentation" maxlength="200" autocomplete="off">
       <span id="status" class="status" role="status">Saved on this device</span>
       <div id="avatars" class="avatars" aria-label="People here"></div>
+      <button type="button" id="gold-stamp" class="gold-stamp" hidden>Verified</button>
+      <button type="button" id="history-btn" class="tool-text">History</button>
+      <button type="button" id="sign-btn" class="tool-text">Sign</button>
       <button type="button" id="comments-btn" class="tool-text">Comments</button>
       <button type="button" id="share" class="share">Share</button>
       <button type="button" id="present" class="present">Present</button>
@@ -43,6 +46,7 @@
           <button type="button" data-insert="line">Line</button>
           <button type="button" data-insert="image">Image from computer</button>
           <button type="button" data-insert="table">Table</button>
+          <button type="button" data-insert="grid">Insert ProvenGrid table</button>
         </div>
       </div>
       <div class="menu" id="arrange-menu">
@@ -103,6 +107,12 @@
         <label class="notes-label" for="notes">Speaker notes</label>
         <textarea id="notes" aria-label="Speaker notes" placeholder="Click to add speaker notes"></textarea>
       </main>
+      <aside id="history" hidden aria-label="Version History">
+        <h2>Version History</h2>
+        <button type="button" id="name-version">Name this version</button>
+        <div id="history-list"></div>
+        <button type="button" id="history-close">Close</button>
+      </aside>
       <aside id="comments" hidden aria-label="Comments">
         <h2>Comments</h2>
         <div id="comment-list"></div>
@@ -146,6 +156,8 @@
     <button type="button" data-overflow="arrange">Arrange</button>
     <button type="button" data-overflow="new">New slide</button>
     <button type="button" data-overflow="file">File</button>
+    <button type="button" data-overflow="history">Version History</button>
+    <button type="button" data-overflow="sign">Sign</button>
     <button type="button" data-overflow="present">Present</button>
     <button type="button" id="overflow-close">Close</button>
   </div>
@@ -268,6 +280,51 @@
   </div>
 
   <div id="comment-sheet" class="sheet comment-sheet" hidden role="dialog" aria-label="Comments"></div>
+  <div id="history-sheet" class="sheet history-sheet" hidden role="dialog" aria-label="Version History"></div>
+
+  <div id="grid-dialog" hidden role="dialog" aria-label="Insert ProvenGrid table">
+    <div class="card">
+      <h2>Insert ProvenGrid table</h2>
+      <p class="hint">Choose a workbook from My Folders, then a sheet and range.</p>
+      <label>Workbook
+        <select id="grid-book" aria-label="ProvenGrid workbook"></select>
+      </label>
+      <label>Sheet
+        <select id="grid-sheet" aria-label="Sheet"></select>
+      </label>
+      <label>Range
+        <input id="grid-range" value="A1:B4" aria-label="Range">
+      </label>
+      <p id="grid-empty" class="hint" hidden>No ProvenGrid workbooks in My Folders yet.</p>
+      <button type="button" id="grid-insert">Insert</button>
+      <button type="button" id="grid-close">Cancel</button>
+    </div>
+  </div>
+
+  <div id="sign-dialog" hidden role="dialog" aria-label="Sign this deck">
+    <div class="card">
+      <h2>Sign this deck</h2>
+      <p id="sign-purpose">Sign this deck snapshot to prove authorship and integrity</p>
+      <p id="sign-cost">Free — off-chain signature, no gas or transaction</p>
+      <button type="button" id="sign-wallet">Sign with Wallet</button>
+      <button type="button" id="sign-passkey">Sign with Passkey</button>
+      <button type="button" id="sign-close">Cancel</button>
+    </div>
+  </div>
+
+  <div id="verify-dialog" hidden role="dialog" aria-label="Signature verification">
+    <div class="card">
+      <h2>Signature verification</h2>
+      <div id="verify-list"></div>
+      <button type="button" id="verify-close">Close</button>
+    </div>
+  </div>
+
+  <div id="preview-banner" hidden>
+    <span id="preview-label">Previewing a saved version</span>
+    <button type="button" id="preview-restore">Restore this version</button>
+    <button type="button" id="preview-close">Close preview</button>
+  </div>
 
   <div id="share-dialog" hidden role="dialog" aria-label="Share">
     <div class="card">
