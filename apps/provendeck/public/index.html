@@ -15,9 +15,12 @@
       <a class="mark logo" href="/provendeck/" aria-label="ProvenDeck home"><img src="/tredeck.svg" alt=""></a>
       <input id="title" aria-label="Presentation title" value="Untitled presentation" maxlength="200" autocomplete="off">
       <span id="status" class="status" role="status">Saved on this device</span>
+      <div id="avatars" class="avatars" aria-label="People here"></div>
+      <button type="button" id="comments-btn" class="tool-text">Comments</button>
       <button type="button" id="share" class="share">Share</button>
       <button type="button" id="present" class="present">Present</button>
     </header>
+    <div id="role-banner" hidden></div>
 
     <div class="toolbar" id="toolbar" role="toolbar" aria-label="Presentation tools">
       <button type="button" class="tool-text" id="new-slide">New slide</button>
@@ -83,6 +86,16 @@
         <label class="notes-label" for="notes">Speaker notes</label>
         <textarea id="notes" aria-label="Speaker notes" placeholder="Click to add speaker notes"></textarea>
       </main>
+      <aside id="comments" hidden aria-label="Comments">
+        <h2>Comments</h2>
+        <div id="comment-list"></div>
+        <form id="comment-form">
+          <label for="comment-input">Comment</label>
+          <textarea id="comment-input" rows="3" maxlength="2000"></textarea>
+          <div id="mention-pop" hidden></div>
+          <button type="submit">Comment</button>
+        </form>
+      </aside>
       <aside id="props" aria-label="Properties">
         <h2>Properties</h2>
         <label>Fill <input id="prop-fill" type="color" value="#fbbc04"></label>
@@ -116,6 +129,17 @@
     <button type="button" data-overflow="arrange">Arrange</button>
     <button type="button" data-overflow="new">New slide</button>
     <button type="button" id="overflow-close">Close</button>
+  </div>
+
+  <div id="comment-sheet" class="sheet comment-sheet" hidden role="dialog" aria-label="Comments"></div>
+
+  <div id="share-dialog" hidden role="dialog" aria-label="Share">
+    <div class="card">
+      <h2>Share</h2>
+      <button type="button" id="copy-link">🔗 Copy Link</button>
+      <div id="role-links"></div>
+      <button type="button" id="share-close">Close</button>
+    </div>
   </div>
 
   <div id="text-sheet" class="sheet text-sheet" hidden role="dialog" aria-label="Edit text">

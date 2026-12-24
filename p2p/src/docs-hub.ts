@@ -6,6 +6,7 @@ import { ServerDoc } from "../../src/shared/engine.ts";
 import { applyAnchor, signatureGate } from "../../src/shared/sign.ts";
 import { DEFAULT_PAGE, type PageSpec } from "../../src/shared/page.ts";
 import { type Reply, type Thread, sanitizeThread, validId } from "../../src/shared/threads.ts";
+import { type Role, type ShareTokens, ensureTokens, normalizeRole, permitsRole, rejectReason, roleForToken } from "./roles.ts";
 
 export interface HubSocket {
   send(data: string): void;
@@ -22,6 +23,7 @@ export interface DocConn {
   addr?: string;
   /** The host's own tab. Only the owner resolves comments. */
   owner?: boolean;
+  role: Role;
 }
 
 export interface DocRecord {
@@ -31,6 +33,8 @@ export interface DocRecord {
   page: PageSpec;
   contentCid?: string;
   threads?: Thread[];
+  tokens?: ShareTokens;
+  access?: Role;
 }
 
 export class DocSession {
@@ -46,6 +50,8 @@ export class DocSession {
   /** Document at logBase, so a preview can replay the ops kept in this session. */
   baseSnap: Snapshot;
   save: ((record: DocRecord) => void) | null = null;
+  tokens: ShareTokens;
+  access: Role = "edit";
 
   constructor(id: string, record?: DocRecord | null) {
     this.id = id;
@@ -64,6 +70,8 @@ export class DocSession {
     }
     this.locked = !!this.contentCid || docIsSigned(this.server.doc);
     this.baseSnap = snapshotDoc(this.server.doc);
+    this.tokens = ensureTokens(record?.tokens);
+    this.access = normalizeRole(record?.access);
   }
 
   static create(id: string, record?: DocRecord | null, save?: (record: DocRecord) => void): DocSession {
@@ -78,6 +86,8 @@ export class DocSession {
     const addr = typeof hello.addr === "string" && /^0x[0-9a-f]{40}$/i.test(hello.addr) ? hello.addr.toLowerCase() : undefined;
     // A reconnect (owner reload, network blip) keeps the person's color; otherwise their stable one.
     const others = this.conns.filter((item) => item.sid !== sid).map((item) => item.color);
+    const token = typeof hello.token === "string" ? hello.token : typeof hello.share === "string" ? hello.share : "";
+    const owner = hello.owner === true;
     const conn: DocConn = {
       socket,
       sid,
@@ -85,11 +95,14 @@ export class DocSession {
       color: assignColor(others, (typeof hello.pk === "string" && hello.pk.length < 40 ? hello.pk : "") || addr || sid),
       anchor: 0,
       head: 0,
+      role: owner ? "edit" : roleForToken(this.access, this.tokens, token),
       ...(addr ? { addr } : {}),
+      ...(owner ? { owner: true } : {}),
     };
     this.conns.push(conn);
     const since = typeof hello.since === "number" && Number.isInteger(hello.since) ? hello.since : null;
     this.pushInit(conn, hello.resume === true ? since : null);
+    this.send(conn, { t: "access", role: conn.role });
     this.broadcast({ t: "join", sid, name, color: conn.color, addr: conn.addr }, conn);
     return conn;
   }
@@ -101,6 +114,10 @@ export class DocSession {
 
   handle(conn: DocConn, msg: Record<string, unknown>): void {
     const t = msg.t;
+    if (typeof t === "string" && t !== "hello" && !conn.owner && !permitsRole(conn.role, t)) {
+      this.send(conn, { t: "reject", reqId: msg.reqId ?? null, reason: rejectReason(conn.role), error: rejectReason(conn.role) });
+      return;
+    }
     if (t === "op") this.onOp(conn, msg);
     else if (t === "sel" && typeof msg.anchor === "number" && typeof msg.head === "number") {
       conn.anchor = msg.anchor;
@@ -292,8 +309,9 @@ export class DocSession {
       page: this.page,
       contentCid: this.contentCid,
       locked: this.locked,
-      role: "edit",
+      role: conn.role,
       trashed: false,
+      ...(conn.owner ? { tokens: this.tokens, access: this.access } : {}),
       resume: resume && catchup.length === server.rev - (since ?? 0),
       catchup,
     });
@@ -400,6 +418,8 @@ export class DocSession {
       page: this.page,
       contentCid: this.contentCid,
       threads: [...this.threads.values()],
+      tokens: this.tokens,
+      access: this.access,
     });
   }
 

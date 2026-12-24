@@ -1,4 +1,5 @@
 import { type Snapshot, restoreDoc, snapshotDoc } from "../../../src/shared/doc.ts";
+import { type Thread, sanitizeThread } from "../../../packages/core/src/threads.ts";
 
 /** ProvenPen snapshot used as the text document inside boxes, shapes, cells, and notes. */
 export type TextDoc = Snapshot;
@@ -114,6 +115,27 @@ export interface DeckComment {
   author?: string;
 }
 
+/** Comment anchored to a slide, optionally to one object on that slide. */
+export interface CommentAnchor {
+  slide: string;
+  obj?: string;
+}
+
+export interface DeckThread extends Thread {
+  slide: string;
+  obj?: string;
+}
+
+export function sanitizeDeckThread(input: unknown): DeckThread | null {
+  const thread = sanitizeThread(input);
+  if (!thread || !input || typeof input !== "object") return null;
+  const raw = input as Record<string, unknown>;
+  const slide = typeof raw.slide === "string" ? raw.slide.slice(0, 80) : typeof raw.slideId === "string" ? raw.slideId.slice(0, 80) : "";
+  if (!slide) return null;
+  const obj = typeof raw.obj === "string" && raw.obj ? raw.obj.slice(0, 80) : undefined;
+  return { ...thread, slide, ...(obj ? { obj } : {}) };
+}
+
 export interface DeckVersion {
   id: string;
   name: string;
@@ -133,6 +155,7 @@ export interface Deck {
   theme: DeckTheme;
   slides: Slide[];
   comments?: DeckComment[];
+  threads?: DeckThread[];
   versions?: DeckVersion[];
   contentCid?: string;
   share?: DeckShare;
@@ -393,6 +416,7 @@ export function validateDeck(value: unknown): { ok: true; deck: Deck } | { ok: f
   const slideIds = new Set(value.slides.map((slide) => slide.id));
   if (slideIds.size !== value.slides.length) return { ok: false, error: "Duplicate slide ids" };
   if (value.comments != null && !Array.isArray(value.comments)) return { ok: false, error: "Invalid comments" };
+  if (value.threads != null && !Array.isArray(value.threads)) return { ok: false, error: "Invalid threads" };
   if (value.versions != null && !Array.isArray(value.versions)) return { ok: false, error: "Invalid versions" };
   if (value.contentCid != null && typeof value.contentCid !== "string") return { ok: false, error: "Invalid contentCid" };
   if (value.share != null && !isRecord(value.share)) return { ok: false, error: "Invalid share" };

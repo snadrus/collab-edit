@@ -1,6 +1,7 @@
 import { avatarInnerHtml, learnWallet, myWallet, refreshIdentity, resolveDisplayName, selfPerson, showSelfIdentity, watchWallet } from "../../../src/shared/person.ts";
 import { mountOfflineChip } from "../../../src/shared/offline.ts";
 import { hostBase, routePath, shareLink, withKeptQuery } from "../../../p2p/src/host-base.ts";
+import { appendRoleShareRows, liveShareLink, roleTokenFromHash } from "../../../p2p/src/roles.ts";
 import { caretColor, selectionColor } from "../../../packages/core/src/presence.ts";
 import { hexAlpha } from "../../../packages/core/src/palette.ts";
 import { a1ToIndex, applyNumFmt, canonicalNumber, cycleRefAt, displayValue, evaluate, formatSerial, indexToCol, nowSerial, parseTyped, shiftFormula, shiftFormulaCells, shiftFormulaStructure, todaySerial, type GridRead } from "./formula.ts";
@@ -4418,6 +4419,7 @@ function mount(id: string, share: string): void {
     : { index: Math.min(anchor.c, head.c), n: Math.abs(head.c - anchor.c) + 1 };
   let dialogKind: "link" | "note" = "link";
   function openComment(): void {
+    if (role === "view") return;
     composer = { kind: "new", cell: indexToCol(head.c) + (head.r + 1), draft: "" };
     focusComposer = true;
     (document.querySelector("#history") as HTMLElement).hidden = true;
@@ -5586,15 +5588,18 @@ function mount(id: string, share: string): void {
 
   document.querySelector("#share")!.addEventListener("click", () => {
     const card = document.querySelector("#dialog-card") as HTMLElement;
-    card.innerHTML = `<h2>Share</h2><button type="button" id="copy-link">🔗 Copy Link</button><button type="button" id="dlg-close">Close</button>`;
+    card.innerHTML = `<h2>Share</h2><button type="button" id="copy-link">🔗 Copy Link</button><div id="role-links"></div><button type="button" id="dlg-close">Close</button>`;
     (document.querySelector("#dialog") as HTMLElement).hidden = false;
     const btn = card.querySelector("#copy-link") as HTMLButtonElement;
     btn.addEventListener("click", () => {
-      void navigator.clipboard.writeText(shareLink(location.href)).then(() => {
+      void navigator.clipboard.writeText(liveShareLink(shareLink(location.href))).then(() => {
         btn.textContent = "Copied";
         window.setTimeout(() => (btn.textContent = "🔗 Copy Link"), 1500);
       });
     });
+    if ((window as unknown as { __FELARUMI_P2P__?: boolean }).__FELARUMI_P2P__) {
+      appendRoleShareRows(card.querySelector("#role-links") as HTMLElement, shareLink(location.href));
+    }
     card.querySelector("#dlg-close")!.addEventListener("click", () => {
       (document.querySelector("#dialog") as HTMLElement).hidden = true;
     });
@@ -5727,7 +5732,7 @@ function mount(id: string, share: string): void {
     const proto = location.protocol === "https:" ? "wss" : "ws";
     const sock = new WebSocket(`${proto}://${location.host}/ws/sheets?book=${encodeURIComponent(id)}`);
     ws = sock;
-    sock.onopen = () => send({ t: "hello", sid, pk: personKey(sid), name: displayName(), share });
+    sock.onopen = () => send({ t: "hello", sid, pk: personKey(sid), name: displayName(), share, token: roleTokenFromHash() || share || undefined });
     sock.onmessage = (ev) => {
       const msg = JSON.parse(ev.data as string) as Record<string, unknown>;
       if (msg.t === "init") {

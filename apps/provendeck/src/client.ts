@@ -1,5 +1,10 @@
 import { restoreDoc } from "../../../src/shared/doc.ts";
 import { loadRecord, saveRecord } from "../../../p2p/src/idb.ts";
+import { hostBase, routePath, shareLink } from "../../../p2p/src/host-base.ts";
+import { appendRoleShareRows, liveShareLink, roleTokenFromHash } from "../../../p2p/src/roles.ts";
+import { hexAlpha } from "../../../packages/core/src/palette.ts";
+import { DeckClient } from "./sync.ts";
+import type { DeckThread } from "./model.ts";
 import {
   type Deck,
   type DeckObject,
@@ -15,6 +20,7 @@ import {
   makeSlide,
   newId,
   parseDeck,
+  sanitizeDeckThread,
   serializeDeck,
   templateDeck,
   textPlain,
@@ -37,11 +43,53 @@ let undoStack: DeckOp[][] = [];
 let redoStack: DeckOp[][] = [];
 let saveTimer = 0;
 let editing = false;
+let role: "edit" | "comment" | "view" = "edit";
+let live = false;
+let owner = false;
+let selfColor = "#188038";
+let selfName = "Guest";
+let ws: WebSocket | null = null;
+let client: DeckClient | null = null;
+let threads: DeckThread[] = [];
+let remotes: { sid: string; name: string; color: string; slide: string; obj: string | null }[] = [];
+let deckId = "";
+let liveReady = false;
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 
 function phone(): boolean {
   return window.matchMedia("(max-width: 720px)").matches;
+}
+
+function canEdit(): boolean {
+  return role === "edit";
+}
+
+function canComment(): boolean {
+  return role === "edit" || role === "comment";
+}
+
+function displayName(): string {
+  try {
+    return (localStorage.getItem("fifolders:display-name") || "").trim().slice(0, 40) || (owner ? "Owner" : "Guest");
+  } catch {
+    return owner ? "Owner" : "Guest";
+  }
+}
+
+function roomId(): string {
+  const path = routePath();
+  const match = path.match(/^\/d\/([^/]+)\/?$/);
+  return match ? match[1] : "";
+}
+
+function send(msg: unknown): void {
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+}
+
+function sendSel(): void {
+  if (!live) return;
+  send({ t: "sel", slide: slide().id, obj: selectedId });
 }
 
 function slide() {
@@ -62,6 +110,23 @@ function announce(text: string): void {
 
 async function persist(): Promise<void> {
   setStatus("Saving…");
+  const payload = { ...deck, ...(threads.length ? { threads } : {}) };
+  if (live && deckId) {
+    // The owner hub persists the shared file, including role tokens. A guest copy never keeps those tokens.
+    if (!owner) {
+      await saveRecord({
+        key: "deck:" + deckId,
+        kind: "deck",
+        id: deckId,
+        title: deck.title,
+        updated: Date.now(),
+        rev: client?.rev || 0,
+        data: { title: deck.title, rev: client?.rev || 0, deck: payload, threads },
+      });
+    }
+    setStatus(owner ? "Saved on this device" : "Live");
+    return;
+  }
   await saveRecord({
     key: STORE_KEY,
     kind: "deck",
@@ -69,7 +134,7 @@ async function persist(): Promise<void> {
     title: deck.title,
     updated: Date.now(),
     rev: 0,
-    data: deck,
+    data: payload,
   });
   setStatus("Saved on this device");
 }
@@ -79,35 +144,38 @@ function scheduleSave(): void {
   saveTimer = window.setTimeout(() => void persist(), 200);
 }
 
-function commit(ops: DeckOp[], recordUndo = true): void {
-  if (!ops.length) return;
+function commit(ops: DeckOp[], recordUndo = true, redraw = true): void {
+  if (!ops.length || !canEdit()) return;
   if (recordUndo) {
     undoStack.push(invert(deck, ops));
     redoStack = [];
   }
-  deck = apply(deck, ops);
+  if (live && client) {
+    const wire = client.push(ops);
+    deck = client.view();
+    if (wire) send({ t: "op", reqId: wire.reqId, rev: wire.baseRev, ops: wire.delta.ops, delta: wire.delta });
+  } else {
+    deck = apply(deck, ops);
+  }
   if (slideIndex >= deck.slides.length) slideIndex = deck.slides.length - 1;
-  render();
+  if (redraw) render();
   scheduleSave();
 }
 
 function undo(): void {
+  if (!canEdit()) return;
   const ops = undoStack.pop();
   if (!ops) return;
   redoStack.push(invert(deck, ops));
-  deck = apply(deck, ops);
-  if (slideIndex >= deck.slides.length) slideIndex = Math.max(0, deck.slides.length - 1);
-  render();
-  scheduleSave();
+  commit(ops, false);
 }
 
 function redo(): void {
+  if (!canEdit()) return;
   const ops = redoStack.pop();
   if (!ops) return;
   undoStack.push(invert(deck, ops));
-  deck = apply(deck, ops);
-  render();
-  scheduleSave();
+  commit(ops, false);
 }
 
 function maxZ(): number {
@@ -133,16 +201,16 @@ function objText(obj: DeckObject): string {
   return "";
 }
 
-function replaceTextOps(obj: DeckObject, next: string): DeckOp[] {
+function replaceTextOps(obj: DeckObject, next: string, slideId = slide().id): DeckOp[] {
   const current = objText(obj);
   if (current === next) return [];
   const target = obj.type === "shape" ? { kind: "shape" as const, objId: obj.id } : { kind: "obj" as const, objId: obj.id };
   const before = restoreDoc(obj.type === "text" ? obj.text : obj.type === "shape" ? obj.text || emptyText() : emptyText());
   const ops: DeckOp[] = [];
   if (before.text.length > 1) {
-    ops.push({ t: "text:op", slideId: slide().id, target, delta: { ops: [{ t: "d", n: before.text.length - 1 }] }, sid: SID });
+    ops.push({ t: "text:op", slideId, target, delta: { ops: [{ t: "d", n: before.text.length - 1 }] }, sid: SID });
   }
-  if (next) ops.push({ t: "text:op", slideId: slide().id, target, delta: insertDelta(next, 0), sid: SID });
+  if (next) ops.push({ t: "text:op", slideId, target, delta: insertDelta(next, 0), sid: SID });
   return ops;
 }
 
@@ -165,11 +233,31 @@ function renderFilmstrip(): void {
     const num = document.createElement("div");
     num.className = "num";
     num.textContent = String(i + 1) + (item.hidden ? " · hidden" : "");
-    btn.append(mini, num);
-    btn.addEventListener("click", () => {
+    const faces = document.createElement("div");
+    faces.className = "faces";
+    for (const peer of remotes.filter((person) => person.slide === item.id)) {
+      const face = document.createElement("span");
+      face.className = "avatar";
+      face.style.background = peer.color;
+      face.title = peer.name;
+      face.dataset.sid = peer.sid;
+      face.textContent = (peer.name.trim()[0] || "?").toUpperCase();
+      faces.append(face);
+    }
+    btn.append(mini, num, faces);
+    const openSlide = () => {
+      flushEditing();
       slideIndex = i;
       selectedId = null;
       render();
+      sendSel();
+    };
+    btn.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      openSlide();
+    });
+    btn.addEventListener("click", () => {
+      if (slideIndex !== i) openSlide();
     });
     btn.addEventListener("dragstart", (event) => {
       event.dataTransfer?.setData("text/plain", String(i));
@@ -257,26 +345,46 @@ function renderCanvas(): void {
           editing = true;
           selectedId = obj.id;
           edit.dataset.before = objText(obj);
+          edit.dataset.slideId = slide().id;
+          edit.dataset.objId = obj.id;
           if (edit.classList.contains("placeholder")) {
             edit.classList.remove("placeholder");
             edit.textContent = "";
           }
         });
         edit.addEventListener("input", () => {
-          const live = slide().objects.find((item) => item.id === obj.id);
-          if (!live) return;
+          const slideId = edit.dataset.slideId || slide().id;
+          const host = deck.slides.find((item) => item.id === slideId) || slide();
+          const current = host.objects.find((item) => item.id === obj.id);
+          if (!current) return;
           const next = edit.textContent || "";
-          if (live.type === "text") live.text = emptyText(next);
-          if (live.type === "shape") live.text = emptyText(next);
+          if (live) {
+            commit(replaceTextOps(current, next, slideId), false, false);
+            return;
+          }
+          if (current.type === "text") current.text = emptyText(next);
+          if (current.type === "shape") current.text = emptyText(next);
         });
         edit.addEventListener("blur", () => {
           editing = false;
           const next = edit.textContent || "";
           const before = edit.dataset.before || "";
-          const live = slide().objects.find((item) => item.id === obj.id) || obj;
-          if (live.type === "text") live.text = emptyText(before);
-          if (live.type === "shape") live.text = emptyText(before);
-          commit(replaceTextOps(live, next));
+          const slideId = edit.dataset.slideId || slide().id;
+          const host = deck.slides.find((item) => item.id === slideId) || slide();
+          const current = host.objects.find((item) => item.id === obj.id) || obj;
+          if (live) {
+            const undoOps = replaceTextOps(current, before, slideId);
+            if (undoOps.length) {
+              undoStack.push(undoOps);
+              redoStack = [];
+            }
+            render();
+            scheduleSave();
+            return;
+          }
+          if (current.type === "text") current.text = emptyText(before);
+          if (current.type === "shape") current.text = emptyText(before);
+          commit(replaceTextOps(current, next, slideId));
         });
       }
       el.append(edit);
@@ -310,6 +418,17 @@ function renderCanvas(): void {
         el.append(handle);
       }
     }
+    const peer = remotes.find((person) => person.obj === obj.id && person.slide === current.id);
+    if (peer) {
+      el.classList.add("remote-sel");
+      el.style.setProperty("--peer", peer.color);
+      el.style.outline = `2px solid ${peer.color}`;
+      const tag = document.createElement("div");
+      tag.className = "peer-name";
+      tag.style.background = peer.color;
+      tag.textContent = peer.name;
+      el.append(tag);
+    }
     canvas.append(el);
   }
   fitCanvas();
@@ -327,18 +446,143 @@ function renderProps(): void {
   ($("#layout") as HTMLSelectElement).value = slide().layout;
 }
 
+function paintAvatars(): void {
+  const root = $("#avatars");
+  if (!root) return;
+  root.innerHTML = "";
+  const people = [{ sid: SID, name: selfName, color: selfColor }, ...remotes];
+  for (const person of people) {
+    const el = document.createElement("div");
+    el.className = "avatar";
+    el.style.background = person.sid === SID ? hexAlpha(person.color, 0.85) : person.color;
+    el.title = person.name;
+    el.dataset.sid = person.sid;
+    el.textContent = (person.name.trim()[0] || "?").toUpperCase();
+    root.append(el);
+  }
+}
+
+function paintRole(): void {
+  const banner = $("#role-banner");
+  if (!banner) return;
+  banner.hidden = role === "edit";
+  banner.textContent = role === "comment" ? "Commenting" : role === "view" ? "Viewing" : "";
+  document.body.dataset.role = role;
+}
+
+function paintComments(): void {
+  const list = $("#comment-list");
+  if (!list) return;
+  list.innerHTML = "";
+  const open = threads.filter((thread) => !thread.resolved);
+  for (const thread of open) {
+    const card = document.createElement("article");
+    card.className = "note";
+    card.dataset.threadId = thread.id;
+    const who = document.createElement("div");
+    who.className = "who";
+    const slideNo = deck.slides.findIndex((item) => item.id === thread.slide) + 1;
+    who.textContent = thread.name + " · Slide " + (slideNo || "?") + (thread.obj ? " · object" : "");
+    const text = document.createElement("p");
+    text.className = "note-text";
+    text.textContent = thread.text;
+    card.append(who, text);
+    if (thread.assignee) {
+      const assigned = document.createElement("div");
+      assigned.className = "who";
+      assigned.textContent = "Assigned to " + thread.assignee;
+      card.append(assigned);
+    }
+    for (const reply of thread.replies) {
+      const row = document.createElement("div");
+      row.className = "note-reply";
+      row.textContent = reply.name + ": " + reply.text;
+      card.append(row);
+    }
+    if (thread.reactions?.length) {
+      const reacts = document.createElement("div");
+      reacts.className = "who";
+      reacts.textContent = thread.reactions.map((item) => item.emoji).join(" ");
+      card.append(reacts);
+    }
+    const actions = document.createElement("div");
+    actions.className = "note-actions";
+    if (canComment()) {
+      const reply = document.createElement("button");
+      reply.type = "button";
+      reply.textContent = "Reply";
+      reply.addEventListener("click", () => {
+        const next = window.prompt("Reply");
+        if (!next?.trim()) return;
+        send({ t: "comment:reply", id: thread.id, replyId: newId("r").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 20), text: next.trim() });
+      });
+      const react = document.createElement("button");
+      react.type = "button";
+      react.textContent = "👍";
+      react.addEventListener("click", () => send({ t: "comment:react", id: thread.id, emoji: "👍" }));
+      const assign = document.createElement("button");
+      assign.type = "button";
+      assign.textContent = "Assign";
+      assign.addEventListener("click", () => {
+        const name = window.prompt("Assign to", thread.assignee || "");
+        if (name == null) return;
+        send({ t: "comment:assign", id: thread.id, assignee: name });
+      });
+      actions.append(reply, react, assign);
+    }
+    if (owner) {
+      const resolve = document.createElement("button");
+      resolve.type = "button";
+      resolve.className = "resolve-btn";
+      resolve.textContent = "Resolve";
+      resolve.addEventListener("click", () => send({ t: "comment:resolve", id: thread.id, resolved: true }));
+      actions.append(resolve);
+    }
+    card.append(actions);
+    list.append(card);
+  }
+}
+
+function openComments(): void {
+  if (phone()) {
+    const sheet = $("#comment-sheet");
+    const panel = $("#comments");
+    sheet.innerHTML = "";
+    panel.hidden = false;
+    sheet.append(panel);
+    const close = document.createElement("button");
+    close.type = "button";
+    close.id = "comment-sheet-close";
+    close.textContent = "Close";
+    close.addEventListener("click", () => {
+      sheet.hidden = true;
+      $("#props").before(panel);
+      panel.hidden = true;
+    });
+    sheet.append(close);
+    sheet.hidden = false;
+    paintComments();
+    return;
+  }
+  $("#comments").hidden = false;
+  paintComments();
+}
+
 function render(): void {
   ($("#title") as HTMLInputElement).value = deck.title;
   ($("#notes") as HTMLTextAreaElement).value = textPlain(slide().notes);
   renderFilmstrip();
   renderCanvas();
   renderProps();
+  paintAvatars();
+  paintRole();
+  paintComments();
   (window as unknown as { __deck: unknown }).__deck = api();
 }
 
 function api() {
   return {
-    ready: true,
+    ready: !live || liveReady,
     deck: () => deck,
     slideIndex: () => slideIndex,
     selected: () => selectedId,
@@ -347,6 +591,14 @@ function api() {
       return obj && obj.type === "text" ? textPlain(obj.text) : "";
     },
     object: (id: string) => slide().objects.find((obj) => obj.id === id) || null,
+    role: () => role,
+    threads: () => threads,
+    remotes: () => remotes,
+    forceOp: (ops: DeckOp[]) => {
+      if (!live || !client) return;
+      const wire = client.push(ops);
+      if (wire) send({ t: "op", reqId: wire.reqId, rev: wire.baseRev, ops: wire.delta.ops, delta: wire.delta });
+    },
   };
 }
 
@@ -372,8 +624,10 @@ function bindCanvas(): void {
     }
     const id = objEl.dataset.objId || "";
     selectedId = id;
+    sendSel();
     const obj = selected();
     if (!obj) return;
+    if (!canEdit()) return;
     const pt = canvasPoint(event);
     drag = {
       id,
@@ -391,7 +645,7 @@ function bindCanvas(): void {
   });
 
   canvas.addEventListener("pointermove", (event) => {
-    if (!drag) return;
+    if (!drag || !canEdit()) return;
     const obj = selected();
     if (!obj) return;
     const pt = canvasPoint(event);
@@ -572,7 +826,9 @@ function flushEditing(): void {
 
 function bindUi(): void {
   $("#title").addEventListener("change", () => {
+    if (!canEdit()) return;
     deck = { ...deck, title: ($("#title") as HTMLInputElement).value || "Untitled presentation" };
+    if (live) send({ t: "title", title: deck.title });
     scheduleSave();
     render();
   });
@@ -630,14 +886,20 @@ function bindUi(): void {
     zoom = Number(($("#zoom") as HTMLSelectElement).value) || 1;
     fitCanvas();
   });
+  $("#notes").addEventListener("focus", () => {
+    ($("#notes") as HTMLTextAreaElement).dataset.slideId = slide().id;
+  });
   $("#notes").addEventListener("change", () => {
-    const next = ($("#notes") as HTMLTextAreaElement).value;
-    const current = textPlain(slide().notes);
+    const notes = $("#notes") as HTMLTextAreaElement;
+    const slideId = notes.dataset.slideId || slide().id;
+    const host = deck.slides.find((item) => item.id === slideId) || slide();
+    const next = notes.value;
+    const current = textPlain(host.notes);
     if (current === next) return;
     const ops: DeckOp[] = [];
-    const before = restoreDoc(slide().notes || emptyText());
-    if (before.text.length > 1) ops.push({ t: "text:op", slideId: slide().id, target: { kind: "notes" }, delta: { ops: [{ t: "d", n: before.text.length - 1 }] }, sid: SID });
-    if (next) ops.push({ t: "text:op", slideId: slide().id, target: { kind: "notes" }, delta: insertDelta(next, 0), sid: SID });
+    const before = restoreDoc(host.notes || emptyText());
+    if (before.text.length > 1) ops.push({ t: "text:op", slideId, target: { kind: "notes" }, delta: { ops: [{ t: "d", n: before.text.length - 1 }] }, sid: SID });
+    if (next) ops.push({ t: "text:op", slideId, target: { kind: "notes" }, delta: insertDelta(next, 0), sid: SID });
     commit(ops);
   });
   $("#prop-fill").addEventListener("change", () => {
@@ -700,7 +962,7 @@ function bindUi(): void {
     });
   });
   $("#download").addEventListener("click", () => {
-    const blob = new Blob([serializeDeck(deck)], { type: "application/vnd.feladeck+json" });
+    const blob = new Blob([serializeDeck({ ...deck, ...(threads.length ? { threads } : {}) })], { type: "application/vnd.feladeck+json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = (deck.title || "Untitled") + ".psdeck";
@@ -728,7 +990,62 @@ function bindUi(): void {
     selectedId = object.id;
     render();
   });
-  $("#share").addEventListener("click", () => announce("Share is available in a later phase"));
+  $("#comments-btn").addEventListener("click", () => openComments());
+  $("#comment-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!canComment()) return;
+    const input = $("#comment-input") as HTMLTextAreaElement;
+    const text = input.value.trim();
+    if (!text) return;
+    const id = ("c" + Math.random().toString(36).slice(2, 12)).slice(0, 20);
+    const thread = {
+      t: "comment:add",
+      id,
+      text,
+      slide: slide().id,
+      obj: selectedId || undefined,
+      quote: selectedId ? "object" : "slide",
+    };
+    send(thread);
+    input.value = "";
+  });
+  $("#comment-input").addEventListener("input", () => {
+    const input = $("#comment-input") as HTMLTextAreaElement;
+    const pop = $("#mention-pop");
+    const at = input.value.lastIndexOf("@");
+    if (at < 0) {
+      pop.hidden = true;
+      return;
+    }
+    const query = input.value.slice(at + 1).toLowerCase();
+    const names = [selfName, ...remotes.map((person) => person.name)].filter((name, i, all) => all.indexOf(name) === i && name.toLowerCase().includes(query));
+    pop.innerHTML = "";
+    for (const name of names.slice(0, 6)) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = "@" + name;
+      btn.addEventListener("click", () => {
+        input.value = input.value.slice(0, at) + "@" + name + " ";
+        pop.hidden = true;
+        input.focus();
+      });
+      pop.append(btn);
+    }
+    pop.hidden = !names.length;
+  });
+  $("#share").addEventListener("click", () => void openShare());
+  $("#share-close").addEventListener("click", () => {
+    $("#share-dialog").hidden = true;
+  });
+  $("#copy-link").addEventListener("click", () => {
+    const url = liveShareLink(shareLink(location.href));
+    void navigator.clipboard.writeText(url).then(() => {
+      $("#copy-link").textContent = "Copied";
+      window.setTimeout(() => {
+        $("#copy-link").textContent = "🔗 Copy Link";
+      }, 1500);
+    }).catch(() => announce(url));
+  });
   $("#present").addEventListener("click", () => announce("Present is available in a later phase"));
   $("#overflow-btn").addEventListener("click", () => {
     $("#overflow-pop").hidden = false;
@@ -842,11 +1159,121 @@ function bindUi(): void {
   });
 }
 
+async function openShare(): Promise<void> {
+  const p2p = (window as unknown as { __FELARUMI_P2P__?: boolean }).__FELARUMI_P2P__;
+  if (p2p && !deckId) {
+    const created = await fetch("/api/decks", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ deck, title: deck.title }) }).then((res) => res.json()) as { id: string };
+    const secret = localStorage.getItem("felarumi-secret:deck:" + created.id) || "";
+    location.href = (hostBase() || "/provendeck") + "/d/" + created.id + location.search + (secret ? "#" + secret : "");
+    return;
+  }
+  const dialog = $("#share-dialog");
+  const rows = $("#role-links");
+  rows.innerHTML = "";
+  if (p2p) appendRoleShareRows(rows, shareLink(location.href));
+  dialog.hidden = false;
+}
+
+function applyRemoteDeck(next: Deck): void {
+  deck = next;
+  if (slideIndex >= deck.slides.length) slideIndex = Math.max(0, deck.slides.length - 1);
+  render();
+}
+
+function connectLive(id: string): void {
+  live = true;
+  deckId = id;
+  owner = localStorage.getItem("felarumi-owner:deck:" + id) === "1";
+  selfName = displayName();
+  client = new DeckClient(SID);
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  ws = new WebSocket(`${proto}://${location.host}/ws/deck?deck=${encodeURIComponent(id)}`);
+  ws.onopen = () => send({ t: "hello", sid: SID, name: selfName, token: roleTokenFromHash() || undefined });
+  ws.onmessage = (ev) => {
+    const msg = JSON.parse(String(ev.data)) as Record<string, unknown>;
+    if (msg.t === "init") {
+      const next = parseDeck(serializeDeck(msg.deck as Deck));
+      client!.load(next, Number(msg.rev) || 0);
+      deck = client!.view();
+      role = msg.role === "comment" || msg.role === "view" ? msg.role : "edit";
+      const self = msg.self as { name?: string; color?: string };
+      selfName = self?.name || selfName;
+      selfColor = self?.color || selfColor;
+      threads = ((msg.threads as unknown[]) || []).map((item) => sanitizeDeckThread(item)).filter((item): item is DeckThread => !!item);
+      remotes = ((msg.presence as typeof remotes) || []).filter((person) => person.sid && person.sid !== SID);
+      liveReady = true;
+      render();
+      sendSel();
+    } else if (msg.t === "ack" && client) {
+      const next = client.ack(Number(msg.reqId), (msg.assignedRev as number | null) ?? null, Number(msg.serverRev), (msg.delta as { ops: DeckOp[] } | null) || null);
+      deck = client.view();
+      if (next) send({ t: "op", reqId: next.reqId, rev: next.baseRev, ops: next.delta.ops, delta: next.delta });
+      if (!editing) render();
+    } else if (msg.t === "op" && client) {
+      client.remote(String(msg.sid), (msg.delta as { ops: DeckOp[]; sid?: string }) || { ops: msg.ops as DeckOp[] }, Number(msg.rev));
+      deck = client.view();
+      if (!editing) render();
+      else {
+        renderFilmstrip();
+        paintAvatars();
+      }
+    } else if (msg.t === "sel" || msg.t === "join") {
+      const sid = typeof msg.sid === "string" ? msg.sid : "";
+      if (!sid || sid === SID) return;
+      remotes = remotes.filter((person) => person.sid !== sid);
+      remotes.push({
+        sid,
+        name: String(msg.name || "Guest"),
+        color: String(msg.color || "#1a73e8"),
+        slide: String(msg.slide || deck.slides[0]?.id || ""),
+        obj: typeof msg.obj === "string" ? msg.obj : null,
+      });
+      if (!editing) render();
+      else {
+        renderFilmstrip();
+        paintAvatars();
+      }
+    } else if (msg.t === "bye") {
+      remotes = remotes.filter((person) => person.sid !== msg.sid);
+      if (!editing) render();
+      else paintAvatars();
+    } else if (msg.t === "thread") {
+      const thread = sanitizeDeckThread(msg.thread);
+      if (!thread) return;
+      threads = threads.filter((item) => item.id !== thread.id).concat(thread);
+      paintComments();
+    } else if (msg.t === "threadgone") {
+      threads = threads.filter((item) => item.id !== msg.id);
+      paintComments();
+    } else if (msg.t === "title" && typeof msg.title === "string") {
+      deck = { ...deck, title: msg.title };
+      if (!editing) render();
+    } else if (msg.t === "access") {
+      role = msg.role === "comment" || msg.role === "view" ? msg.role : "edit";
+      paintRole();
+    } else if (msg.t === "reject") {
+      if (client) deck = client.view();
+      if (!editing) render();
+    }
+  };
+}
+
 async function boot(): Promise<void> {
+  const id = roomId();
+  const p2p = (window as unknown as { __FELARUMI_P2P__?: boolean }).__FELARUMI_P2P__;
+  if (p2p && id) {
+    bindCanvas();
+    bindUi();
+    connectLive(id);
+    render();
+    (window as unknown as { __deck: unknown }).__deck = api();
+    return;
+  }
   const saved = await loadRecord(STORE_KEY);
   if (saved?.data && typeof saved.data === "object") {
     try {
       deck = parseDeck(serializeDeck(saved.data as Deck));
+      threads = (deck.threads || []).map((item) => sanitizeDeckThread(item)).filter((item): item is DeckThread => !!item);
     } catch {
       deck = blankDeck();
     }
