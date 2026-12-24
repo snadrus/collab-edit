@@ -6,6 +6,8 @@ apps/felanumio/public/app.js
 apps/felanumio/public/app.js.map
 apps/provendeck/public/app.js
 apps/provendeck/public/app.js.map
+apps/provensign/public/app.js
+apps/provensign/public/app.js.map
 p2p/dist/
 test-results/
 playwright-report/

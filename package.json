@@ -10,7 +10,7 @@
     "postinstall": "node scripts/install-fil-folders.mjs",
     "start": "node --disable-warning=ExperimentalWarning --experimental-strip-types src/server/index.ts",
     "dev": "DEV=1 node --disable-warning=ExperimentalWarning --watch-path=src/server --watch-path=src/shared --experimental-strip-types src/server/index.ts",
-    "test": "node scripts/install-fil-folders.mjs && node --disable-warning=ExperimentalWarning --experimental-strip-types --test tests/*.test.ts apps/felanumio/tests/*.test.ts apps/provendeck/tests/*.test.ts p2p/tests/*.test.ts",
+    "test": "node scripts/install-fil-folders.mjs && node --disable-warning=ExperimentalWarning --experimental-strip-types --test tests/*.test.ts apps/felanumio/tests/*.test.ts apps/provendeck/tests/*.test.ts apps/provensign/tests/*.test.ts p2p/tests/*.test.ts",
     "typecheck": "tsc --noEmit -p .",
     "test:e2e": "playwright test",
     "test:p2p": "node scripts/install-fil-folders.mjs && playwright test -c p2p/playwright.config.ts",
@@ -28,6 +28,8 @@
     "fflate": "^0.8.2",
     "filecoin-encryption-envelope": "0.1.1",
     "nspell": "^2.1.5",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
     "trystero": "^0.26.0",
     "viem": "^2.57.13",
     "ws": "^8.18.3"
