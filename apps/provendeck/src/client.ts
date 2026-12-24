@@ -811,6 +811,7 @@ function openHistory(): void {
     const panel = $("#history");
     sheet.innerHTML = "";
     panel.hidden = false;
+    $("#history-close").hidden = true;
     sheet.append(panel);
     const close = document.createElement("button");
     close.type = "button";
@@ -831,6 +832,7 @@ function closeHistory(): void {
     sheet.hidden = true;
     $("#props").before(panel);
   }
+  $("#history-close").hidden = false;
   panel.hidden = true;
 }
 
