@@ -3,19 +3,45 @@ import { appendRoleShareRows, joinRoomFragment, liveShareLink, roleTokenFromHash
 import { hexAlpha } from "../../../packages/core/src/palette.ts";
 import { Annotator, type Tool } from "./annotate.ts";
 import {
+  type FieldIdentity,
+  completeField,
+  defaultFieldRect,
+  fieldCaption,
+  isAssignedTo,
+  nextIncompleteField,
+  placeField,
+  requiredIncomplete,
+  signatureFieldFor,
+  todayStamp,
+} from "./fields.ts";
+import {
   type Annotation,
   type PdfSession,
   type PdfSignature,
   type PdfThread,
   type Rect,
+  type SignField,
+  type SignFieldKind,
+  type SignRequest,
   REDACT_LABEL,
   blankSession,
   sanitizePdfThread,
   sha256Hex,
 } from "./model.ts";
+import {
+  ALL_SIGNED_BANNER,
+  addFieldToRequest,
+  allRequestedSigned,
+  declineRequest,
+  markRequestSigned,
+  requestMatches,
+  requestStatusLabel,
+  requestsOf,
+} from "./requests.ts";
 import { bytesToBase64, base64ToBytes } from "../../../p2p/src/pdf-hub.ts";
 import { openPdfBytes, readFormWidgets, writeIncremental, type FormWidget } from "./pdf-write.ts";
 import { appendSignatureUpdate } from "./pdf-sign-write.ts";
+import { parseProvenSignRecords } from "./verify.ts";
 import {
   NO_HOST_NOTICE,
   SIGN_COST,
@@ -78,6 +104,10 @@ let pendingAnchor: { page: number; rect?: Rect; quote: string; annotation?: stri
 let verifyResult: PdfVerifyResult | null = null;
 let walletCalls = 0;
 let passkeyCalls = 0;
+let walletAddress = "";
+let pendingPlace: { page: number; rect: Rect } | null = null;
+let placeDrag: { page: number; start: { x: number; y: number }; current: { x: number; y: number } } | null = null;
+let nextFieldId = "";
 
 type CommentAnchor = { page: number; rect?: Rect; quote: string; annotation?: string };
 const rejects: { reason: string; t?: string }[] = [];
@@ -114,6 +144,8 @@ function applyLock(): void {
   paintComments();
   setTool("select");
   paintStamps();
+  paintFields();
+  paintCeremony();
   void paintVerify();
 }
 
@@ -127,6 +159,22 @@ function canComment(): boolean {
 
 function canSign(): boolean {
   return !live || role === "edit" || role === "signer" || owner;
+}
+
+function canPlace(): boolean {
+  return canEdit() && session.signatures.length === 0;
+}
+
+function canFill(): boolean {
+  return canSign();
+}
+
+function selfIdentity(): FieldIdentity {
+  return { sid: SID, name: selfName || displayName(), wallet: walletAddress };
+}
+
+function myRequest(): SignRequest | undefined {
+  return requestsOf(session).find((item) => requestMatches(item, selfIdentity()));
 }
 
 function setStatus(text: string): void {
@@ -319,10 +367,13 @@ async function paintPages(): Promise<void> {
     const view = await renderPage(page, zoom, wrap);
     pageViews.set(i, view);
     annotator?.bindPage(wrap);
+    bindPlaceFields(wrap);
   }
   annotator?.paint();
   paintCommentMarks();
   paintStamps();
+  paintFields();
+  paintCeremony();
   pageIndicator();
 }
 
@@ -345,6 +396,237 @@ function paintStamps(): void {
     mark.textContent = "Signed · " + methodLabel(stored.method);
     pageEl.append(mark);
   }
+}
+
+function paintFields(): void {
+  document.querySelectorAll(".sign-field").forEach((el) => el.remove());
+  const who = selfIdentity();
+  for (const field of session.fields) {
+    const view = pageViews.get(field.page);
+    const pageEl = document.getElementById(`page-${field.page}`);
+    if (!view || !pageEl) continue;
+    const box = clientRectFromPdf(view.viewport, field.rect);
+    const mark = document.createElement("button");
+    mark.type = "button";
+    mark.className = "sign-field";
+    mark.dataset.fieldId = field.id;
+    mark.dataset.kind = field.kind;
+    mark.style.left = `${box.left}px`;
+    mark.style.top = `${box.top}px`;
+    mark.style.width = `${Math.max(box.width, 36)}px`;
+    mark.style.height = `${Math.max(box.height, 22)}px`;
+    mark.textContent = fieldCaption(field);
+    const mine = isAssignedTo(field, who) && !!(field.assignee || "").trim();
+    if (mine) mark.classList.add("mine");
+    if (field.completed) mark.classList.add("done");
+    if (field.id === nextFieldId) mark.classList.add("next");
+    mark.title = (field.assignee ? field.assignee + " · " : "") + field.kind + (field.required ? " · required" : "");
+    mark.addEventListener("click", (event) => {
+      event.stopPropagation();
+      void fillField(field);
+    });
+    pageEl.append(mark);
+  }
+}
+
+function paintFieldPanel(): void {
+  const fields = $("#field-list");
+  const requests = $("#request-list");
+  if (!fields || !requests) return;
+  fields.replaceChildren();
+  requests.replaceChildren();
+  if (!session.fields.length) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = "No signature fields yet.";
+    fields.append(empty);
+  }
+  for (const field of session.fields) {
+    const card = document.createElement("article");
+    card.className = "field-row";
+    card.dataset.fieldId = field.id;
+    const title = document.createElement("div");
+    title.textContent = `${field.kind} · page ${field.page}` + (field.required ? " · required" : "");
+    const who = document.createElement("div");
+    who.className = "who";
+    who.textContent = (field.assignee || "Unassigned") + (field.completed ? " · completed" : "");
+    card.append(title, who);
+    if (canPlace()) {
+      const required = document.createElement("button");
+      required.type = "button";
+      required.textContent = field.required ? "Make optional" : "Make required";
+      required.addEventListener("click", () => {
+        field.required = field.required ? undefined : true;
+        if (live) send({ t: "field:update", id: field.id, field });
+        paintFieldPanel();
+        paintFields();
+      });
+      card.append(required);
+    }
+    fields.append(card);
+  }
+  const list = requestsOf(session);
+  if (!list.length) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = "No sign requests yet.";
+    requests.append(empty);
+  }
+  for (const req of list) {
+    const card = document.createElement("article");
+    card.className = "request-row";
+    card.dataset.requestId = req.id;
+    card.dataset.status = req.status;
+    const title = document.createElement("div");
+    title.textContent = req.name || req.signer || "Signer";
+    const status = document.createElement("div");
+    status.className = "who";
+    status.textContent = requestStatusLabel(req);
+    card.append(title, status);
+    requests.append(card);
+  }
+  const decline = $("#decline-btn");
+  if (decline) decline.hidden = !(canFill() && myRequest()?.status === "pending");
+}
+
+function paintCeremony(): void {
+  const nextBtn = $("#next-field");
+  const banner = $("#complete-banner");
+  if (banner) {
+    banner.hidden = !allRequestedSigned(session);
+    banner.textContent = ALL_SIGNED_BANNER;
+  }
+  if (!nextBtn) return;
+  const next = canFill() ? nextIncompleteField(session, selfIdentity()) : null;
+  nextBtn.hidden = !next;
+  paintFieldPanel();
+}
+
+function jumpToField(field: SignField): void {
+  nextFieldId = field.id;
+  goToPage(field.page);
+  const pageEl = document.getElementById(`page-${field.page}`);
+  const mark = pageEl?.querySelector(`[data-field-id="${field.id}"]`) as HTMLElement | null;
+  mark?.scrollIntoView({ block: "center", inline: "nearest" });
+  paintFields();
+}
+
+async function fillField(field: SignField): Promise<void> {
+  if (!canFill()) return;
+  if ((field.assignee || "").trim() && !isAssignedTo(field, selfIdentity())) {
+    setStatus("This field is assigned to someone else");
+    return;
+  }
+  if (field.kind === "signature") {
+    jumpToField(field);
+    openSign();
+    return;
+  }
+  if (field.completed) return;
+  let value = field.value || "";
+  if (field.kind === "date") value = todayStamp();
+  else {
+    const typed = window.prompt(field.kind === "initials" ? "Initials" : field.label || "Text", value);
+    if (typed == null) return;
+    value = typed.trim();
+    if (!value && field.required) {
+      setStatus("This field is required");
+      return;
+    }
+  }
+  completeField(session, field.id, selfIdentity(), value);
+  if (live) send({ t: "field:complete", id: field.id, value, wallet: walletAddress || undefined });
+  paintFields();
+  paintCeremony();
+}
+
+function currentFieldKind(): SignFieldKind {
+  const value = ($("#field-kind") as HTMLSelectElement | null)?.value || "signature";
+  return value === "initials" || value === "date" || value === "text" ? value : "signature";
+}
+
+function bindPlaceFields(pageEl: HTMLElement): void {
+  pageEl.addEventListener("pointerdown", (event) => {
+    if (!canPlace() || annotator?.tool !== "place-fields") return;
+    const page = Number(pageEl.dataset.page || "0");
+    const view = pageViews.get(page);
+    if (!view) return;
+    const box = pageEl.getBoundingClientRect();
+    const start = pdfPointFromClientSafe(view, box, event.clientX, event.clientY);
+    placeDrag = { page, start, current: start };
+    pageEl.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  });
+  pageEl.addEventListener("pointermove", (event) => {
+    if (!placeDrag || placeDrag.page !== Number(pageEl.dataset.page || "0")) return;
+    const view = pageViews.get(placeDrag.page);
+    if (!view) return;
+    placeDrag.current = pdfPointFromClientSafe(view, pageEl.getBoundingClientRect(), event.clientX, event.clientY);
+  });
+  pageEl.addEventListener("pointerup", (event) => {
+    if (!placeDrag || !canPlace()) {
+      placeDrag = null;
+      return;
+    }
+    const a = placeDrag.start;
+    const b = placeDrag.current;
+    const page = placeDrag.page;
+    placeDrag = null;
+    const dragged = Math.abs(b.x - a.x) >= 8 && Math.abs(b.y - a.y) >= 8;
+    const kind = currentFieldKind();
+    const rect = dragged
+      ? { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) }
+      : defaultFieldRect(kind, a);
+    pendingPlace = { page, rect };
+    $("#place-dialog").hidden = false;
+    ($("#place-assignee") as HTMLInputElement).focus();
+    void event;
+  });
+}
+
+function pdfPointFromClientSafe(view: PageView, pageBox: DOMRect, clientX: number, clientY: number): { x: number; y: number } {
+  const x = clientX - pageBox.left;
+  const y = clientY - pageBox.top;
+  const [pdfX, pdfY] = view.viewport.convertToPdfPoint(x, y);
+  return { x: pdfX, y: pdfY };
+}
+
+function savePlacedField(): void {
+  if (!pendingPlace || !canPlace()) return;
+  const assignee = ($("#place-assignee") as HTMLInputElement).value.trim();
+  const required = ($("#place-required") as HTMLInputElement).checked;
+  const field = placeField(session, {
+    kind: currentFieldKind(),
+    page: pendingPlace.page,
+    rect: pendingPlace.rect,
+    assignee,
+    required,
+  });
+  const req = addFieldToRequest(session, field);
+  pendingPlace = null;
+  $("#place-dialog").hidden = true;
+  if (live) {
+    send({ t: "field:add", field });
+    if (req) send({ t: "request:add", request: req });
+  }
+  paintFields();
+  paintCeremony();
+  setStatus("Placed " + field.kind + " field");
+}
+
+async function ensureSignedBytes(): Promise<void> {
+  if (!baseBytes || !session.signatures.length) return;
+  if (fileBytes && fileBytes.length > baseBytes.length && parseProvenSignRecords(fileBytes).length > 0) return;
+  let current = baseBytes;
+  session.baseLength = baseBytes.length;
+  session.baseSha256 = await sha256Hex(baseBytes);
+  if (session.annotations.length || session.fields.length || session.threads.length) {
+    current = await writeIncremental(baseBytes, { ...session, signatures: [] });
+  }
+  for (const stored of session.signatures) {
+    current = (await appendSignatureUpdate(current, stored, session.baseLength)).bytes;
+  }
+  fileBytes = current;
 }
 
 function paintCommentMarks(): void {
@@ -400,6 +682,7 @@ function paintRole(): void {
     banner.hidden = false;
     banner.textContent = "Locked after signing";
     ($("#title") as HTMLInputElement).readOnly = true;
+    paintCeremony();
     return;
   }
   ($("#title") as HTMLInputElement).readOnly = false;
@@ -504,6 +787,75 @@ function captureSelection(): CommentAnchor {
   return { page: currentPage, quote: "" };
 }
 
+function closeFields(): void {
+  const sheet = $("#fields-sheet");
+  const panel = $("#fields-pane");
+  if (sheet && !sheet.hidden) {
+    sheet.hidden = true;
+    $("#workspace").append(panel);
+  }
+  panel.hidden = true;
+}
+
+function openFields(): void {
+  paintFieldPanel();
+  if (phone()) {
+    const sheet = $("#fields-sheet");
+    const panel = $("#fields-pane");
+    sheet.replaceChildren();
+    panel.hidden = false;
+    sheet.append(panel);
+    const close = document.createElement("button");
+    close.type = "button";
+    close.id = "fields-sheet-close";
+    close.textContent = "Close";
+    close.addEventListener("click", () => closeFields());
+    sheet.append(close);
+    sheet.hidden = false;
+    return;
+  }
+  $("#fields-pane").hidden = false;
+}
+
+async function copySignerLink(): Promise<void> {
+  if (!p2p() || !pdfId) {
+    setStatus("Share this PDF first");
+    return;
+  }
+  const links = (window as unknown as { __p2p?: { shareLinks?: () => { signer?: string; live: string } } }).__p2p?.shareLinks?.();
+  const href = links?.signer || links?.live || location.href;
+  try {
+    await navigator.clipboard.writeText(href);
+    setStatus("Copied Signer link");
+  } catch {
+    announce(href);
+  }
+}
+
+function confirmDecline(): void {
+  const req = myRequest();
+  if (!req || req.status !== "pending") {
+    setStatus("No pending request to decline");
+    return;
+  }
+  const reason = ($("#decline-reason") as HTMLTextAreaElement).value.trim();
+  if (!reason) {
+    setStatus("Enter a reason to decline");
+    return;
+  }
+  try {
+    declineRequest(session, req.id, selfIdentity(), reason);
+  } catch (err) {
+    setStatus(err instanceof Error ? err.message : "Could not decline");
+    return;
+  }
+  if (live) send({ t: "request:decline", id: req.id, reason, wallet: walletAddress || undefined });
+  $("#decline-dialog").hidden = true;
+  paintCeremony();
+  setStatus("Declined to sign");
+  announce("Declined to sign");
+}
+
 function openComments(): void {
   pendingAnchor = captureSelection();
   if (phone()) {
@@ -555,6 +907,9 @@ async function loadBytes(bytes: Uint8Array, title: string): Promise<void> {
   paintComments();
   paintAvatars();
   paintRole();
+  await ensureSignedBytes();
+  paintFields();
+  paintCeremony();
   await paintVerify();
   setStatus(session.signatures.length ? "Signed" : live ? (owner ? "Saved on this device" : "Live") : "Opened on this device");
   announce(`Opened ${session.title}`);
@@ -578,8 +933,11 @@ async function openFile(file: File): Promise<void> {
 }
 
 function setTool(tool: Tool): void {
+  if (tool === "place-fields" && !canPlace()) tool = "select";
   if (!canEdit() && tool !== "select") tool = "select";
   annotator?.setTool(tool);
+  const kindWrap = $("#field-kind-wrap");
+  if (kindWrap) kindWrap.hidden = tool !== "place-fields";
   document.querySelectorAll<HTMLButtonElement>("[data-tool]").forEach((btn) => {
     btn.setAttribute("aria-pressed", btn.dataset.tool === tool ? "true" : "false");
     btn.classList.toggle("on", btn.dataset.tool === tool);
@@ -630,7 +988,7 @@ function connectLive(id: string): void {
   const proto = location.protocol === "https:" ? "wss" : "ws";
   ws = new WebSocket(`${proto}://${location.host}/ws/pdf?pdf=${encodeURIComponent(id)}`);
   ws.onopen = () => {
-    send({ t: "hello", sid: SID, name: selfName, token: roleTokenFromHash() || undefined });
+    send({ t: "hello", sid: SID, name: selfName, token: roleTokenFromHash() || undefined, wallet: walletAddress || undefined });
   };
   ws.onmessage = (ev) => {
     const msg = JSON.parse(String(ev.data)) as Record<string, unknown>;
@@ -649,9 +1007,9 @@ function connectLive(id: string): void {
       paintRole();
       paintAvatars();
       paintComments();
-      const base = typeof msg.base === "string" ? msg.base : "";
-      if (base) {
-        void loadBytes(base64ToBytes(base), String(msg.title || session.title || "Untitled PDF"));
+      const file = typeof msg.file === "string" && msg.file ? msg.file : typeof msg.base === "string" ? msg.base : "";
+      if (file) {
+        void loadBytes(base64ToBytes(file), String(msg.title || session.title || "Untitled PDF"));
       }
       sendSel();
     } else if (msg.t === "annot:add" && msg.annot) {
@@ -674,12 +1032,27 @@ function connectLive(id: string): void {
     } else if (msg.t === "field:add" || msg.t === "field:update" || msg.t === "field:complete") {
       const field = msg.field as PdfSession["fields"][number];
       if (field?.id) session.fields = session.fields.filter((item) => item.id !== field.id).concat(field);
+      paintFields();
+      paintCeremony();
     } else if (msg.t === "field:delete") {
       session.fields = session.fields.filter((item) => item.id !== msg.id);
+      paintFields();
+      paintCeremony();
+    } else if (msg.t === "request:add" && msg.request) {
+      const request = msg.request as SignRequest;
+      session.requests = requestsOf(session).filter((item) => item.id !== request.id).concat(request);
+      paintCeremony();
+    } else if (msg.t === "request:decline" && (msg.request || msg.id)) {
+      const request = (msg.request as SignRequest) || requestsOf(session).find((item) => item.id === msg.id);
+      if (request) session.requests = requestsOf(session).map((item) => (item.id === request.id ? request : item));
+      paintCeremony();
+      announce("A signer declined to sign");
     } else if (msg.t === "sig:append" && msg.signature) {
       const signature = msg.signature as PdfSession["signatures"][number];
       session.signatures = session.signatures.filter((item) => item.id !== signature.id).concat(signature);
       if (typeof msg.basePieceCid === "string" && msg.basePieceCid) session.basePieceCid = msg.basePieceCid;
+      if (typeof msg.file === "string" && msg.file) fileBytes = base64ToBytes(msg.file);
+      markRequestSigned(session, { wallet: signature.signer, name: signature.name });
       applyLock();
       setStatus("Signed");
     } else if (msg.t === "sel" || msg.t === "join") {
@@ -716,6 +1089,7 @@ function connectLive(id: string): void {
       if (msg.locked === true) locked = true;
       paintRole();
       paintComments();
+      paintCeremony();
       setTool("select");
     } else if (msg.t === "reject") {
       rejects.push({ reason: String(msg.reason || msg.error || ""), t: typeof msg.t === "string" ? msg.t : undefined });
@@ -776,6 +1150,7 @@ function openVerify(): void {
 }
 
 async function currentVerify(): Promise<PdfVerifyResult> {
+  if (signed()) await ensureSignedBytes();
   if (fileBytes && signed()) return verifyPdf(fileBytes);
   if (baseBytes) return verifySessionSignatures(baseBytes, session.signatures, session.basePieceCid || "");
   return { status: "Unsigned", tampered: false, baseSha256: "", baseLength: 0, basePieceCid: "", signers: [] };
@@ -905,21 +1280,38 @@ async function finishSign(kind: "wallet" | "passkey"): Promise<void> {
       await ensureBasePieceCid(session, baseBytes);
     }
     const signer = kind === "wallet" ? await walletSigner() : await passkeySigner();
+    walletAddress = signer.address;
+    const who = { ...selfIdentity(), wallet: signer.address, name: signer.name || selfName };
+    const missing = requiredIncomplete(session, who);
+    if (missing.length) {
+      setStatus("Complete your required fields first");
+      announce("Complete your required fields first");
+      jumpToField(missing[0]);
+      return;
+    }
+    const stamp = signatureFieldFor(session, who);
     const stored = await signPdf(session, baseBytes, signer, {
       purpose: purposeText(),
-      page: currentPage,
+      page: stamp?.page || currentPage,
+      rect: stamp?.rect,
       name: signer.name || displayName(),
     });
-    const current = await currentPdfBytes();
+    if (signed()) await ensureSignedBytes();
+    const current = signed() && fileBytes ? fileBytes : await currentPdfBytes();
     const written = await appendSignatureUpdate(current, stored, session.baseLength);
     stored.revisionEnd = written.revisionEnd;
     fileBytes = written.bytes;
     addSignature(session, stored);
+    if (stamp && !stamp.completed) {
+      completeField(session, stamp.id, who, stored.name || stored.signer);
+      if (live) send({ t: "field:complete", id: stamp.id, value: stored.name || stored.signer, wallet: signer.address });
+    }
+    markRequestSigned(session, who);
     $("#sign-dialog").hidden = true;
     applyLock();
     setStatus("Signed");
     announce("Signed with " + methodLabel(stored.method));
-    if (live) send({ t: "sig:append", signature: stored, basePieceCid: session.basePieceCid });
+    if (live) send({ t: "sig:append", signature: stored, basePieceCid: session.basePieceCid, file: bytesToBase64(fileBytes), wallet: signer.address });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Could not sign";
     setStatus(message);
@@ -993,7 +1385,30 @@ function bindUi(): void {
     paintNotes();
   });
   $("#comments-btn").addEventListener("click", () => openComments());
+  $("#fields-btn").addEventListener("click", () => openFields());
   $("#sign-btn").addEventListener("click", () => openSign());
+  $("#next-field").addEventListener("click", () => {
+    const next = nextIncompleteField(session, selfIdentity());
+    if (!next) return;
+    jumpToField(next);
+    void fillField(next);
+  });
+  $("#place-save").addEventListener("click", () => savePlacedField());
+  $("#place-cancel").addEventListener("click", () => {
+    pendingPlace = null;
+    $("#place-dialog").hidden = true;
+  });
+  $("#copy-signer-fields").addEventListener("click", () => {
+    void copySignerLink();
+  });
+  $("#decline-btn").addEventListener("click", () => {
+    $("#decline-dialog").hidden = false;
+    ($("#decline-reason") as HTMLTextAreaElement).focus();
+  });
+  $("#decline-cancel").addEventListener("click", () => {
+    $("#decline-dialog").hidden = true;
+  });
+  $("#decline-confirm").addEventListener("click", () => confirmDecline());
   $("#verify-btn").addEventListener("click", () => openVerify());
   $("#sign-close").addEventListener("click", () => {
     $("#sign-dialog").hidden = true;
@@ -1080,7 +1495,10 @@ function bindUi(): void {
     if (event.key !== "Escape") return;
     if (!$("#sign-dialog").hidden) $("#sign-dialog").hidden = true;
     else if (!$("#share-dialog").hidden) $("#share-dialog").hidden = true;
+    else if (!$("#place-dialog").hidden) $("#place-dialog").hidden = true;
+    else if (!$("#decline-dialog").hidden) $("#decline-dialog").hidden = true;
     else if (!$("#signatures").hidden || !$("#sign-sheet").hidden) closeVerify();
+    else if (!$("#fields-pane").hidden || !$("#fields-sheet").hidden) closeFields();
   });
   window.addEventListener("resize", () => {
     document.body.classList.toggle("phone", phone());
@@ -1109,6 +1527,12 @@ function api() {
     walletCalls: () => walletCalls,
     passkeyCalls: () => passkeyCalls,
     basePieceCid: () => session.basePieceCid || "",
+    fields: () => session.fields,
+    requests: () => requestsOf(session),
+    flipBaseByte: () => {
+      if (fileBytes && fileBytes.length > 24) fileBytes[24] ^= 0xff;
+      else if (baseBytes && baseBytes.length > 24) baseBytes[24] ^= 0xff;
+    },
   };
 }
 

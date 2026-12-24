@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { blankSession } from "../../apps/provensign/src/model.ts";
-import { PdfSessionHub } from "../src/pdf-hub.ts";
+import { PdfSessionHub, bytesToBase64, base64ToBytes } from "../src/pdf-hub.ts";
 import { freshPdfTokens } from "../src/roles.ts";
 
 function sock() {
@@ -124,7 +124,8 @@ describe("pdf hub", () => {
     const owner = hub.connect(ownerSock, { t: "hello", sid: "owner1", name: "Owner", owner: true });
     hub.handle(owner, { t: "annot:add", annot: sampleAnnot });
     hub.handle(owner, { t: "comment:add", id: "cmtowner1", text: "Before sign", page: 1 });
-    hub.handle(owner, { t: "sig:append", signature: sampleSig });
+    const signedOnce = bytesToBase64(Uint8Array.from([...base64ToBytes("AAAA"), 1, 2, 3, 4]));
+    hub.handle(owner, { t: "sig:append", signature: sampleSig, file: signedOnce });
     assert.equal(hub.session.signatures.length, 1);
     assert.equal(hub.locked(), true);
 
@@ -146,7 +147,64 @@ describe("pdf hub", () => {
 
     hub.handle(owner, { t: "field:complete", id: "fld-sign1", value: "ok" });
     assert.equal(hub.session.fields[0].completed, true);
-    hub.handle(owner, { t: "sig:append", signature: { ...sampleSig, id: "sig-0002" } });
+    const signedTwice = bytesToBase64(Uint8Array.from([...base64ToBytes(signedOnce), 5, 6, 7, 8]));
+    hub.handle(owner, { t: "sig:append", signature: { ...sampleSig, id: "sig-0002" }, file: signedTwice });
     assert.equal(hub.session.signatures.length, 2);
+  });
+
+  it("rejects field:complete from someone who is not the assignee", () => {
+    const tokens = freshPdfTokens();
+    const session = blankSession("Lease");
+    session.fields.push(sampleField);
+    const hub = PdfSessionHub.create("pdf6", { title: "Lease", rev: 0, session, tokens });
+    hub.connect(sock(), { t: "hello", sid: "owner1", name: "Owner", owner: true });
+    const otherSock = sock();
+    const other = hub.connect(otherSock, { t: "hello", sid: "signer2", name: "Other", token: tokens.signer });
+    hub.handle(other, { t: "field:complete", id: "fld-sign1", value: "nope" });
+    assert.equal(rejects(otherSock.inbox).at(-1)?.reason, "not assigned");
+    assert.equal(hub.session.fields[0].completed, undefined);
+
+    const assignedSock = sock();
+    const assigned = hub.connect(assignedSock, { t: "hello", sid: "signer1", name: "Signer", token: tokens.signer });
+    hub.handle(assigned, { t: "field:complete", id: "fld-sign1", value: "ok" });
+    assert.equal(hub.session.fields[0].completed, true);
+  });
+
+  it("rejects a signature update that mutates the unsigned base or does not extend current bytes", () => {
+    const tokens = freshPdfTokens();
+    const hub = PdfSessionHub.create("pdf7", { title: "Lease", rev: 0, session: blankSession("Lease"), tokens, base: "AAAA" });
+    const ownerSock = sock();
+    const owner = hub.connect(ownerSock, { t: "hello", sid: "owner1", name: "Owner", owner: true });
+    hub.handle(owner, { t: "sig:append", signature: sampleSig });
+    assert.equal(rejects(ownerSock.inbox).at(-1)?.reason, "signature update must extend the current PDF");
+    assert.equal(hub.session.signatures.length, 0);
+
+    const mutated = bytesToBase64(Uint8Array.from([0xff, 0, 0, 1, 2, 3]));
+    hub.handle(owner, { t: "sig:append", signature: sampleSig, file: mutated });
+    assert.equal(rejects(ownerSock.inbox).at(-1)?.reason, "signature update must extend the current PDF");
+    assert.equal(hub.session.signatures.length, 0);
+
+    const ok = bytesToBase64(Uint8Array.from([...base64ToBytes("AAAA"), 9, 9, 9]));
+    hub.handle(owner, { t: "sig:append", signature: sampleSig, file: ok });
+    assert.equal(hub.session.signatures.length, 1);
+    assert.equal(hub.file, ok);
+
+    const rewrite = bytesToBase64(Uint8Array.from([...base64ToBytes("AAAA"), 8, 8, 8, 8, 8]));
+    hub.handle(owner, { t: "sig:append", signature: { ...sampleSig, id: "sig-0002" }, file: rewrite });
+    assert.equal(rejects(ownerSock.inbox).at(-1)?.reason, "signature update must extend the current PDF");
+    assert.equal(hub.session.signatures.length, 1);
+  });
+
+  it("records a decline reason on the matching request", () => {
+    const tokens = freshPdfTokens();
+    const session = blankSession("Lease");
+    session.requests = [{ id: "req-0001", signer: "Signer", name: "Signer", status: "pending", fields: ["fld-sign1"] }];
+    const hub = PdfSessionHub.create("pdf8", { title: "Lease", rev: 0, session, tokens });
+    hub.connect(sock(), { t: "hello", sid: "owner1", name: "Owner", owner: true });
+    const guestSock = sock();
+    const guest = hub.connect(guestSock, { t: "hello", sid: "signer1", name: "Signer", token: tokens.signer });
+    hub.handle(guest, { t: "request:decline", id: "req-0001", reason: "Need a revised draft" });
+    assert.equal(hub.session.requests?.[0].status, "declined");
+    assert.equal(hub.session.requests?.[0].reason, "Need a revised draft");
   });
 });
