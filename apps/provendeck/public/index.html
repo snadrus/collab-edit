@@ -70,11 +70,28 @@
           <option value="1.25">125%</option>
         </select>
       </label>
-      <button type="button" class="tool-text" id="download">Download</button>
-      <button type="button" class="tool-text" id="upload">Open</button>
+      <div class="menu" id="file-menu">
+        <button type="button" class="tool-text" id="file-btn" aria-haspopup="true" aria-expanded="false">File</button>
+        <div class="menu-pop" id="file-pop" hidden>
+          <button type="button" data-file="import-pptx">Import .pptx</button>
+          <button type="button" data-file="import-psdeck">Import .psdeck</button>
+          <button type="button" data-file="download-psdeck">Download .psdeck</button>
+          <button type="button" data-file="download-pptx">Download .pptx</button>
+          <button type="button" data-file="download-pdf">Download .pdf</button>
+        </div>
+      </div>
+      <button type="button" class="tool-text" id="download" hidden>Download</button>
+      <button type="button" class="tool-text" id="upload" hidden>Open</button>
       <input id="file-image" type="file" accept="image/*" hidden>
       <input id="file-deck" type="file" accept=".psdeck,application/json" hidden>
+      <input id="file-pptx" type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden>
       <button type="button" class="tool-text phone-only" id="overflow-btn" aria-haspopup="true" aria-expanded="false" aria-label="More tools">More</button>
+    </div>
+
+    <div id="fidelity" hidden role="status">
+      <div id="fidelity-summary"></div>
+      <ul id="fidelity-list"></ul>
+      <button type="button" id="fidelity-dismiss">Dismiss</button>
     </div>
 
     <div id="workspace">
@@ -128,7 +145,17 @@
     <button type="button" data-overflow="layout">Layout</button>
     <button type="button" data-overflow="arrange">Arrange</button>
     <button type="button" data-overflow="new">New slide</button>
+    <button type="button" data-overflow="file">File</button>
     <button type="button" id="overflow-close">Close</button>
+  </div>
+
+  <div id="pdf-dialog" hidden role="dialog" aria-label="Download PDF">
+    <div class="card">
+      <h2>Download .pdf</h2>
+      <label class="check"><input id="pdf-notes" type="checkbox"> Include speaker notes</label>
+      <button type="button" id="pdf-go">Download</button>
+      <button type="button" id="pdf-close">Cancel</button>
+    </div>
   </div>
 
   <div id="comment-sheet" class="sheet comment-sheet" hidden role="dialog" aria-label="Comments"></div>

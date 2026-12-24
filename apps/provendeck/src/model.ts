@@ -6,6 +6,13 @@ export type TextDoc = Snapshot;
 
 export const DECK_W = 1280;
 export const DECK_H = 720;
+/** Standard 4:3 canvas. Height matches 16:9 so type sizes stay comparable. */
+export const DECK_W_43 = 960;
+export const DECK_H_43 = 720;
+
+export function isDeckSize(w: unknown, h: unknown): boolean {
+  return (w === DECK_W && h === DECK_H) || (w === DECK_W_43 && h === DECK_H_43);
+}
 
 export type Layout = "title" | "title-body" | "two-col" | "section" | "blank";
 export type ShapeKind = "rect" | "ellipse" | "arrow" | "line";
@@ -405,7 +412,7 @@ export function validateDeck(value: unknown): { ok: true; deck: Deck } | { ok: f
   if (value.v !== 1) return { ok: false, error: "Unsupported deck version" };
   if (value.type !== "deck") return { ok: false, error: "Not a deck" };
   if (typeof value.title !== "string") return { ok: false, error: "Missing title" };
-  if (!isRecord(value.size) || value.size.w !== DECK_W || value.size.h !== DECK_H) return { ok: false, error: "Deck size must be 1280×720" };
+  if (!isRecord(value.size) || !isDeckSize(value.size.w, value.size.h)) return { ok: false, error: "Deck size must be 1280×720 or 960×720" };
   if (!isRecord(value.theme)) return { ok: false, error: "Missing theme" };
   for (const key of ["name", "bg", "color", "accent", "font"] as const) {
     if (typeof value.theme[key] !== "string") return { ok: false, error: "Invalid theme" };

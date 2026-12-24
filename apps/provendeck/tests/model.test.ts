@@ -43,6 +43,7 @@ describe("deck model", () => {
     assert.equal(again.contentCid, "bafydeck");
     assert.equal(validateDeck({ v: 1, type: "deck" }).ok, false);
     assert.equal(validateDeck({ ...deck, size: { w: 800, h: 600 } }).ok, false);
+    assert.equal(validateDeck({ ...deck, size: { w: 960, h: 720 } }).ok, true);
     assert.equal(validateDeck({ ...deck, slides: [] }).ok, false);
   });
 
