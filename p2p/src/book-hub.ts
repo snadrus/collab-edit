@@ -1,6 +1,7 @@
 import { assignColor } from "../../packages/core/src/palette.ts";
 import { type Reply, type Thread, sanitizeThread, validId } from "../../packages/core/src/threads.ts";
 import { type Book, type GridDelta, ServerBook, emptyBook } from "../../apps/felanumio/src/ot.ts";
+import { type Role, type ShareTokens, ensureTokens, normalizeRole, permitsRole, rejectReason, roleForToken } from "./roles.ts";
 
 export interface HubSocket {
   send(data: string): void;
@@ -11,6 +12,8 @@ interface BookConn {
   sid: string;
   name: string;
   color: string;
+  role: Role;
+  owner?: boolean;
 }
 
 export interface BookRecord {
@@ -19,6 +22,8 @@ export interface BookRecord {
   book: Book;
   threads?: Thread[];
   versions?: BookVersion[];
+  tokens?: ShareTokens;
+  access?: Role;
 }
 
 export interface BookVersion {
@@ -37,6 +42,8 @@ export class BookSession {
   versions: BookVersion[] = [];
   conns: BookConn[] = [];
   save: ((record: BookRecord) => void) | null = null;
+  tokens: ShareTokens;
+  access: Role = "edit";
 
   constructor(id: string, record?: BookRecord | null) {
     this.id = id;
@@ -48,6 +55,8 @@ export class BookSession {
       this.server.rev = record.rev;
       this.server.logBase = record.rev;
     }
+    this.tokens = ensureTokens(record?.tokens);
+    this.access = normalizeRole(record?.access);
   }
 
   static create(id: string, record?: BookRecord | null, save?: (record: BookRecord) => void): BookSession {
@@ -60,9 +69,19 @@ export class BookSession {
     const sid = typeof hello.sid === "string" && hello.sid.length < 80 ? hello.sid : "guest";
     const name = typeof hello.name === "string" && hello.name.trim() ? hello.name.trim().slice(0, 40) : "Guest";
     const others = this.conns.filter((item) => item.sid !== sid).map((item) => item.color);
-    const conn: BookConn = { socket, sid, name, color: assignColor(others, (typeof hello.pk === "string" && hello.pk.length < 40 ? hello.pk : "") || sid) };
+    const token = typeof hello.token === "string" ? hello.token : typeof hello.share === "string" ? hello.share : "";
+    const owner = hello.owner === true;
+    const conn: BookConn = {
+      socket,
+      sid,
+      name,
+      color: assignColor(others, (typeof hello.pk === "string" && hello.pk.length < 40 ? hello.pk : "") || sid),
+      role: owner ? "edit" : roleForToken(this.access, this.tokens, token),
+      ...(owner ? { owner: true } : {}),
+    };
     this.conns.push(conn);
     this.pushInit(conn);
+    this.send(conn, { t: "access", role: conn.role });
     this.broadcast({ t: "join", sid, name, color: conn.color }, conn);
     return conn;
   }
@@ -73,6 +92,11 @@ export class BookSession {
   }
 
   handle(conn: BookConn, msg: Record<string, unknown>): void {
+    const t = typeof msg.t === "string" ? msg.t : "";
+    if (t && t !== "hello" && !conn.owner && !permitsRole(conn.role, t)) {
+      this.send(conn, { t: "reject", reqId: msg.reqId ?? null, reason: rejectReason(conn.role), error: rejectReason(conn.role) });
+      return;
+    }
     if (msg.t !== "op") {
       if (msg.t === "sel") this.broadcast({ t: "sel", sid: conn.sid, name: conn.name, color: conn.color, sheet: msg.sheet, r: msg.r, c: msg.c, r2: msg.r2, c2: msg.c2 }, conn);
       else if (msg.t === "name" && typeof msg.name === "string" && msg.name.trim()) {
@@ -106,6 +130,7 @@ export class BookSession {
         this.broadcast({ t: "thread", thread }, null);
         this.persist();
       } else if (msg.t === "resolve") {
+        if (!conn.owner) return;
         const id = validId(msg.id);
         const thread = id ? this.threads.find((item) => item.id === id) : undefined;
         if (!thread || typeof msg.resolved !== "boolean") return;
@@ -175,15 +200,16 @@ export class BookSession {
       rev: this.server.rev,
       book: this.server.book,
       title: this.title,
-      role: "edit",
+      role: conn.role,
       self: { sid: conn.sid, name: conn.name, color: conn.color },
+      ...(conn.owner ? { tokens: this.tokens, access: this.access } : {}),
       presence: this.conns.filter((item) => item !== conn).map((item) => ({ sid: item.sid, name: item.name, color: item.color })),
       threads: this.threads,
     });
   }
 
   persist(): void {
-    this.save?.({ title: this.title, rev: this.server.rev, book: this.server.book, threads: this.threads, versions: this.versions });
+    this.save?.({ title: this.title, rev: this.server.rev, book: this.server.book, threads: this.threads, versions: this.versions, tokens: this.tokens, access: this.access });
   }
 
   send(conn: BookConn, msg: unknown): void {

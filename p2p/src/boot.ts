@@ -1,10 +1,13 @@
 import type { Thread } from "../../src/shared/threads.ts";
 import { readPrivateVersion, splitPrivateFragment } from "./private-link.ts";
 import { type Book, emptyBook } from "../../apps/felanumio/src/ot.ts";
+import { type Deck, blankDeck, parseDeck, serializeDeck } from "../../apps/provendeck/src/model.ts";
 import { type Snapshot, emptyDoc, restoreDoc, snapshotDoc } from "../../src/shared/doc.ts";
 import { DEFAULT_PAGE } from "../../src/shared/page.ts";
 import { BookSession, type BookRecord } from "./book-hub.ts";
+import { DeckSession, type DeckRecord } from "./deck-hub.ts";
 import { DocSession, type DocRecord } from "./docs-hub.ts";
+import { joinRoomFragment, liveShareLink, roleShareLinks, roleTokenFromHash, splitRoomFragment, stripTokens, type ShareTokens } from "./roles.ts";
 import { getBlob, listRecords, loadRecord, putBlob, saveRecord } from "./idb.ts";
 import {
   FELANUMIO_DIR,
@@ -48,6 +51,9 @@ const pieceMemory = new Map<string, Uint8Array>();
 
 let docSession: DocSession | null = null;
 let bookSession: BookSession | null = null;
+let deckSession: DeckSession | null = null;
+let activeSock: AppSocket | null = null;
+let grantedRole: "edit" | "comment" | "view" = "edit";
 
 function randomId(): string {
   const bytes = new Uint8Array(9);
@@ -55,36 +61,67 @@ function randomId(): string {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
-function secretKey(kind: "doc" | "book", id: string): string {
+function secretKey(kind: "doc" | "book" | "deck", id: string): string {
   return "felarumi-secret:" + kind + ":" + id;
 }
 
-function ownerKey(kind: "doc" | "book", id: string): string {
+function ownerKey(kind: "doc" | "book" | "deck", id: string): string {
   return "felarumi-owner:" + kind + ":" + id;
 }
 
-function rememberSecret(kind: "doc" | "book", id: string): string {
-  const fromHash = splitPrivateFragment(location.hash).secret;
-  const privatePart = splitPrivateFragment(location.hash).fp;
-  const tail = privatePart ? "&fp=" + encodeURIComponent(privatePart) : "";
-  if (fromHash) {
-    localStorage.setItem(secretKey(kind, id), fromHash);
-    return fromHash;
+function rememberSecret(kind: "doc" | "book" | "deck", id: string): string {
+  const parts = splitRoomFragment(location.hash);
+  const hashTail = parts.token || parts.fp ? "&" + joinRoomFragment({ secret: "", token: parts.token, fp: parts.fp }) : "";
+  if (parts.secret) {
+    localStorage.setItem(secretKey(kind, id), parts.secret);
+    history.replaceState(null, "", location.pathname + location.search + "#" + parts.secret + hashTail);
+    return parts.secret;
   }
   const saved = localStorage.getItem(secretKey(kind, id)) || "";
   if (saved) {
-    history.replaceState(null, "", location.pathname + location.search + "#" + saved + tail);
+    history.replaceState(null, "", location.pathname + location.search + "#" + saved + hashTail);
     return saved;
   }
   if (localStorage.getItem(ownerKey(kind, id)) !== "1") return "";
   const secret = randomId() + randomId();
   localStorage.setItem(secretKey(kind, id), secret);
-  history.replaceState(null, "", location.pathname + location.search + "#" + secret + tail);
+  history.replaceState(null, "", location.pathname + location.search + "#" + secret + hashTail);
   return secret;
 }
 
-function isOwner(kind: "doc" | "book", id: string): boolean {
+function isOwner(kind: "doc" | "book" | "deck", id: string): boolean {
   return localStorage.getItem(ownerKey(kind, id)) === "1";
+}
+
+function isDeckPage(): boolean {
+  const path = location.pathname;
+  const spa = new URLSearchParams(location.search).get("spa") || "";
+  return path === "/provendeck" || path.startsWith("/provendeck/") || path === "/deck" || path.startsWith("/deck/") || spa.startsWith("/provendeck") || spa.startsWith("/deck");
+}
+
+function deckIdFromPath(): string {
+  const spa = new URLSearchParams(location.search).get("spa") || "";
+  const path = spa || location.pathname;
+  const match = path.match(/\/(?:provendeck|deck)\/d\/([A-Za-z0-9_-]+)/) || path.match(/^\/d\/([A-Za-z0-9_-]+)/);
+  return match ? match[1] : "";
+}
+
+function injectHelloToken(data: string): string {
+  try {
+    const msg = JSON.parse(data) as Record<string, unknown>;
+    if (msg.t !== "hello") return data;
+    const token = (typeof msg.token === "string" && msg.token) || (typeof msg.share === "string" && msg.share) || roleTokenFromHash();
+    if (token) msg.token = token;
+    return JSON.stringify(msg);
+  } catch {
+    return data;
+  }
+}
+
+function noteRole(rec: Record<string, unknown>): void {
+  if (rec.t === "init" || rec.t === "access") {
+    grantedRole = rec.role === "comment" || rec.role === "view" ? rec.role : "edit";
+  }
 }
 
 function currentNetwork(): FilecoinNetwork {
@@ -127,14 +164,56 @@ class AppSocket {
   }
 }
 
+/** Bind the owner's local socket. Connect must finish before a nested send (init → sel) is handled. */
+function bindOwnerHub<C extends { owner?: boolean; role: "edit" | "comment" | "view" }>(
+  sock: AppSocket,
+  live: () => boolean,
+  connect: (hello: Record<string, unknown>) => C,
+  handle: (conn: C, msg: Record<string, unknown>) => void,
+): void {
+  let local: C | null = null;
+  let opening = false;
+  const queued: Record<string, unknown>[] = [];
+  sock.toHub = (data: string) => {
+    let msg: Record<string, unknown>;
+    try {
+      msg = JSON.parse(data) as Record<string, unknown>;
+    } catch {
+      return;
+    }
+    if (!live()) return;
+    if (!local) {
+      if (opening) {
+        queued.push(msg);
+        return;
+      }
+      opening = true;
+      try {
+        local = connect({ ...msg, owner: true });
+        local.owner = true;
+        local.role = "edit";
+      } finally {
+        opening = false;
+      }
+      const conn = local;
+      if (!conn) return;
+      for (const next of queued.splice(0)) handle(conn, next);
+      return;
+    }
+    handle(local, msg);
+  };
+}
+
 function shimWebSocket(url: string): WebSocket {
   const parsed = new URL(url, location.href);
   // Only the app's own /ws endpoints are local. Nostr relays and the test relay must stay real sockets.
-  const local = parsed.host === location.host && (parsed.pathname === "/ws" || parsed.pathname === "/ws/sheets");
+  const local = parsed.host === location.host && (parsed.pathname === "/ws" || parsed.pathname === "/ws/sheets" || parsed.pathname === "/ws/deck");
   if (!local) return new NativeWebSocket(url);
   const sock = new AppSocket();
+  activeSock = sock;
   if (parsed.pathname === "/ws") void attachDoc(sock, parsed.searchParams.get("doc") || "");
   else if (parsed.pathname === "/ws/sheets") void attachBook(sock, parsed.searchParams.get("book") || "");
+  else if (parsed.pathname === "/ws/deck") void attachDeck(sock, parsed.searchParams.get("deck") || "");
   else sock.close();
   return sock as unknown as WebSocket;
 }
@@ -170,6 +249,7 @@ function installFetch(): void {
     if (url.pathname === "/api/books" && method === "POST") return jsonResponse(await createRoom("book"), 201);
     const bookCopy = url.pathname.match(/^\/api\/books\/([A-Za-z0-9_-]+)\/copy$/);
     if (bookCopy && method === "POST") return jsonResponse(await copyBook(bookCopy[1]), 201);
+    if (url.pathname === "/api/decks" && method === "POST") return jsonResponse(await createDeckRoom(init?.body), 201);
     // Old-format share links (/v|c|e/<id>): in P2P the token is the room id.
     const open = url.pathname.match(/^\/api\/open\/([A-Za-z0-9_-]+)$/);
     if (open && method === "GET") return jsonResponse({ id: open[1] });
@@ -244,14 +324,41 @@ async function copyBook(sourceId: string): Promise<{ id: string; title: string }
   return { id, title };
 }
 
-async function createRoom(kind: "doc" | "book"): Promise<{ id: string; title: string }> {
+async function createRoom(kind: "doc" | "book" | "deck"): Promise<{ id: string; title: string }> {
   const id = randomId();
   const secret = randomId() + randomId();
-  const title = kind === "doc" ? "Untitled document" : "Untitled spreadsheet";
+  const title = kind === "doc" ? "Untitled document" : kind === "book" ? "Untitled spreadsheet" : "Untitled presentation";
   localStorage.setItem(ownerKey(kind, id), "1");
   localStorage.setItem(secretKey(kind, id), secret);
   await saveRecord({ key: kind + ":" + id, kind, id, title, updated: Date.now(), rev: 0, data: null });
   return { id, title };
+}
+
+async function createDeckRoom(body: BodyInit | null | undefined): Promise<{ id: string; title: string }> {
+  const created = await createRoom("deck");
+  if (typeof body === "string" && body.trim()) {
+    try {
+      const parsed = JSON.parse(body) as { deck?: Deck; title?: string };
+      if (parsed.deck) {
+        const deck = parseDeck(serializeDeck(parsed.deck));
+        const title = (parsed.title || deck.title || created.title).slice(0, 200);
+        deck.title = title;
+        await saveRecord({
+          key: "deck:" + created.id,
+          kind: "deck",
+          id: created.id,
+          title,
+          updated: Date.now(),
+          rev: 0,
+          data: { title, rev: 0, deck } satisfies DeckRecord,
+        });
+        return { id: created.id, title };
+      }
+    } catch {
+      // Keep the blank room.
+    }
+  }
+  return created;
 }
 
 function connectTest(room: string): Promise<Wire> {
@@ -359,7 +466,7 @@ function showStale(err: unknown): void {
   const bar = document.querySelector("#p2p-wait") as HTMLElement | null;
   if (!bar) return;
   bar.hidden = false;
-  const app = location.pathname.includes("/provengrid") || location.pathname.includes("/tregrid") || location.pathname.includes("/figrid") || new URLSearchParams(location.search).get("spa")?.startsWith("/s/") ? "ProvenGrid" : "ProvenPen";
+  const app = isDeckPage() ? "ProvenDeck" : location.pathname.includes("/provengrid") || location.pathname.includes("/tregrid") || location.pathname.includes("/figrid") || new URLSearchParams(location.search).get("spa")?.startsWith("/s/") ? "ProvenGrid" : "ProvenPen";
   bar.textContent = stale ? STALE_BUILD.replace("ProvenPen", app) + " " : "Could not connect. ";
   const button = document.createElement("button");
   button.type = "button";
@@ -431,18 +538,16 @@ async function hostDoc(sock: AppSocket, wire: Wire, id: string): Promise<void> {
     const parsed = (await readSavedVersion()) as { snapshot?: Snapshot; title?: string; contentCid?: string; threads?: Thread[] } | null;
     if (parsed?.snapshot) docSession.replace(parsed.snapshot, parsed.title, parsed.contentCid, parsed.threads);
   }
+  if (!data?.tokens) docSession.persist();
   markBaseline();
   const remotes = new Map<string, { conn: ReturnType<DocSession["connect"]> | null; socket: { send(data: string): void } }>();
-  let local: ReturnType<DocSession["connect"]> | null = null;
   const bridge = { send: (data: string) => sock.deliver(data) };
-  sock.toHub = (data: string) => {
-    const msg = JSON.parse(data) as Record<string, unknown>;
-    if (!docSession) return;
-    if (!local) {
-      local = docSession.connect(bridge, msg);
-      local.owner = true;
-    } else docSession.handle(local, msg);
-  };
+  bindOwnerHub(
+    sock,
+    () => !!docSession,
+    (hello) => docSession!.connect(bridge, hello),
+    (conn, msg) => docSession!.handle(conn, msg),
+  );
   wire.onJoin((peer) => wire.send(peer, { k: "owner" }));
   wire.onMessage((from, body) => {
     const rec = body as Record<string, unknown>;
@@ -456,8 +561,6 @@ async function hostDoc(sock: AppSocket, wire: Wire, id: string): Promise<void> {
       return;
     }
     if (rec.k === "owner" || !docSession) return;
-    // Only the owner resolves comments.
-    if (rec.t === "resolve") return;
     let remote = remotes.get(from);
     if (!remote) {
       const socket = { send: (data: string) => wire.send(from, JSON.parse(data) as unknown) };
@@ -498,14 +601,15 @@ function joinDoc(sock: AppSocket, wire: Wire, id: string): void {
     for (const data of queue.splice(0)) wire.send(ownerPeer, JSON.parse(data) as unknown);
   };
   sock.toHub = (data: string) => {
-    if (data.includes('"hello"')) {
+    const payload = injectHelloToken(data);
+    if (payload.includes('"hello"')) {
       try {
-        if ((JSON.parse(data) as { t?: string }).t === "hello") hello = data;
+        if ((JSON.parse(payload) as { t?: string }).t === "hello") hello = payload;
       } catch {
         // Not JSON; pass through.
       }
     }
-    queue.push(data);
+    queue.push(payload);
     flush();
   };
   const lock = () => {
@@ -520,7 +624,7 @@ function joinDoc(sock: AppSocket, wire: Wire, id: string): void {
     }
     locked = false;
     hideWait();
-    if (inited) sock.deliver(JSON.stringify({ t: "access", role: "edit" }));
+    if (inited) sock.deliver(JSON.stringify({ t: "access", role: grantedRole }));
   };
   wire.onMessage((from, body) => {
     const rec = body as Record<string, unknown>;
@@ -545,6 +649,7 @@ function joinDoc(sock: AppSocket, wire: Wire, id: string): void {
     }
     if (!rec || rec.k) return;
     if (rec.t === "init") inited = true;
+    noteRole(rec);
     sock.deliver(JSON.stringify(rec));
     if (rec.t === "init" && ownerPeer) {
       void saveRecord({
@@ -554,7 +659,7 @@ function joinDoc(sock: AppSocket, wire: Wire, id: string): void {
         title: String(rec.title || "Untitled document"),
         updated: Date.now(),
         rev: Number(rec.rev) || 0,
-        data: { title: rec.title, rev: rec.rev, snapshot: rec.snapshot, page: rec.page },
+        data: stripTokens({ title: rec.title, rev: rec.rev, snapshot: rec.snapshot, page: rec.page, tokens: rec.tokens }),
       });
       unlock();
     }
@@ -631,16 +736,16 @@ async function hostBook(sock: AppSocket, wire: Wire, id: string): Promise<void> 
     const parsed = (await readSavedVersion()) as { book?: Book; title?: string } | null;
     if (parsed?.book) bookSession.replace(parsed.book, parsed.title);
   }
+  if (!data?.tokens) bookSession.persist();
   markBaseline();
   const remotes = new Map<string, { conn: ReturnType<BookSession["connect"]> | null }>();
-  let local: ReturnType<BookSession["connect"]> | null = null;
   const bridge = { send: (data: string) => sock.deliver(data) };
-  sock.toHub = (data: string) => {
-    const msg = JSON.parse(data) as Record<string, unknown>;
-    if (!bookSession) return;
-    if (!local) local = bookSession.connect(bridge, msg);
-    else bookSession.handle(local, msg);
-  };
+  bindOwnerHub(
+    sock,
+    () => !!bookSession,
+    (hello) => bookSession!.connect(bridge, hello),
+    (conn, msg) => bookSession!.handle(conn, msg),
+  );
   wire.onJoin((peer) => wire.send(peer, { k: "owner" }));
   wire.onMessage((from, body) => {
     const rec = body as Record<string, unknown>;
@@ -694,14 +799,15 @@ function joinBook(sock: AppSocket, wire: Wire, id: string): void {
     for (const data of queue.splice(0)) wire.send(ownerPeer, JSON.parse(data) as unknown);
   };
   sock.toHub = (data: string) => {
-    if (data.includes('"hello"')) {
+    const payload = injectHelloToken(data);
+    if (payload.includes('"hello"')) {
       try {
-        if ((JSON.parse(data) as { t?: string }).t === "hello") hello = data;
+        if ((JSON.parse(payload) as { t?: string }).t === "hello") hello = payload;
       } catch {
         // Not JSON; pass through.
       }
     }
-    queue.push(data);
+    queue.push(payload);
     flush();
   };
   const lock = () => {
@@ -716,7 +822,7 @@ function joinBook(sock: AppSocket, wire: Wire, id: string): void {
     }
     locked = false;
     hideWait();
-    if (inited) sock.deliver(JSON.stringify({ t: "access", role: "edit" }));
+    if (inited) sock.deliver(JSON.stringify({ t: "access", role: grantedRole }));
   };
   wire.onMessage((from, body) => {
     const rec = body as Record<string, unknown>;
@@ -741,6 +847,7 @@ function joinBook(sock: AppSocket, wire: Wire, id: string): void {
     }
     if (!rec || rec.k) return;
     if (rec.t === "init") inited = true;
+    noteRole(rec);
     sock.deliver(JSON.stringify(rec));
     if (rec.t === "init" && rec.book) {
       void saveRecord({
@@ -750,7 +857,7 @@ function joinBook(sock: AppSocket, wire: Wire, id: string): void {
         title: String(rec.title || "Untitled spreadsheet"),
         updated: Date.now(),
         rev: Number(rec.rev) || 0,
-        data: { title: rec.title, rev: rec.rev, book: rec.book },
+        data: stripTokens({ title: rec.title, rev: rec.rev, book: rec.book, tokens: rec.tokens }),
       });
       if (ownerPeer) unlock();
     }
@@ -792,6 +899,177 @@ function joinBook(sock: AppSocket, wire: Wire, id: string): void {
   }, 1500);
 }
 
+async function attachDeck(sock: AppSocket, id: string): Promise<void> {
+  if (!id) {
+    sock.close();
+    return;
+  }
+  const owner = isOwner("deck", id);
+  const secret = rememberSecret("deck", id);
+  let wire: Wire;
+  try {
+    wire = await connectWire("deck:" + id, secret);
+  } catch (err) {
+    showStale(err);
+    throw err;
+  }
+  if (owner) await hostDeck(sock, wire, id);
+  else joinDeck(sock, wire, id);
+  sock.open();
+}
+
+async function hostDeck(sock: AppSocket, wire: Wire, id: string): Promise<void> {
+  const saved = await loadRecord("deck:" + id);
+  const data = saved?.data as DeckRecord | null;
+  restoredSession = !!data?.deck;
+  deckSession = DeckSession.create(id, data && data.deck ? data : null, (record) => {
+    void saveRecord({ key: "deck:" + id, kind: "deck", id, title: record.title, updated: Date.now(), rev: record.rev, data: record });
+  });
+  if (!data?.deck) {
+    const parsed = (await readSavedVersion()) as { deck?: Deck; title?: string; tokens?: ShareTokens } | null;
+    if (parsed?.deck) deckSession.replace(parsed.deck, parsed.title);
+  }
+  if (!data?.tokens) deckSession.persist();
+  markBaseline();
+  const remotes = new Map<string, { conn: ReturnType<DeckSession["connect"]> | null }>();
+  const bridge = { send: (data: string) => sock.deliver(data) };
+  bindOwnerHub(
+    sock,
+    () => !!deckSession,
+    (hello) => deckSession!.connect(bridge, hello),
+    (conn, msg) => deckSession!.handle(conn, msg),
+  );
+  wire.onJoin((peer) => wire.send(peer, { k: "owner" }));
+  wire.onMessage((from, body) => {
+    const rec = body as Record<string, unknown>;
+    if (!rec || rec.k === "join") {
+      wire.send(from, { k: "owner" });
+      return;
+    }
+    if (rec.k === "owner" || !deckSession) return;
+    let remote = remotes.get(from);
+    if (!remote) {
+      const socket = { send: (data: string) => wire.send(from, JSON.parse(data) as unknown) };
+      remote = { conn: deckSession.connect(socket, rec) };
+      remotes.set(from, remote);
+      return;
+    }
+    if (remote.conn) deckSession.handle(remote.conn, rec);
+  });
+  wire.onLeave((peer) => {
+    const remote = remotes.get(peer);
+    if (remote?.conn && deckSession) deckSession.disconnect(remote.conn);
+    remotes.delete(peer);
+  });
+  wire.send("*", { k: "owner" });
+}
+
+function joinDeck(sock: AppSocket, wire: Wire, id: string): void {
+  let ownerPeer: string | null = null;
+  let inited = false;
+  let locked = false;
+  const queue: string[] = [];
+  let hello = "";
+  let lastOwner: string | null = null;
+  const flush = () => {
+    if (!ownerPeer) return;
+    for (const data of queue.splice(0)) wire.send(ownerPeer, JSON.parse(data) as unknown);
+  };
+  sock.toHub = (data: string) => {
+    const payload = injectHelloToken(data);
+    if (payload.includes('"hello"')) {
+      try {
+        if ((JSON.parse(payload) as { t?: string }).t === "hello") hello = payload;
+      } catch {
+        // Not JSON; pass through.
+      }
+    }
+    queue.push(payload);
+    flush();
+  };
+  const lock = () => {
+    locked = true;
+    showWait();
+    if (inited) sock.deliver(JSON.stringify({ t: "access", role: "view", banner: WAIT }));
+  };
+  const unlock = () => {
+    if (!locked) {
+      hideWait();
+      return;
+    }
+    locked = false;
+    hideWait();
+    if (inited) sock.deliver(JSON.stringify({ t: "access", role: grantedRole }));
+  };
+  wire.onMessage((from, body) => {
+    const rec = body as Record<string, unknown>;
+    if (rec?.k === "owner") {
+      const rejoin = !!hello && lastOwner !== null && lastOwner !== from;
+      ownerPeer = from;
+      lastOwner = from;
+      if (rejoin) {
+        queue.length = 0;
+        const again = JSON.parse(hello) as Record<string, unknown>;
+        wire.send(from, again);
+      }
+      flush();
+      unlock();
+      return;
+    }
+    if (!rec || rec.k) return;
+    if (rec.t === "init") inited = true;
+    noteRole(rec);
+    sock.deliver(JSON.stringify(rec));
+    if (rec.t === "init" && rec.deck) {
+      void saveRecord({
+        key: "deck:" + id,
+        kind: "deck",
+        id,
+        title: String(rec.title || "Untitled presentation"),
+        updated: Date.now(),
+        rev: Number(rec.rev) || 0,
+        data: stripTokens({ title: rec.title, rev: rec.rev, deck: rec.deck, tokens: rec.tokens }),
+      });
+      if (ownerPeer) unlock();
+    }
+  });
+  wire.onLeave((peer) => {
+    if (peer === ownerPeer) {
+      ownerPeer = null;
+      lock();
+    }
+  });
+  wire.send("*", { k: "join" });
+  window.setTimeout(() => {
+    if (ownerPeer || inited) return;
+    void loadRecord("deck:" + id).then(async (saved) => {
+      if (ownerPeer || inited) return;
+      let data = saved?.data as DeckRecord | null;
+      if (!data?.deck) {
+        const file = await readSavedVersion();
+        if (file?.deck) data = { title: String(file.title || "Untitled presentation"), rev: 0, deck: file.deck as Deck };
+      }
+      if (ownerPeer || inited) return;
+      if (data?.deck) {
+        inited = true;
+        sock.deliver(
+          JSON.stringify({
+            t: "init",
+            rev: data.rev,
+            deck: data.deck,
+            title: data.title,
+            role: "view",
+            self: { sid: "offline", name: "Guest", color: "#188038" },
+            presence: [],
+            threads: data.threads || data.deck.threads || [],
+          }),
+        );
+      }
+      lock();
+    });
+  }, 1500);
+}
+
 function download(bytes: Uint8Array, name: string): void {
   const blob = new Blob([bytes], { type: "application/json" });
   const link = document.createElement("a");
@@ -802,15 +1080,15 @@ function download(bytes: Uint8Array, name: string): void {
 }
 
 async function exportActive(saveDownload = false): Promise<string> {
-  const raw = docSession ? docSession.exportJson() : bookSession ? bookSession.exportJson() : "";
+  const raw = docSession ? docSession.exportJson() : bookSession ? bookSession.exportJson() : deckSession ? deckSession.exportJson() : "";
   if (!raw) throw new Error("Nothing to save");
   const bytes = new TextEncoder().encode(raw);
   const cid = await files.put(bytes);
   await putBlob(cid, bytes);
   setCid(cid);
   if (saveDownload) {
-    const title = (docSession?.title || bookSession?.title || (docSession ? "Untitled" : "Untitled spreadsheet")).replace(/[\\/:*?"<>|]+/g, " ").trim() || "Untitled";
-    download(bytes, title + (docSession ? PEN_EXT : GRID_EXT));
+    const title = (docSession?.title || bookSession?.title || deckSession?.title || (docSession ? "Untitled" : deckSession ? "Untitled presentation" : "Untitled spreadsheet")).replace(/[\\/:*?"<>|]+/g, " ").trim() || "Untitled";
+    download(bytes, title + (docSession ? PEN_EXT : deckSession ? ".psdeck" : GRID_EXT));
   }
   return raw;
 }
@@ -1225,6 +1503,15 @@ function installApi(): void {
     putUnsigned: (bytes: Uint8Array) => putUnsigned(bytes),
     fetchCid: (cid: string) => fetchCid(cid),
     pieceCidOf: (bytes: Uint8Array) => commpOf(bytes),
+    shareLinks: () => {
+      const href = liveShareLink(location.href);
+      const tokens = docSession?.tokens || bookSession?.tokens || deckSession?.tokens;
+      return tokens ? roleShareLinks(href, tokens) : { live: href, edit: href, comment: href, view: href };
+    },
+    send: (msg: unknown) => {
+      if (activeSock) activeSock.toHub(JSON.stringify(msg));
+    },
+    role: () => grantedRole,
   };
 }
 
@@ -1611,9 +1898,17 @@ if ((window as unknown as { __FELARUMI_P2P__?: boolean }).__FELARUMI_P2P__) {
   window.WebSocket = shimWebSocket as unknown as typeof WebSocket;
   installFetch();
   installApi();
-  installUi();
-  installSaveFlow();
-  window.setTimeout(() => void warmSigningModules(), 3000);
+  if (isDeckPage()) {
+    const bar = document.createElement("div");
+    bar.id = "p2p-wait";
+    bar.hidden = true;
+    bar.textContent = WAIT;
+    document.body.prepend(bar);
+  } else {
+    installUi();
+    installSaveFlow();
+    window.setTimeout(() => void warmSigningModules(), 3000);
+  }
 }
 
 export {};

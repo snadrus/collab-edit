@@ -78,7 +78,10 @@ export async function buildStatic(): Promise<void> {
   const deck = path.join(ROOT, "apps/provendeck/public");
   fs.mkdirSync(path.join(DIST, "deck"), { recursive: true });
   fs.copyFileSync(path.join(deck, "app.css"), path.join(DIST, "deck/app.css"));
-  fs.writeFileSync(path.join(DIST, "deck/index.html"), fs.readFileSync(path.join(deck, "index.html"), "utf8"));
+  fs.writeFileSync(
+    path.join(DIST, "deck/index.html"),
+    inject(fs.readFileSync(path.join(deck, "index.html"), "utf8"), '<script type="module" src="/deck/app.js"></script>'),
+  );
   fs.mkdirSync(path.join(DIST, "ui"), { recursive: true });
   copyFile(path.join(ROOT, "packages/ui/shell.css"), path.join(DIST, "ui/shell.css"));
 }

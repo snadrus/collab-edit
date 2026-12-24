@@ -1,4 +1,5 @@
 import { hostBase, routePath, shareLink, withKeptQuery } from "../../p2p/src/host-base.ts";
+import { appendRoleShareRows, liveShareLink, roleTokenFromHash } from "../../p2p/src/roles.ts";
 import type { Command } from "../shared/commands.ts";
 import type { Role } from "../shared/access.ts";
 import type { Heading } from "../shared/doc.ts";
@@ -1099,7 +1100,7 @@ function mountEditor(id: string, shareToken = ""): void {
     ws.onopen = () => {
       const queued = editor.sync.exportQueue();
       const resume = !!(queued && !queued.transformed);
-      ws?.send(JSON.stringify({ t: "hello", sid: session, pk: personKey(session), name: displayName(), addr: myWallet() || undefined, resume, since: resume ? queued!.baseRev : undefined, share: shareToken || undefined }));
+      ws?.send(JSON.stringify({ t: "hello", sid: session, pk: personKey(session), name: displayName(), addr: myWallet() || undefined, resume, since: resume ? queued!.baseRev : undefined, share: shareToken || undefined, token: roleTokenFromHash() || shareToken || undefined }));
     };
     ws.onmessage = (ev) => {
       const msg = JSON.parse(ev.data as string) as Record<string, unknown>;
@@ -1109,7 +1110,7 @@ function mountEditor(id: string, shareToken = ""): void {
           editor.applyRemote(decodeCommands(msg.commands as Command[]), String(msg.sid), Number(msg.rev), Number(msg.reqId));
         } catch (err) {
           console.error(err);
-          ws?.send(JSON.stringify({ t: "hello", sid: session, pk: personKey(session), name: displayName(), addr: myWallet() || undefined, share: shareToken || undefined }));
+          ws?.send(JSON.stringify({ t: "hello", sid: session, pk: personKey(session), name: displayName(), addr: myWallet() || undefined, share: shareToken || undefined, token: roleTokenFromHash() || shareToken || undefined }));
         }
       } else if (msg.t === "ack") editor.ack(Number(msg.reqId), (msg.assignedRev as number | null) ?? null, Number(msg.serverRev));
       else if (msg.t === "sel") {
@@ -1383,7 +1384,7 @@ function mountEditor(id: string, shareToken = ""): void {
     btn.id = "copy-link";
     btn.textContent = "🔗 Copy Link";
     btn.addEventListener("click", () => {
-      const url = shareLink(location.origin + docUrl(id));
+      const url = liveShareLink(shareLink(location.origin + docUrl(id)));
       void navigator.clipboard
         .writeText(url)
         .then(() => {
@@ -1394,6 +1395,9 @@ function mountEditor(id: string, shareToken = ""): void {
         .catch(() => toast(url));
     });
     wrap.append(btn);
+    if ((window as unknown as { __FELARUMI_P2P__?: boolean }).__FELARUMI_P2P__) {
+      appendRoleShareRows(wrap, shareLink(location.origin + docUrl(id)));
+    }
     openDialog("Share", wrap);
   }
 
