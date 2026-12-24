@@ -20,6 +20,8 @@
       <button type="button" id="sidebar-toggle" class="tool-text phone-only" aria-label="Pages and outline">Pages</button>
       <button type="button" id="notes-btn" class="tool-text" aria-haspopup="dialog">Notes</button>
       <button type="button" id="comments-btn" class="tool-text" aria-haspopup="dialog">Comments</button>
+      <button type="button" id="sign-btn" class="tool-text" aria-haspopup="dialog">Sign</button>
+      <button type="button" id="verify-btn" class="tool-text" aria-haspopup="dialog">Verify</button>
       <button type="button" id="open-btn" class="tool-text">Open</button>
       <button type="button" id="share" class="share" aria-haspopup="dialog">Share</button>
       <button type="button" id="download-btn" class="tool-text">Download</button>
@@ -71,6 +73,17 @@
         <h2>Sticky notes</h2>
         <div id="note-list"></div>
       </aside>
+      <aside id="signatures" hidden role="dialog" aria-label="Signatures">
+        <h2>Signatures</h2>
+        <p id="verify-overall" class="verify-status" data-testid="verify-overall">Unsigned</p>
+        <dl id="verify-base" class="verify-base">
+          <div><dt>baseSha256</dt><dd id="verify-sha"></dd></div>
+          <div><dt>baseLength</dt><dd id="verify-length"></dd></div>
+          <div><dt>basePieceCid</dt><dd id="verify-cid"></dd></div>
+        </dl>
+        <div id="verify-list"></div>
+        <button type="button" id="verify-close">Close</button>
+      </aside>
       <aside id="comments" hidden role="dialog" aria-modal="true" aria-label="Comments">
         <h2>Comments</h2>
         <div id="comment-list"></div>
@@ -92,7 +105,23 @@
     </div>
   </div>
 
+  <div id="sign-dialog" hidden role="dialog" aria-modal="true" aria-label="Sign this PDF">
+    <div class="card">
+      <h2>Sign this PDF</h2>
+      <label for="sign-purpose-input">Purpose</label>
+      <input id="sign-purpose-input" maxlength="200" value="Approve &amp; sign" autocomplete="off">
+      <p id="sign-purpose" class="sr-only">Approve &amp; sign</p>
+      <p id="sign-upload" hidden>The unsigned base PDF will be saved to Filecoin first so this signature can record its piece CID.</p>
+      <p id="sign-host-notice" hidden>Saving or uploading this PDF from ProvenStorage is required to record a Filecoin piece CID before signing.</p>
+      <p id="sign-cost">Free — off-chain signature, no gas or transaction</p>
+      <button type="button" id="sign-wallet">Sign with Wallet</button>
+      <button type="button" id="sign-passkey">Sign with Passkey</button>
+      <button type="button" id="sign-close">Cancel</button>
+    </div>
+  </div>
+
   <div id="comment-sheet" class="sheet comment-sheet" hidden role="dialog" aria-modal="true" aria-label="Comments"></div>
+  <div id="sign-sheet" class="sheet sign-sheet" hidden role="dialog" aria-modal="true" aria-label="Signatures"></div>
   <div id="live" class="sr-only" aria-live="polite"></div>
   <script type="module" src="/pdf/app.js"></script>
 </body>

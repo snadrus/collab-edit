@@ -5,6 +5,7 @@ import { Annotator, type Tool } from "./annotate.ts";
 import {
   type Annotation,
   type PdfSession,
+  type PdfSignature,
   type PdfThread,
   type Rect,
   REDACT_LABEL,
@@ -14,6 +15,24 @@ import {
 } from "./model.ts";
 import { bytesToBase64, base64ToBytes } from "../../../p2p/src/pdf-hub.ts";
 import { openPdfBytes, readFormWidgets, writeIncremental, type FormWidget } from "./pdf-write.ts";
+import { appendSignatureUpdate } from "./pdf-sign-write.ts";
+import {
+  NO_HOST_NOTICE,
+  SIGN_COST,
+  SIGN_PURPOSE,
+  UPLOAD_FIRST_NOTE,
+  addSignature,
+  ensureBasePieceCid,
+  methodLabel,
+  needsBaseUpload,
+  passkeySignerFromPrf,
+  pdfHost,
+  signPdf,
+  signerFromPrivateKey,
+  type PdfSigner,
+} from "./sign.ts";
+import { TAMPERED, verifyPdf, verifySessionSignatures, type PdfVerifyResult } from "./verify.ts";
+import { type Hex } from "viem";
 import {
   type OutlineItem,
   type PageView,
@@ -56,6 +75,9 @@ let selfColor = "#188038";
 let remotes: { sid: string; name: string; color: string; page: number; annot: string | null }[] = [];
 let lastSent = "";
 let pendingAnchor: { page: number; rect?: Rect; quote: string; annotation?: string } | null = null;
+let verifyResult: PdfVerifyResult | null = null;
+let walletCalls = 0;
+let passkeyCalls = 0;
 
 type CommentAnchor = { page: number; rect?: Rect; quote: string; annotation?: string };
 const rejects: { reason: string; t?: string }[] = [];
@@ -82,12 +104,29 @@ function displayName(): string {
   }
 }
 
+function signed(): boolean {
+  return session.signatures.length > 0;
+}
+
+function applyLock(): void {
+  locked = signed() || locked;
+  paintRole();
+  paintComments();
+  setTool("select");
+  paintStamps();
+  void paintVerify();
+}
+
 function canEdit(): boolean {
-  return role === "edit" && !locked;
+  return role === "edit" && !locked && !signed();
 }
 
 function canComment(): boolean {
-  return (role === "edit" || role === "comment") && !locked;
+  return (role === "edit" || role === "comment") && !locked && !signed();
+}
+
+function canSign(): boolean {
+  return !live || role === "edit" || role === "signer" || owner;
 }
 
 function setStatus(text: string): void {
@@ -121,13 +160,28 @@ function saveBlob(bytes: Uint8Array, name: string): void {
   URL.revokeObjectURL(a.href);
 }
 
-async function savePdf(): Promise<Uint8Array> {
+async function currentPdfBytes(): Promise<Uint8Array> {
   if (!baseBytes) throw new Error("Open a PDF first");
+  if (signed() && fileBytes) return fileBytes;
   session.baseLength = baseBytes.length;
   session.baseSha256 = await sha256Hex(baseBytes);
-  const saved = await writeIncremental(baseBytes, session);
-  fileBytes = saved;
-  setStatus("Saved annotations");
+  if (session.annotations.length || session.fields.length || session.threads.length) {
+    const saved = await writeIncremental(baseBytes, session);
+    fileBytes = saved;
+    return saved;
+  }
+  fileBytes = fileBytes && fileBytes.length >= baseBytes.length ? fileBytes : baseBytes;
+  return fileBytes;
+}
+
+async function savePdf(): Promise<Uint8Array> {
+  if (!baseBytes) throw new Error("Open a PDF first");
+  if (signed() && fileBytes) {
+    setStatus("Signed");
+    return fileBytes;
+  }
+  const saved = await currentPdfBytes();
+  if (!signed()) setStatus("Saved annotations");
   return saved;
 }
 
@@ -268,7 +322,29 @@ async function paintPages(): Promise<void> {
   }
   annotator?.paint();
   paintCommentMarks();
+  paintStamps();
   pageIndicator();
+}
+
+function paintStamps(): void {
+  document.querySelectorAll(".gold-stamp-mark").forEach((el) => el.remove());
+  for (const stored of session.signatures) {
+    const page = stored.page || 1;
+    const view = pageViews.get(page);
+    const pageEl = document.getElementById(`page-${page}`);
+    const rect = stored.rect || { x: 340, y: 700, w: 196, h: 52 };
+    if (!view || !pageEl) continue;
+    const box = clientRectFromPdf(view.viewport, rect);
+    const mark = document.createElement("div");
+    mark.className = "gold-stamp-mark";
+    mark.dataset.sigId = stored.id;
+    mark.style.left = `${box.left}px`;
+    mark.style.top = `${box.top}px`;
+    mark.style.width = `${Math.max(box.width, 48)}px`;
+    mark.style.height = `${Math.max(box.height, 28)}px`;
+    mark.textContent = "Signed · " + methodLabel(stored.method);
+    pageEl.append(mark);
+  }
 }
 
 function paintCommentMarks(): void {
@@ -320,11 +396,13 @@ function paintRole(): void {
   document.body.dataset.role = role;
   document.body.dataset.locked = locked ? "1" : "0";
   if (!banner) return;
-  if (locked) {
+  if (locked || signed()) {
     banner.hidden = false;
     banner.textContent = "Locked after signing";
+    ($("#title") as HTMLInputElement).readOnly = true;
     return;
   }
+  ($("#title") as HTMLInputElement).readOnly = false;
   banner.hidden = role === "edit";
   banner.textContent = role === "comment" ? "Commenting" : role === "view" ? "Viewing" : role === "signer" ? "Signing" : "";
 }
@@ -469,13 +547,16 @@ async function loadBytes(bytes: Uint8Array, title: string): Promise<void> {
   currentPage = 1;
   $("#empty").hidden = true;
   $("#workspace").hidden = false;
+  if (session.signatures.length) locked = true;
   paintOutline();
   await paintPages();
   await paintThumbs();
   paintNotes();
   paintComments();
   paintAvatars();
-  setStatus(live ? (owner ? "Saved on this device" : "Live") : "Opened on this device");
+  paintRole();
+  await paintVerify();
+  setStatus(session.signatures.length ? "Signed" : live ? (owner ? "Saved on this device" : "Live") : "Opened on this device");
   announce(`Opened ${session.title}`);
   lastSent = snapshotAnnots();
   (window as unknown as { __pdf: unknown }).__pdf = api();
@@ -598,10 +679,9 @@ function connectLive(id: string): void {
     } else if (msg.t === "sig:append" && msg.signature) {
       const signature = msg.signature as PdfSession["signatures"][number];
       session.signatures = session.signatures.filter((item) => item.id !== signature.id).concat(signature);
-      locked = true;
-      paintRole();
-      paintComments();
-      setTool("select");
+      if (typeof msg.basePieceCid === "string" && msg.basePieceCid) session.basePieceCid = msg.basePieceCid;
+      applyLock();
+      setStatus("Signed");
     } else if (msg.t === "sel" || msg.t === "join") {
       const sid = typeof msg.sid === "string" ? msg.sid : "";
       if (!sid || sid === SID) return;
@@ -644,12 +724,215 @@ function connectLive(id: string): void {
   };
 }
 
+function purposeText(): string {
+  const input = $("#sign-purpose-input") as HTMLInputElement | null;
+  return (input?.value || "").trim() || SIGN_PURPOSE;
+}
+
+function openSign(): void {
+  if (!baseBytes) {
+    setStatus("Open a PDF first");
+    return;
+  }
+  if (!canSign()) {
+    setStatus("You cannot sign this PDF");
+    return;
+  }
+  const purpose = purposeText();
+  $("#sign-purpose").textContent = purpose;
+  $("#sign-cost").textContent = SIGN_COST;
+  const upload = needsBaseUpload(session);
+  $("#sign-upload").hidden = !upload;
+  $("#sign-upload").textContent = UPLOAD_FIRST_NOTE;
+  const host = pdfHost();
+  const missingHost = upload && !host?.ensureBasePieceCid;
+  $("#sign-host-notice").hidden = !missingHost;
+  $("#sign-host-notice").textContent = NO_HOST_NOTICE;
+  $("#sign-dialog").hidden = false;
+}
+
+function closeVerify(): void {
+  const sheet = $("#sign-sheet");
+  const panel = $("#signatures");
+  if (sheet && !sheet.hidden) {
+    sheet.hidden = true;
+    $("#workspace").append(panel);
+  }
+  panel.hidden = true;
+}
+
+function openVerify(): void {
+  void paintVerify();
+  if (phone()) {
+    const sheet = $("#sign-sheet");
+    const panel = $("#signatures");
+    sheet.replaceChildren();
+    panel.hidden = false;
+    sheet.append(panel);
+    sheet.hidden = false;
+    return;
+  }
+  $("#signatures").hidden = false;
+}
+
+async function currentVerify(): Promise<PdfVerifyResult> {
+  if (fileBytes && signed()) return verifyPdf(fileBytes);
+  if (baseBytes) return verifySessionSignatures(baseBytes, session.signatures, session.basePieceCid || "");
+  return { status: "Unsigned", tampered: false, baseSha256: "", baseLength: 0, basePieceCid: "", signers: [] };
+}
+
+async function paintVerify(): Promise<void> {
+  verifyResult = await currentVerify();
+  const overall = $("#verify-overall");
+  if (overall) overall.textContent = verifyResult.status === "Unsigned" ? "Unsigned" : verifyResult.status;
+  const sha = $("#verify-sha");
+  const length = $("#verify-length");
+  const cid = $("#verify-cid");
+  if (sha) sha.textContent = verifyResult.baseSha256 || session.baseSha256;
+  if (length) length.textContent = String(verifyResult.baseLength || session.baseLength);
+  if (cid) cid.textContent = verifyResult.basePieceCid || session.basePieceCid || "";
+  const list = $("#verify-list");
+  if (!list) return;
+  list.replaceChildren();
+  if (!verifyResult.signers.length) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = "This PDF is not signed.";
+    list.append(empty);
+    return;
+  }
+  for (const row of verifyResult.signers) {
+    const card = document.createElement("article");
+    card.className = "signer-row";
+    card.dataset.signer = row.record.signer;
+    card.dataset.method = methodLabel(row.record.method);
+    card.dataset.status = row.status;
+    const who = document.createElement("div");
+    who.textContent = (row.record.name || row.record.signer) + " · " + methodLabel(row.record.method);
+    const addr = document.createElement("div");
+    addr.className = "who";
+    addr.textContent = row.record.signer;
+    const when = document.createElement("div");
+    when.className = "who";
+    when.textContent = new Date(row.record.timestamp).toISOString() + " · " + row.record.purpose;
+    const status = document.createElement("div");
+    status.className = "verify-status";
+    status.textContent = verifyResult.tampered ? TAMPERED : row.status;
+    card.append(who, addr, when, status);
+    list.append(card);
+  }
+}
+
+async function walletSigner(): Promise<PdfSigner> {
+  const injected = (window as unknown as { __pdfWalletSigner?: PdfSigner; __pdfWalletKey?: Hex }).__pdfWalletSigner;
+  if (injected) return injected;
+  const key = (window as unknown as { __pdfWalletKey?: Hex }).__pdfWalletKey;
+  if (key) return signerFromPrivateKey(key, "wallet", displayName());
+  const eth = (window as unknown as { ethereum?: { request: (args: { method: string; params?: unknown[] }) => Promise<unknown> } }).ethereum;
+  if (!eth) throw new Error("Connect a wallet to sign.");
+  walletCalls += 1;
+  const accounts = (await eth.request({ method: "eth_requestAccounts" })) as string[];
+  const address = accounts?.[0];
+  if (!address) throw new Error("The wallet returned no account.");
+  return {
+    method: "wallet",
+    address,
+    name: displayName(),
+    async sign(message: string) {
+      walletCalls += 1;
+      const hex = "0x" + [...new TextEncoder().encode(message)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      return String(await eth.request({ method: "personal_sign", params: [hex, address] }));
+    },
+  };
+}
+
+async function passkeySigner(): Promise<PdfSigner> {
+  const injected = (window as unknown as { __pdfPasskeySigner?: PdfSigner }).__pdfPasskeySigner;
+  if (injected) return injected;
+  const key = (window as unknown as { __pdfPasskeyKey?: Hex }).__pdfPasskeyKey;
+  if (key) return signerFromPrivateKey(key, "passkey", displayName());
+  const host = pdfHost() as (ReturnType<typeof pdfHost> & {
+    passkeyAddress?: () => Promise<string> | string;
+    passkeyName?: string;
+  }) | null;
+  if (host?.signPasskeyMessage && host.passkeyAddress) {
+    passkeyCalls += 1;
+    const address = await host.passkeyAddress();
+    return {
+      method: "passkey",
+      address,
+      name: host.passkeyName || displayName(),
+      async sign(message: string) {
+        passkeyCalls += 1;
+        const result = await host.signPasskeyMessage!(message);
+        return typeof result === "string" ? result : result.signature;
+      },
+    };
+  }
+  const prf = await prfFromPasskey();
+  if (!prf) throw new Error("No passkey signer is available.");
+  return passkeySignerFromPrf(prf, displayName());
+}
+
+async function prfFromPasskey(): Promise<Uint8Array | null> {
+  if (!navigator.credentials?.get) return null;
+  try {
+    const cred = (await navigator.credentials.get({
+      publicKey: {
+        challenge: crypto.getRandomValues(new Uint8Array(32)),
+        userVerification: "required",
+        extensions: { prf: { eval: { first: new TextEncoder().encode("ProvenSign-sign-v1") } } } as AuthenticationExtensionsClientInputs,
+      },
+    })) as PublicKeyCredential | null;
+    const ext = cred?.getClientExtensionResults() as { prf?: { results?: { first?: ArrayBuffer } } } | undefined;
+    const first = ext?.prf?.results?.first;
+    return first ? new Uint8Array(first) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function finishSign(kind: "wallet" | "passkey"): Promise<void> {
+  try {
+    if (!baseBytes) throw new Error("Open a PDF first");
+    if (needsBaseUpload(session) && !pdfHost()?.ensureBasePieceCid) {
+      $("#sign-host-notice").hidden = false;
+      setStatus("ProvenStorage upload required");
+      announce(NO_HOST_NOTICE);
+      return;
+    }
+    if (needsBaseUpload(session)) {
+      await ensureBasePieceCid(session, baseBytes);
+    }
+    const signer = kind === "wallet" ? await walletSigner() : await passkeySigner();
+    const stored = await signPdf(session, baseBytes, signer, {
+      purpose: purposeText(),
+      page: currentPage,
+      name: signer.name || displayName(),
+    });
+    const current = await currentPdfBytes();
+    const written = await appendSignatureUpdate(current, stored, session.baseLength);
+    stored.revisionEnd = written.revisionEnd;
+    fileBytes = written.bytes;
+    addSignature(session, stored);
+    $("#sign-dialog").hidden = true;
+    applyLock();
+    setStatus("Signed");
+    announce("Signed with " + methodLabel(stored.method));
+    if (live) send({ t: "sig:append", signature: stored, basePieceCid: session.basePieceCid });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Could not sign";
+    setStatus(message);
+    announce(message);
+  }
+}
+
 function bindUi(): void {
   annotator = new Annotator({
     session: () => session,
     pageView: (page) => pageViews.get(page),
     widgets: () => widgets,
-    canAnnotate: () => canEdit() || (!live && !locked),
+    canAnnotate: () => canEdit() || (!live && !locked && !signed()),
     onChange: () => {
       annotator?.paint();
       paintNotes();
@@ -689,6 +972,10 @@ function bindUi(): void {
     $("#share-dialog").hidden = true;
   });
   $("#title").addEventListener("change", () => {
+    if (locked || signed()) {
+      ($("#title") as HTMLInputElement).value = session.title;
+      return;
+    }
     session.title = ($("#title") as HTMLInputElement).value.trim() || "Untitled PDF";
     if (live && canEdit()) send({ t: "title", title: session.title });
   });
@@ -706,6 +993,17 @@ function bindUi(): void {
     paintNotes();
   });
   $("#comments-btn").addEventListener("click", () => openComments());
+  $("#sign-btn").addEventListener("click", () => openSign());
+  $("#verify-btn").addEventListener("click", () => openVerify());
+  $("#sign-close").addEventListener("click", () => {
+    $("#sign-dialog").hidden = true;
+  });
+  $("#sign-purpose-input").addEventListener("input", () => {
+    $("#sign-purpose").textContent = purposeText();
+  });
+  $("#sign-wallet").addEventListener("click", () => void finishSign("wallet"));
+  $("#sign-passkey").addEventListener("click", () => void finishSign("passkey"));
+  $("#verify-close")?.addEventListener("click", () => closeVerify());
   $("#comment-form").addEventListener("submit", (event) => {
     event.preventDefault();
     if (!canComment()) return;
@@ -778,6 +1076,12 @@ function bindUi(): void {
     const file = event.dataTransfer?.files?.[0];
     if (file && (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"))) void openFile(file);
   });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    if (!$("#sign-dialog").hidden) $("#sign-dialog").hidden = true;
+    else if (!$("#share-dialog").hidden) $("#share-dialog").hidden = true;
+    else if (!$("#signatures").hidden || !$("#sign-sheet").hidden) closeVerify();
+  });
   window.addEventListener("resize", () => {
     document.body.classList.toggle("phone", phone());
     if (fitWidth && pdfDoc) void paintPages();
@@ -795,10 +1099,16 @@ function api() {
     openBytes: (bytes: Uint8Array, title = "reopen.pdf") => loadBytes(bytes, title),
     redactLabel: REDACT_LABEL,
     role: () => role,
-    locked: () => locked,
+    locked: () => locked || signed(),
     rejects: () => rejects.slice(),
     send: (msg: unknown) => send(msg),
     threads: () => threads,
+    signatures: () => session.signatures,
+    fileBytes: () => fileBytes,
+    verify: () => currentVerify(),
+    walletCalls: () => walletCalls,
+    passkeyCalls: () => passkeyCalls,
+    basePieceCid: () => session.basePieceCid || "",
   };
 }
 

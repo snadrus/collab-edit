@@ -83,8 +83,15 @@ export interface PdfSignature {
   contentHash: string;
   signature: string;
   purpose: string;
-  /** Upload-first CID of the unsigned base PDF, filled in Phase 3. */
+  /** Upload-first CID of the unsigned base PDF. */
   basePieceCid?: string;
+  baseSha256?: string;
+  baseLength?: number;
+  prevSignaturesSha256?: string;
+  /** Byte offset at the end of this signer's incremental update. */
+  revisionEnd?: number;
+  page?: number;
+  rect?: Rect;
 }
 
 export interface PdfSession {
@@ -260,6 +267,13 @@ export function sanitizeSignature(input: unknown): PdfSignature | null {
   };
   if (typeof raw.name === "string" && raw.name.trim()) stored.name = clip(raw.name, 40);
   if (typeof raw.basePieceCid === "string" && raw.basePieceCid) stored.basePieceCid = clip(raw.basePieceCid, 200);
+  if (typeof raw.baseSha256 === "string" && raw.baseSha256) stored.baseSha256 = clip(raw.baseSha256, 64).toLowerCase();
+  if (typeof raw.baseLength === "number" && raw.baseLength >= 0) stored.baseLength = Math.floor(raw.baseLength);
+  if (typeof raw.prevSignaturesSha256 === "string" && raw.prevSignaturesSha256) stored.prevSignaturesSha256 = clip(raw.prevSignaturesSha256, 64).toLowerCase();
+  if (typeof raw.revisionEnd === "number" && raw.revisionEnd >= 0) stored.revisionEnd = Math.floor(raw.revisionEnd);
+  if (typeof raw.page === "number" && Number.isInteger(raw.page) && raw.page >= 1) stored.page = raw.page;
+  const rect = sanitizeRect(raw.rect);
+  if (rect) stored.rect = rect;
   return stored;
 }
 

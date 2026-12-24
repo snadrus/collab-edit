@@ -23,6 +23,7 @@ import {
   serializeSession,
   sha256Hex,
 } from "./model.ts";
+import { parseProvenSignRecords } from "./verify.ts";
 
 const SESSION_MARK = "ProvenSignSession\n";
 const LATIN1 = {
@@ -347,21 +348,32 @@ function extractSessionJson(bytes: Uint8Array): string | null {
   return text.slice(start, end).trim();
 }
 
+function trailerBaseLength(bytes: Uint8Array): number {
+  const text = LATIN1.decode(bytes);
+  const match = text.match(/\/ProvenSignBaseLength\s+(\d+)/);
+  return match ? Number(match[1]) : 0;
+}
+
 export async function readProvenSign(bytes: Uint8Array): Promise<LoadedPdf> {
   const json = extractSessionJson(bytes);
+  const parsed = parseProvenSignRecords(bytes);
   if (!json) {
+    const marked = parsed[0]?.record.baseLength || trailerBaseLength(bytes);
+    const baseLength = marked > 0 && marked <= bytes.length ? marked : bytes.length;
+    const base = bytes.slice(0, baseLength);
     const session = sanitizeSession({
       v: 1,
       type: "pdf",
       title: "Untitled PDF",
-      baseSha256: await sha256Hex(bytes),
-      baseLength: bytes.length,
+      baseSha256: await sha256Hex(base),
+      baseLength: base.length,
       annotations: [],
       fields: [],
       threads: [],
-      signatures: [],
+      signatures: parsed.map((item) => item.record),
+      ...(parsed[0]?.record.basePieceCid ? { basePieceCid: parsed[0].record.basePieceCid } : {}),
     });
-    return { bytes, base: bytes.slice(), session };
+    return { bytes, base, session };
   }
   const session = parseSession(json);
   if (session.baseLength <= 0 || session.baseLength > bytes.length) throw new Error("Saved PDF is missing its unsigned base");
@@ -370,6 +382,10 @@ export async function readProvenSign(bytes: Uint8Array): Promise<LoadedPdf> {
   if (session.baseSha256 && session.baseSha256 !== hash) throw new Error("Unsigned base PDF hash does not match");
   session.baseSha256 = hash;
   session.baseLength = base.length;
+  if (parsed.length) {
+    session.signatures = parsed.map((item) => item.record);
+    if (parsed[0].record.basePieceCid) session.basePieceCid = parsed[0].record.basePieceCid;
+  }
   return { bytes, base, session };
 }
 
