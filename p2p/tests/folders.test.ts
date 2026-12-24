@@ -40,6 +40,7 @@ describe("filecoin folders", () => {
   it("saves docs and sheets on volume My Drive and reads them back", async () => {
     assert.equal(snapshotPath("felarumi", "My/Doc"), "/TrePen/My Doc.pspen");
     assert.equal(snapshotPath("felanumio", ""), "/TreGrid/Untitled.psgrid");
+    assert.equal(snapshotPath("feladeck", "Pitch"), "/ProvenDeck/Pitch.psdeck");
     const { storage, registry } = memoryVolumeParts(OWNER);
     const doc = new TextEncoder().encode('{"kind":"felarumi-p2p","contentCid":"bafyunsigned"}');
     const book = new TextEncoder().encode('{"kind":"felanumio-p2p"}');
@@ -104,6 +105,7 @@ describe("filecoin folders", () => {
     assert.equal(stripNativeExt("Budget.psgrid"), "Budget");
     assert.equal(stripNativeExt("Budget.tregrid"), "Budget");
     assert.equal(stripNativeExt("Budget.figrid"), "Budget");
+    assert.equal(stripNativeExt("Pitch.psdeck"), "Pitch");
     assert.equal(stripNativeExt("/TrePen/Notes.trepen"), "/TrePen/Notes");
   });
 

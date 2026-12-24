@@ -491,9 +491,10 @@ export class Editor {
 
   toggleList(kind: ListKind): void {
     const para = paragraphStyle(this.doc, this.head);
-    const clearBullet = para.bu ? { bu: null } : {};
-    if (para.list === kind) this.setParagraph({ list: null, lv: null, ls: null, ...clearBullet });
-    else this.setParagraph({ list: kind, lv: para.lv || 0, ls: null, ...clearBullet });
+    const patch: { list: ListKind | null; lv: number | null; ls: null; bu?: null } =
+      para.list === kind ? { list: null, lv: null, ls: null } : { list: kind, lv: para.lv || 0, ls: null };
+    if (para.bu) patch.bu = null;
+    this.setParagraph(patch);
   }
 
   /** Use a custom bullet, or the default disc when glyph is "•". */
@@ -3412,8 +3413,8 @@ export class Editor {
     const style = this.doc.styles[index];
     if (style?.embed !== "img") return;
     this.localDelta(this.patchIndices([index], {
-      iw: style.ow || style.iw,
-      ih: style.oh || style.ih,
+      iw: style.ow || style.iw || null,
+      ih: style.oh || style.ih || null,
       rot: null,
       wp: null,
     }), index);

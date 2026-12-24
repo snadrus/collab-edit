@@ -23,12 +23,16 @@ export const VOLUME_NAME = DEFAULT_VOLUME;
 
 export const TREPEN_DIR = "/TrePen";
 export const TREGRID_DIR = "/TreGrid";
-/** New ProvenPen / ProvenGrid filenames. Older .trepen, .tregrid, .fipen, .figrid, .felarumi, .felanumio still open. */
+export const PROVENDECK_DIR = "/ProvenDeck";
+/** New ProvenPen / ProvenGrid / ProvenDeck filenames. Older .trepen, .tregrid, .fipen, .figrid, .felarumi, .felanumio still open. */
 export const PEN_EXT = ".pspen";
 export const GRID_EXT = ".psgrid";
-export const NATIVE_EXT_RE = /\.(pspen|psgrid|trepen|tregrid|fipen|figrid|felarumi|felanumio)$/i;
+export const DECK_EXT = ".psdeck";
+export const DECK_MIME = "application/vnd.feladeck+json";
+export const NATIVE_EXT_RE = /\.(pspen|psgrid|psdeck|trepen|tregrid|fipen|figrid|felarumi|felanumio)$/i;
 
-export function nativeExt(kind: "felarumi" | "felanumio"): string {
+export function nativeExt(kind: "felarumi" | "felanumio" | "feladeck"): string {
+  if (kind === "feladeck") return DECK_EXT;
   return kind === "felarumi" ? PEN_EXT : GRID_EXT;
 }
 
@@ -56,9 +60,9 @@ export function registryFor(network: "mainnet" | "calibration"): { address: Addr
   return registryConfig(network as ChainChoice);
 }
 
-export function snapshotPath(kind: "felarumi" | "felanumio", title: string): string {
+export function snapshotPath(kind: "felarumi" | "felanumio" | "feladeck", title: string): string {
   const clean = title.replace(/[\\/\u0000]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120) || "Untitled";
-  const dir = kind === "felarumi" ? TREPEN_DIR : TREGRID_DIR;
+  const dir = kind === "felarumi" ? TREPEN_DIR : kind === "felanumio" ? TREGRID_DIR : PROVENDECK_DIR;
   const ext = nativeExt(kind);
   return `${dir}/${clean}${ext}`;
 }
@@ -72,7 +76,7 @@ export interface SaveResult {
 
 /** Write a snapshot into the ProvenStorage volume and compare-and-swap the registry head. */
 export async function saveSnapshot(opts: {
-  kind: "felarumi" | "felanumio";
+  kind: "felarumi" | "felanumio" | "feladeck";
   title: string;
   bytes: Uint8Array;
   owner: Address;
@@ -87,7 +91,7 @@ export async function saveSnapshot(opts: {
     name: VOLUME_NAME,
   });
   const path = snapshotPath(opts.kind, opts.title);
-  const mime = opts.kind === "felarumi" ? "application/vnd.felarumi+json" : "application/vnd.felanumio+json";
+  const mime = opts.kind === "felarumi" ? "application/vnd.felarumi+json" : opts.kind === "felanumio" ? "application/vnd.felanumio+json" : DECK_MIME;
   const stat = await volume.put(path, opts.bytes, { mime });
   const history = await volume.history();
   const latest = history[history.length - 1];

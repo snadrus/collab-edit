@@ -40,6 +40,7 @@ export async function buildStatic(): Promise<void> {
       p2p: path.join(ROOT, "p2p/src/boot.ts"),
       app: path.join(ROOT, "src/client/main.ts"),
       "sheets/app": path.join(ROOT, "apps/felanumio/src/client.ts"),
+      "deck/app": path.join(ROOT, "apps/provendeck/src/client.ts"),
     },
     bundle: true,
     format: "esm",
@@ -74,6 +75,10 @@ export async function buildStatic(): Promise<void> {
     path.join(DIST, "sheets/index.html"),
     inject(fs.readFileSync(path.join(sheets, "index.html"), "utf8"), '<script src="/sheets/app.js"></script>'),
   );
+  const deck = path.join(ROOT, "apps/provendeck/public");
+  fs.mkdirSync(path.join(DIST, "deck"), { recursive: true });
+  fs.copyFileSync(path.join(deck, "app.css"), path.join(DIST, "deck/app.css"));
+  fs.writeFileSync(path.join(DIST, "deck/index.html"), fs.readFileSync(path.join(deck, "index.html"), "utf8"));
   fs.mkdirSync(path.join(DIST, "ui"), { recursive: true });
   copyFile(path.join(ROOT, "packages/ui/shell.css"), path.join(DIST, "ui/shell.css"));
 }
@@ -120,6 +125,10 @@ const server = createServer((req, res) => {
   }
   if (under(["/provengrid", "/tregrid", "/figrid", "/felanumio"]) || pathname === "/sheets" || pathname === "/sheets/" || pathname.startsWith("/sheets/b/") || /^\/sheets\/[vce]\/[^/]+\/?$/.test(pathname)) {
     sendFile(res, path.join(DIST, "sheets/index.html"));
+    return;
+  }
+  if (pathname === "/provendeck" || pathname === "/provendeck/" || pathname === "/deck" || pathname === "/deck/" || pathname.startsWith("/provendeck/d/") || pathname.startsWith("/deck/d/")) {
+    sendFile(res, path.join(DIST, "deck/index.html"));
     return;
   }
   const file = safeFile(pathname);
