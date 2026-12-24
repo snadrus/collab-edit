@@ -11,20 +11,20 @@
 </head>
 <body>
   <div id="app">
-    <header class="topbar">
+    <header class="topbar" role="banner">
       <a class="mark logo" href="/provensign/" aria-label="ProvenSign home"><img src="/tresign.svg" alt=""></a>
       <input id="title" aria-label="PDF title" value="Untitled PDF" maxlength="200" autocomplete="off">
       <span id="status" class="status" role="status">Open a PDF to begin</span>
       <span id="page-indicator" class="page-indicator" data-testid="page-indicator">Page 0 of 0</span>
-      <div id="avatars" class="avatars" aria-label="People here"></div>
-      <button type="button" id="sidebar-toggle" class="tool-text phone-only" aria-label="Pages and outline">Pages</button>
-      <button type="button" id="notes-btn" class="tool-text" aria-haspopup="dialog">Notes</button>
-      <button type="button" id="comments-btn" class="tool-text" aria-haspopup="dialog">Comments</button>
-      <button type="button" id="fields-btn" class="tool-text" aria-haspopup="dialog">Fields</button>
-      <button type="button" id="sign-btn" class="tool-text" aria-haspopup="dialog">Sign</button>
-      <button type="button" id="verify-btn" class="tool-text" aria-haspopup="dialog">Verify</button>
+      <div id="avatars" class="avatars" role="list" aria-label="People here"></div>
+      <button type="button" id="sidebar-toggle" class="tool-text phone-only" aria-label="Pages and outline" aria-controls="sidebar" aria-expanded="false">Pages</button>
+      <button type="button" id="notes-btn" class="tool-text" aria-haspopup="dialog" aria-controls="notes-pane">Notes</button>
+      <button type="button" id="comments-btn" class="tool-text" aria-haspopup="dialog" aria-controls="comments">Comments</button>
+      <button type="button" id="fields-btn" class="tool-text" aria-haspopup="dialog" aria-controls="fields-pane">Fields</button>
+      <button type="button" id="sign-btn" class="tool-text" aria-haspopup="dialog" aria-controls="sign-dialog">Sign</button>
+      <button type="button" id="verify-btn" class="tool-text" aria-haspopup="dialog" aria-controls="signatures">Verify</button>
       <button type="button" id="open-btn" class="tool-text">Open</button>
-      <button type="button" id="share" class="share" aria-haspopup="dialog">Share</button>
+      <button type="button" id="share" class="share" aria-haspopup="dialog" aria-controls="share-dialog">Share</button>
       <button type="button" id="download-btn" class="tool-text">Download</button>
       <input id="file-pdf" type="file" accept=".pdf,application/pdf" hidden aria-label="Open PDF">
     </header>
@@ -33,16 +33,16 @@
 
     <div class="toolbar" id="toolbar" role="toolbar" aria-label="Annotation tools">
       <button type="button" class="tool-text" data-tool="select" aria-pressed="true">Select</button>
-      <button type="button" class="tool-text" data-tool="highlight">Highlight</button>
-      <button type="button" class="tool-text" data-tool="underline">Underline</button>
-      <button type="button" class="tool-text" data-tool="strikeout">Strikeout</button>
-      <button type="button" class="tool-text" data-tool="note">Sticky Note</button>
-      <button type="button" class="tool-text" data-tool="ink">Freehand Ink</button>
-      <button type="button" class="tool-text" data-tool="textbox">Text Box</button>
-      <button type="button" class="tool-text" data-tool="rect">Rectangle</button>
-      <button type="button" class="tool-text" data-tool="redact-mark">Redact Mark</button>
-      <button type="button" class="tool-text" data-tool="form-value">Form Fill</button>
-      <button type="button" class="tool-text" data-tool="place-fields" id="place-fields">Place fields</button>
+      <button type="button" class="tool-text" data-tool="highlight" aria-pressed="false">Highlight</button>
+      <button type="button" class="tool-text" data-tool="underline" aria-pressed="false">Underline</button>
+      <button type="button" class="tool-text" data-tool="strikeout" aria-pressed="false">Strikeout</button>
+      <button type="button" class="tool-text" data-tool="note" aria-pressed="false">Sticky Note</button>
+      <button type="button" class="tool-text" data-tool="ink" aria-pressed="false">Freehand Ink</button>
+      <button type="button" class="tool-text" data-tool="textbox" aria-pressed="false">Text Box</button>
+      <button type="button" class="tool-text" data-tool="rect" aria-pressed="false">Rectangle</button>
+      <button type="button" class="tool-text" data-tool="redact-mark" aria-pressed="false">Redact Mark</button>
+      <button type="button" class="tool-text" data-tool="form-value" aria-pressed="false">Form Fill</button>
+      <button type="button" class="tool-text" data-tool="place-fields" id="place-fields" aria-pressed="false">Place fields</button>
       <label class="tool-label" id="field-kind-wrap" hidden>Field
         <select id="field-kind" aria-label="Field kind">
           <option value="signature">Signature</option>
@@ -75,18 +75,18 @@
     <div id="workspace" hidden>
       <aside id="sidebar" aria-label="Pages and outline">
         <h2>Pages</h2>
-        <div id="thumbs"></div>
+        <div id="thumbs" role="list"></div>
         <h2>Outline</h2>
-        <nav id="outline"></nav>
+        <nav id="outline" aria-label="Document outline"></nav>
       </aside>
-      <main id="stage">
+      <main id="stage" aria-label="PDF pages">
         <div id="pages"></div>
       </main>
-      <aside id="notes-pane" hidden role="dialog" aria-label="Sticky notes">
+      <aside id="notes-pane" hidden role="dialog" aria-modal="true" aria-label="Sticky notes">
         <h2>Sticky notes</h2>
         <div id="note-list"></div>
       </aside>
-      <aside id="signatures" hidden role="dialog" aria-label="Signatures">
+      <aside id="signatures" hidden role="dialog" aria-modal="true" aria-label="Signatures">
         <h2>Signatures</h2>
         <p id="verify-overall" class="verify-status" data-testid="verify-overall">Unsigned</p>
         <dl id="verify-base" class="verify-base">
@@ -103,7 +103,7 @@
         </div>
         <button type="button" id="verify-close">Close</button>
       </aside>
-      <aside id="fields-pane" hidden role="dialog" aria-label="Fields">
+      <aside id="fields-pane" hidden role="dialog" aria-modal="true" aria-label="Fields">
         <h2>Fields</h2>
         <div id="field-list"></div>
         <h2>Requests</h2>
@@ -123,18 +123,18 @@
     </div>
   </div>
 
-  <div id="share-dialog" hidden role="dialog" aria-modal="true" aria-label="Share">
+  <div id="share-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="share-title">
     <div class="card">
-      <h2>Share</h2>
+      <h2 id="share-title">Share</h2>
       <button type="button" id="copy-link">Copy Link</button>
       <div id="role-links"></div>
       <button type="button" id="share-close">Close</button>
     </div>
   </div>
 
-  <div id="sign-dialog" hidden role="dialog" aria-modal="true" aria-label="Sign this PDF">
+  <div id="sign-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="sign-title">
     <div class="card">
-      <h2>Sign this PDF</h2>
+      <h2 id="sign-title">Sign this PDF</h2>
       <label for="sign-purpose-input">Purpose</label>
       <input id="sign-purpose-input" maxlength="200" value="Approve &amp; sign" autocomplete="off">
       <p id="sign-purpose" class="sr-only">Approve &amp; sign</p>
@@ -151,11 +151,13 @@
   <div id="fields-sheet" class="sheet fields-sheet" hidden role="dialog" aria-modal="true" aria-label="Fields"></div>
   <div id="sign-sheet" class="sheet sign-sheet" hidden role="dialog" aria-modal="true" aria-label="Signatures"></div>
 
+  <div id="page-indicator-phone" class="page-indicator-phone" data-testid="page-indicator-phone" hidden>Page 0 of 0</div>
   <button type="button" id="next-field" hidden>Next field</button>
+  <div id="offline-chip" class="offline-chip" data-testid="offline-chip" role="status" aria-live="polite" hidden>Offline — changes queued locally</div>
 
-  <div id="place-dialog" hidden role="dialog" aria-modal="true" aria-label="Assign field">
+  <div id="place-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="place-title">
     <div class="card">
-      <h2>Assign field</h2>
+      <h2 id="place-title">Assign field</h2>
       <label for="place-assignee">Signer wallet or name</label>
       <input id="place-assignee" maxlength="80" autocomplete="off">
       <label class="tool-label"><input type="checkbox" id="place-required" checked> Required</label>
@@ -164,9 +166,9 @@
     </div>
   </div>
 
-  <div id="decline-dialog" hidden role="dialog" aria-modal="true" aria-label="Decline to sign">
+  <div id="decline-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="decline-title">
     <div class="card">
-      <h2>Decline to sign</h2>
+      <h2 id="decline-title">Decline to sign</h2>
       <label for="decline-reason">Reason</label>
       <textarea id="decline-reason" rows="3" maxlength="400"></textarea>
       <button type="button" id="decline-confirm">Decline to sign</button>
@@ -174,7 +176,7 @@
     </div>
   </div>
   <div id="verify-page" hidden>
-    <header class="topbar verify-topbar">
+    <header class="topbar verify-topbar" role="banner">
       <a class="mark logo" href="/provensign/" aria-label="ProvenSign home"><img src="/tresign.svg" alt=""></a>
       <strong class="verify-title">Verify a signed PDF</strong>
       <a class="tool-text verify-editor-link" href="/provensign/">Open editor</a>

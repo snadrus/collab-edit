@@ -1,5 +1,6 @@
 import { hostBase, routePath, shareLink } from "../../../p2p/src/host-base.ts";
 import { appendRoleShareRows, joinRoomFragment, liveShareLink, roleTokenFromHash, splitRoomFragment } from "../../../p2p/src/roles.ts";
+import { readPrivateVersion, splitPrivateFragment } from "../../../p2p/src/private-link.ts";
 import { hexAlpha } from "../../../packages/core/src/palette.ts";
 import { Annotator, type Tool } from "./annotate.ts";
 import {
@@ -123,6 +124,13 @@ let walletAddress = "";
 let pendingPlace: { page: number; rect: Rect } | null = null;
 let placeDrag: { page: number; start: { x: number; y: number }; current: { x: number; y: number } } | null = null;
 let nextFieldId = "";
+let hubUp = false;
+let ownerAway = false;
+let reconnectTimer = 0;
+let liveRev = 0;
+const OFFLINE_CHIP = "Offline — changes queued locally";
+const AWAY_CHIP = "Offline — owner is away";
+const AWAY_BANNER = "Owner is away — read-only";
 
 type CommentAnchor = { page: number; rect?: Rect; quote: string; annotation?: string };
 const rejects: { reason: string; t?: string }[] = [];
@@ -164,15 +172,46 @@ function applyLock(): void {
   void paintVerify();
 }
 
+function browserOffline(): boolean {
+  return navigator.onLine === false;
+}
+
+function hubDisconnected(): boolean {
+  return live && liveReady && !hubUp;
+}
+
+function isOffline(): boolean {
+  return browserOffline() || hubDisconnected() || ownerAway;
+}
+
+function paintOfflineChip(): void {
+  let chip = document.getElementById("offline-chip");
+  if (!chip) {
+    chip = document.createElement("div");
+    chip.id = "offline-chip";
+    chip.dataset.testid = "offline-chip";
+    chip.setAttribute("role", "status");
+    chip.setAttribute("aria-live", "polite");
+    chip.hidden = true;
+    document.body.append(chip);
+  }
+  const offline = isOffline();
+  chip.hidden = !offline;
+  chip.textContent = ownerAway ? AWAY_CHIP : OFFLINE_CHIP;
+  document.body.dataset.offline = offline ? "1" : "0";
+  if (offline) setStatus(chip.textContent);
+}
+
 function canEdit(): boolean {
-  return role === "edit" && !locked && !signed();
+  return role === "edit" && !locked && !signed() && !ownerAway;
 }
 
 function canComment(): boolean {
-  return (role === "edit" || role === "comment") && !locked && !signed();
+  return (role === "edit" || role === "comment") && !locked && !signed() && !ownerAway;
 }
 
 function canSign(): boolean {
+  if (ownerAway) return false;
   return !live || role === "edit" || role === "signer" || owner;
 }
 
@@ -202,7 +241,13 @@ function announce(text: string): void {
 
 function pageIndicator(): void {
   const total = pdfDoc?.numPages || 0;
-  $("#page-indicator").textContent = total ? `Page ${currentPage} of ${total}` : "Page 0 of 0";
+  const text = total ? `Page ${currentPage} of ${total}` : "Page 0 of 0";
+  $("#page-indicator").textContent = text;
+  const phoneCounter = document.querySelector("#page-indicator-phone") as HTMLElement | null;
+  if (phoneCounter) {
+    phoneCounter.textContent = text;
+    phoneCounter.hidden = !phone() || !total;
+  }
 }
 
 function send(msg: unknown): void {
@@ -389,6 +434,7 @@ async function paintThumbs(): Promise<void> {
     btn.className = "thumb" + (i === currentPage ? " on" : "");
     btn.dataset.page = String(i);
     btn.setAttribute("aria-label", `Page ${i}`);
+    btn.setAttribute("role", "listitem");
     const canvas = document.createElement("canvas");
     const num = document.createElement("span");
     num.className = "num";
@@ -421,6 +467,8 @@ async function paintPages(): Promise<void> {
     wrap.className = "page";
     wrap.dataset.page = String(i);
     wrap.id = `page-${i}`;
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", `Page ${i}`);
     host.append(wrap);
     const view = await renderPage(page, zoom, wrap);
     pageViews.set(i, view);
@@ -722,8 +770,10 @@ function paintAvatars(): void {
   for (const person of people) {
     const el = document.createElement("div");
     el.className = "avatar";
+    el.setAttribute("role", "listitem");
     el.style.background = person.sid === SID ? hexAlpha(person.color, 0.85) : person.color;
     el.title = person.name + " · page " + person.page;
+    el.setAttribute("aria-label", person.name + " · page " + person.page);
     el.dataset.sid = person.sid;
     el.dataset.page = String(person.page);
     el.textContent = (person.name.trim()[0] || "?").toUpperCase();
@@ -741,6 +791,14 @@ function paintRole(): void {
     banner.textContent = "Locked after signing";
     ($("#title") as HTMLInputElement).readOnly = true;
     paintCeremony();
+    return;
+  }
+  if (ownerAway) {
+    banner.hidden = false;
+    banner.textContent = AWAY_BANNER;
+    ($("#title") as HTMLInputElement).readOnly = true;
+    paintCeremony();
+    paintOfflineChip();
     return;
   }
   ($("#title") as HTMLInputElement).readOnly = false;
@@ -891,6 +949,10 @@ async function copySignerLink(): Promise<void> {
 }
 
 function confirmDecline(): void {
+  if (ownerAway) {
+    setStatus(AWAY_BANNER);
+    return;
+  }
   const req = myRequest();
   if (!req || req.status !== "pending") {
     setStatus("No pending request to decline");
@@ -996,10 +1058,11 @@ function setTool(tool: Tool): void {
   annotator?.setTool(tool);
   const kindWrap = $("#field-kind-wrap");
   if (kindWrap) kindWrap.hidden = tool !== "place-fields";
-  document.querySelectorAll<HTMLButtonElement>("[data-tool]").forEach((btn) => {
+  document.querySelectorAll<HTMLButtonElement>("#toolbar [data-tool]").forEach((btn) => {
     btn.setAttribute("aria-pressed", btn.dataset.tool === tool ? "true" : "false");
     btn.classList.toggle("on", btn.dataset.tool === tool);
   });
+  document.body.removeAttribute("aria-pressed");
   if (tool === "highlight" || tool === "underline" || tool === "strikeout") {
     annotator?.applyMarkupFromSelection(tool);
   }
@@ -1030,6 +1093,23 @@ async function openShare(): Promise<void> {
   const rows = $("#role-links");
   rows.replaceChildren();
   appendRoleShareRows(rows, shareLink(location.href));
+  const fp = splitPrivateFragment(location.hash).fp;
+  if (fp) {
+    const priv = document.createElement("button");
+    priv.type = "button";
+    priv.id = "copy-private-link";
+    priv.textContent = "Copy private link";
+    priv.addEventListener("click", () => {
+      const url = liveShareLink(shareLink(location.href));
+      void navigator.clipboard.writeText(url).then(() => {
+        priv.textContent = "Copied";
+        window.setTimeout(() => {
+          priv.textContent = "Copy private link";
+        }, 1500);
+      }).catch(() => announce(url));
+    });
+    rows.append(priv);
+  }
   dialog.hidden = false;
   ($("#share-close") as HTMLButtonElement).focus();
 }
@@ -1046,7 +1126,18 @@ function connectLive(id: string): void {
   const proto = location.protocol === "https:" ? "wss" : "ws";
   ws = new WebSocket(`${proto}://${location.host}/ws/pdf?pdf=${encodeURIComponent(id)}`);
   ws.onopen = () => {
+    hubUp = true;
     send({ t: "hello", sid: SID, name: selfName, token: roleTokenFromHash() || undefined, wallet: walletAddress || undefined });
+    paintOfflineChip();
+  };
+  ws.onclose = () => {
+    hubUp = false;
+    paintOfflineChip();
+    window.clearTimeout(reconnectTimer);
+    reconnectTimer = window.setTimeout(() => {
+      if (navigator.onLine === false) return;
+      connectLive(id);
+    }, 800);
   };
   ws.onmessage = (ev) => {
     const msg = JSON.parse(String(ev.data)) as Record<string, unknown>;
@@ -1055,12 +1146,16 @@ function connectLive(id: string): void {
       session = next;
       threads = ((msg.threads as unknown[]) || next.threads || []).map((item) => sanitizePdfThread(item)).filter((item): item is PdfThread => !!item);
       role = msg.role === "comment" || msg.role === "view" || msg.role === "signer" ? msg.role : "edit";
+      ownerAway = false;
+      liveRev = Number(msg.rev) || 0;
       locked = msg.locked === true || (session.signatures && session.signatures.length > 0);
+      liveReady = true;
+      hubUp = true;
+      paintOfflineChip();
       const self = msg.self as { name?: string; color?: string };
       selfName = self?.name || selfName;
       selfColor = self?.color || selfColor;
       remotes = ((msg.presence as typeof remotes) || []).filter((person) => person.sid && person.sid !== SID);
-      liveReady = true;
       lastSent = snapshotAnnots();
       paintRole();
       paintAvatars();
@@ -1142,13 +1237,20 @@ function connectLive(id: string): void {
       session.title = msg.title;
       ($("#title") as HTMLInputElement).value = msg.title;
     } else if (msg.t === "access") {
-      if (typeof msg.banner === "string" && /away|read-only/i.test(msg.banner)) role = "view";
-      else role = msg.role === "comment" || msg.role === "view" || msg.role === "signer" ? msg.role : "edit";
+      role = msg.role === "comment" || msg.role === "view" || msg.role === "signer" ? msg.role : "edit";
+      ownerAway = typeof msg.banner === "string" && /away|read-only/i.test(msg.banner);
+      if (ownerAway) role = "view";
       if (msg.locked === true) locked = true;
       paintRole();
       paintComments();
       paintCeremony();
       setTool("select");
+      paintOfflineChip();
+      const wait = document.querySelector("#p2p-wait") as HTMLElement | null;
+      if (wait && ownerAway) {
+        wait.hidden = false;
+        wait.textContent = AWAY_BANNER;
+      }
     } else if (msg.t === "reject") {
       rejects.push({ reason: String(msg.reason || msg.error || ""), t: typeof msg.t === "string" ? msg.t : undefined });
       setStatus(String(msg.reason || "Rejected"));
@@ -1331,6 +1433,7 @@ async function prfFromPasskey(): Promise<Uint8Array | null> {
 
 async function finishSign(kind: "wallet" | "passkey"): Promise<void> {
   try {
+    if (!canSign()) throw new Error(ownerAway ? AWAY_BANNER : "You cannot sign this PDF");
     if (!baseBytes) throw new Error("Open a PDF first");
     if (needsBaseUpload(session) && !pdfHost()?.ensureBasePieceCid) {
       $("#sign-host-notice").hidden = false;
@@ -1386,7 +1489,7 @@ function bindUi(): void {
     session: () => session,
     pageView: (page) => pageViews.get(page),
     widgets: () => widgets,
-    canAnnotate: () => canEdit() || (!live && !locked && !signed()),
+    canAnnotate: () => canEdit() || (!live && !locked && !signed() && !ownerAway),
     onChange: () => {
       annotator?.paint();
       paintNotes();
@@ -1527,9 +1630,10 @@ function bindUi(): void {
     pendingAnchor = null;
   });
   $("#sidebar-toggle").addEventListener("click", () => {
-    $("#sidebar").classList.toggle("open");
+    const open = $("#sidebar").classList.toggle("open");
+    $("#sidebar-toggle").setAttribute("aria-expanded", open ? "true" : "false");
   });
-  document.querySelectorAll<HTMLButtonElement>("[data-tool]").forEach((btn) => {
+  document.querySelectorAll<HTMLButtonElement>("#toolbar [data-tool]").forEach((btn) => {
     btn.addEventListener("click", () => setTool((btn.dataset.tool || "select") as Tool));
   });
   $("#stage").addEventListener("scroll", () => {
@@ -1572,6 +1676,7 @@ function bindUi(): void {
   });
   window.addEventListener("resize", () => {
     document.body.classList.toggle("phone", phone());
+    pageIndicator();
     if (fitWidth && pdfDoc) void paintPages();
   });
 }
@@ -1588,7 +1693,22 @@ function api() {
     openBytes: (bytes: Uint8Array, title = "reopen.pdf") => loadBytes(bytes, title),
     redactLabel: REDACT_LABEL,
     role: () => role,
-    locked: () => locked || signed(),
+    locked: () => locked || signed() || ownerAway,
+    ownerAway: () => ownerAway,
+    offline: () => isOffline(),
+    copyState: () => ({
+      raw: JSON.stringify({
+        kind: "provensign-copy",
+        title: session.title,
+        session: { ...session, threads },
+        threads,
+        base: baseBytes ? bytesToBase64(baseBytes) : "",
+        file: fileBytes ? bytesToBase64(fileBytes) : baseBytes ? bytesToBase64(baseBytes) : "",
+      }),
+      title: session.title,
+      rev: liveRev,
+      dirty: ownerAway || (!live && !!baseBytes),
+    }),
     rejects: () => rejects.slice(),
     send: (msg: unknown) => send(msg),
     threads: () => threads,
@@ -1701,14 +1821,49 @@ function bindVerifyPage(): void {
   });
 }
 
+async function loadPrivatePdf(): Promise<boolean> {
+  const injected = (window as unknown as { __p2pPrivatePdf?: { bytes: Uint8Array; title: string } }).__p2pPrivatePdf;
+  if (injected?.bytes?.length) {
+    await loadBytes(injected.bytes, injected.title || "Private PDF");
+    return true;
+  }
+  if (!splitPrivateFragment(location.hash).fp) return false;
+  if (roomId()) return false;
+  try {
+    const bytes = await readPrivateVersion();
+    if (!bytes || bytes.length < 5) return false;
+    const name = new URLSearchParams(location.search).get("name") || "Private PDF";
+    await loadBytes(bytes, name);
+    return true;
+  } catch {
+    setStatus("Could not open this private PDF");
+    announce("Could not open this private PDF");
+    return false;
+  }
+}
+
+function bindConnectivity(): void {
+  window.addEventListener("offline", () => paintOfflineChip());
+  window.addEventListener("online", () => {
+    paintOfflineChip();
+    if (live && pdfId && (!ws || ws.readyState !== WebSocket.OPEN)) connectLive(pdfId);
+    paintOfflineChip();
+  });
+  paintOfflineChip();
+}
+
 async function boot(): Promise<void> {
   document.body.classList.toggle("phone", phone());
   bindUi();
+  bindConnectivity();
   setTool("select");
   pageIndicator();
   paintRole();
   paintAvatars();
   (window as unknown as { __pdf: unknown }).__pdf = api();
+  window.addEventListener("provensign-private", () => {
+    void loadPrivatePdf();
+  });
   if (verifyMode()) {
     bindVerifyPage();
     (window as unknown as { __pdfVerify: unknown }).__pdfVerify = {
@@ -1725,7 +1880,11 @@ async function boot(): Promise<void> {
     return;
   }
   const id = roomId();
-  if (p2p() && id) connectLive(id);
+  if (p2p() && id) {
+    connectLive(id);
+    return;
+  }
+  await loadPrivatePdf();
 }
 
 void boot();
