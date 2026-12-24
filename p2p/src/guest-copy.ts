@@ -5,9 +5,9 @@
  * ("Participant copies") so they can bring it into their own drive and keep owning the document.
  */
 
-import { GRID_EXT, PEN_EXT } from "./folder-save.ts";
+import { DECK_EXT, GRID_EXT, PEN_EXT } from "./folder-save.ts";
 
-export type CopyKind = "doc" | "book";
+export type CopyKind = "doc" | "book" | "deck";
 
 export interface CopyOrigin {
   /** Room key of the original document, e.g. "doc:abc123". */
@@ -53,8 +53,12 @@ function offerMs(): number {
 }
 
 function copyState(kind: CopyKind): CopyState | null {
-  const w = window as unknown as { __editor?: { copyState?: () => CopyState }; __sheet?: { copyState?: () => CopyState } };
-  const api = kind === "doc" ? w.__editor : w.__sheet;
+  const w = window as unknown as {
+    __editor?: { copyState?: () => CopyState };
+    __sheet?: { copyState?: () => CopyState };
+    __deck?: { copyState?: () => CopyState };
+  };
+  const api = kind === "doc" ? w.__editor : kind === "book" ? w.__sheet : w.__deck;
   try {
     return api?.copyState?.() ?? null;
   } catch {
@@ -80,9 +84,21 @@ function notifyProvenStorage(): void {
   }
 }
 
-/** The copy's file: the editor's own export plus a `copyOf` record. */
+function stripShareSecrets(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stripShareSecrets);
+  if (!value || typeof value !== "object") return value;
+  const rec = value as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(rec)) {
+    if (key === "tokens" || key === "share" || key === "access") continue;
+    out[key] = stripShareSecrets(item);
+  }
+  return out;
+}
+
+/** The copy's file: the editor's own export plus a `copyOf` record. Owner share and role tokens are stripped. */
 export function copyFile(state: CopyState, origin: CopyOrigin): string {
-  const parsed = JSON.parse(state.raw) as Record<string, unknown>;
+  const parsed = stripShareSecrets(JSON.parse(state.raw)) as Record<string, unknown>;
   return JSON.stringify({ ...parsed, copyOf: origin });
 }
 
@@ -96,7 +112,7 @@ export const COPIES_DIR = "/Copies";
 
 export function queueCopy(kind: CopyKind, id: string, content: string, title: string): string {
   const dir = COPIES_DIR;
-  const ext = kind === "doc" ? PEN_EXT : GRID_EXT;
+  const ext = kind === "doc" ? PEN_EXT : kind === "deck" ? DECK_EXT : GRID_EXT;
   const name = copyTitle(title).replace(/[\\/:*?"<>|]+/g, " ").trim() + ext;
   const path = `${dir}/${name}`;
   let ops: Record<string, unknown>[] = [];
@@ -121,6 +137,28 @@ export interface GuestCopyHooks {
   ownerOnline: () => boolean;
   ownerName: () => string;
   sendToOwner: (body: unknown) => void;
+  /** ProvenDeck guests are read-only while the owner is away, so the offer is timed from owner-away, not unsaved edits. */
+  offerWhenAway?: boolean;
+}
+
+function hostStorageMounted(): boolean {
+  try {
+    if (new URLSearchParams(location.search).get("fifolders") === "1") return true;
+    return Boolean((window as unknown as { __fifolders?: unknown }).__fifolders);
+  } catch {
+    return false;
+  }
+}
+
+function downloadCopy(content: string, title: string, kind: CopyKind): void {
+  const ext = kind === "doc" ? PEN_EXT : kind === "deck" ? DECK_EXT : GRID_EXT;
+  const name = copyTitle(title).replace(/[\\/:*?"<>|]+/g, " ").trim() + ext;
+  const blob = new Blob([content], { type: "application/json" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(link.href);
 }
 
 /** Guest side: the timed offer, the save, and the hand-off once the owner is back. */
@@ -146,7 +184,7 @@ export function installGuestCopy(h: GuestCopyHooks): { ownerBack: () => void; ac
     const save = document.createElement("button");
     save.type = "button";
     save.id = "p2p-copy-save";
-    save.textContent = "Save a copy";
+    save.textContent = h.kind === "deck" ? "Save a copy to My Folders (/Copies)" : "Save a copy";
     const later = document.createElement("button");
     later.type = "button";
     later.id = "p2p-copy-later";
@@ -168,6 +206,7 @@ export function installGuestCopy(h: GuestCopyHooks): { ownerBack: () => void; ac
     const path = queueCopy(h.kind, h.id, content, state.title);
     copyPath = path;
     copyOp = `copy:${h.kind}:${h.id}`;
+    if (!hostStorageMounted()) downloadCopy(content, state.title, h.kind);
     if (handOff) localStorage.setItem(pendingKey(h.kind, h.id), JSON.stringify({ content, title: state.title, origin }));
     if (!bar) show();
     const text = bar!.querySelector("#p2p-copy-text") as HTMLElement;
@@ -238,7 +277,7 @@ export function installGuestCopy(h: GuestCopyHooks): { ownerBack: () => void; ac
     paintGuestStatus(state);
     // Edits the owner has not acknowledged. A present owner acks within moments, so unsaved edits that stay
     // unacknowledged (owner gone, asleep, or offline) for the offer delay mean the owner is away.
-    const waiting = !!state?.dirty;
+    const waiting = h.offerWhenAway ? !h.ownerOnline() : !!state?.dirty;
     if (!waiting) {
       since = 0;
       if (bar && !bar.querySelector("#p2p-copy-open")) close();

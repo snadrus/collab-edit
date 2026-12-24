@@ -1,7 +1,8 @@
 import { restoreDoc } from "../../../src/shared/doc.ts";
 import { listRecords, loadRecord, saveRecord } from "../../../p2p/src/idb.ts";
 import { hostBase, routePath, shareLink } from "../../../p2p/src/host-base.ts";
-import { appendRoleShareRows, liveShareLink, roleTokenFromHash } from "../../../p2p/src/roles.ts";
+import { appendRoleShareRows, joinRoomFragment, liveShareLink, roleTokenFromHash, splitRoomFragment } from "../../../p2p/src/roles.ts";
+import { readPrivateVersion, splitPrivateFragment } from "../../../p2p/src/private-link.ts";
 import { hexAlpha } from "../../../packages/core/src/palette.ts";
 import { type Book, emptyBook } from "../../felanumio/src/ot.ts";
 import { DeckClient } from "./sync.ts";
@@ -19,6 +20,7 @@ import {
   makeSlide,
   newId,
   parseDeck,
+  parseDeckFile,
   sanitizeDeckThread,
   serializeDeck,
   templateDeck,
@@ -88,6 +90,12 @@ let previewId: string | null = null;
 let gridUnavailable = false;
 let signResults: { stored: { signer: string; method: "wallet" | "passkey"; timestamp: number; name?: string }; status: string }[] = [];
 let embedPaint = 0;
+let hubUp = false;
+let reconnectTimer = 0;
+let offlineOps: DeckOp[][] = [];
+let ownerAway = false;
+const OFFLINE_CHIP = "Offline — changes queued locally";
+const AWAY_BANNER = "Owner is away — read-only";
 
 function deckW(): number {
   return deck.size.w;
@@ -104,7 +112,95 @@ function phone(): boolean {
 }
 
 function canEdit(): boolean {
-  return role === "edit";
+  return role === "edit" && !ownerAway;
+}
+
+function browserOffline(): boolean {
+  return navigator.onLine === false;
+}
+
+function hubDisconnected(): boolean {
+  return live && liveReady && !hubUp;
+}
+
+function isOffline(): boolean {
+  return browserOffline() || hubDisconnected();
+}
+
+function queued(): boolean {
+  return offlineOps.length > 0 || !!(client?.inflight || client?.pending);
+}
+
+function paintOfflineChip(): void {
+  let chip = document.getElementById("offline-chip");
+  if (!chip) {
+    chip = document.createElement("div");
+    chip.id = "offline-chip";
+    chip.dataset.testid = "offline-chip";
+    chip.setAttribute("role", "status");
+    chip.setAttribute("aria-live", "polite");
+    chip.hidden = true;
+    document.body.append(chip);
+  }
+  const offline = isOffline();
+  chip.hidden = !offline;
+  chip.textContent = OFFLINE_CHIP;
+  document.body.dataset.offline = offline ? "1" : "0";
+  document.body.dataset.queued = queued() ? "1" : "0";
+  if (offline) setStatus(OFFLINE_CHIP);
+  else if (queued()) setStatus("Syncing…");
+  else if (live) setStatus(owner ? "Saved on this device" : "Live");
+}
+
+function persistQueue(): void {
+  if (!deckId) return;
+  try {
+    sessionStorage.setItem("provendeck-queue:" + deckId, JSON.stringify(offlineOps));
+  } catch {
+    // Private mode still keeps the in-memory queue.
+  }
+}
+
+function restoreQueue(): void {
+  if (!deckId) return;
+  try {
+    const raw = sessionStorage.getItem("provendeck-queue:" + deckId);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as DeckOp[][];
+    if (Array.isArray(parsed)) offlineOps = parsed.filter((ops) => Array.isArray(ops) && ops.length);
+  } catch {
+    offlineOps = [];
+  }
+}
+
+function enqueueOps(ops: DeckOp[]): void {
+  if (!ops.length) return;
+  offlineOps.push(ops);
+  persistQueue();
+  paintOfflineChip();
+}
+
+let flushing = false;
+
+function flushQueue(): void {
+  if (flushing || isOffline() || !client || !live) return;
+  flushing = true;
+  try {
+    while (offlineOps.length) {
+      const ops = offlineOps[0];
+      const wire = client.push(ops);
+      if (!wire) break;
+      // Shift before send: the p2p socket delivers the ack synchronously, and that ack flushes again.
+      offlineOps.shift();
+      persistQueue();
+      send({ t: "op", reqId: wire.reqId, rev: wire.baseRev, ops: wire.delta.ops, delta: wire.delta });
+    }
+    deck = client.view();
+    paintOfflineChip();
+    if (!queued()) setStatus(owner ? "Saved on this device" : "Live");
+  } finally {
+    flushing = false;
+  }
 }
 
 function canComment(): boolean {
@@ -156,11 +252,11 @@ function announce(text: string): void {
 }
 
 async function persist(): Promise<void> {
-  setStatus("Saving…");
+  if (!isOffline()) setStatus("Saving…");
   const payload = { ...deck, ...(threads.length ? { threads } : {}) };
   if (live && deckId) {
     // The owner hub persists the shared file, including role tokens. A guest copy never keeps those tokens.
-    if (!owner) {
+    if (!owner || isOffline()) {
       await saveRecord({
         key: "deck:" + deckId,
         kind: "deck",
@@ -171,7 +267,7 @@ async function persist(): Promise<void> {
         data: { title: deck.title, rev: client?.rev || 0, deck: payload, threads },
       });
     }
-    setStatus(owner ? "Saved on this device" : "Live");
+    if (!isOffline()) setStatus(owner ? "Saved on this device" : "Live");
     return;
   }
   await saveRecord({
@@ -183,7 +279,8 @@ async function persist(): Promise<void> {
     rev: 0,
     data: payload,
   });
-  setStatus("Saved on this device");
+  if (isOffline()) setStatus(OFFLINE_CHIP);
+  else setStatus("Saved on this device");
 }
 
 function scheduleSave(): void {
@@ -197,7 +294,10 @@ function commit(ops: DeckOp[], recordUndo = true, redraw = true): void {
     undoStack.push(invert(deck, ops));
     redoStack = [];
   }
-  if (live && client) {
+  if (live && client && isOffline()) {
+    deck = apply(deck, ops);
+    enqueueOps(ops);
+  } else if (live && client) {
     const wire = client.push(ops);
     deck = client.view();
     if (wire) send({ t: "op", reqId: wire.reqId, rev: wire.baseRev, ops: wire.delta.ops, delta: wire.delta });
@@ -207,6 +307,7 @@ function commit(ops: DeckOp[], recordUndo = true, redraw = true): void {
   if (slideIndex >= deck.slides.length) slideIndex = deck.slides.length - 1;
   if (redraw) render();
   scheduleSave();
+  paintOfflineChip();
 }
 
 function undo(): void {
@@ -272,6 +373,9 @@ function renderFilmstrip(): void {
     btn.dataset.index = String(i);
     btn.setAttribute("aria-label", "Slide " + (i + 1));
     btn.setAttribute("aria-current", i === slideIndex ? "true" : "false");
+    btn.setAttribute("role", "option");
+    btn.setAttribute("aria-selected", i === slideIndex ? "true" : "false");
+    btn.tabIndex = i === slideIndex ? 0 : -1;
     const mini = document.createElement("div");
     mini.className = "mini";
     mini.style.background = item.bg?.startsWith("data:") ? viewDeck().theme.bg : item.bg || viewDeck().theme.bg;
@@ -391,9 +495,13 @@ function renderCanvas(): void {
         edit.textContent = plain;
       }
       if (!phone()) {
-        edit.contentEditable = "true";
+        edit.contentEditable = canEdit() && !previewDeck ? "true" : "false";
         edit.spellcheck = false;
         edit.addEventListener("focus", () => {
+          if (!canEdit() || previewDeck) {
+            edit.blur();
+            return;
+          }
           editing = true;
           selectedId = obj.id;
           edit.dataset.before = objText(obj);
@@ -405,6 +513,10 @@ function renderCanvas(): void {
           }
         });
         edit.addEventListener("input", () => {
+          if (!canEdit() || previewDeck) {
+            edit.textContent = objText(obj);
+            return;
+          }
           const slideId = edit.dataset.slideId || slide().id;
           const host = deck.slides.find((item) => item.id === slideId) || slide();
           const current = host.objects.find((item) => item.id === obj.id);
@@ -520,6 +632,13 @@ function paintAvatars(): void {
 function paintRole(): void {
   const banner = $("#role-banner");
   if (!banner) return;
+  if (ownerAway) {
+    banner.hidden = false;
+    banner.textContent = AWAY_BANNER;
+    banner.setAttribute("role", "status");
+    document.body.dataset.role = "view";
+    return;
+  }
   banner.hidden = role === "edit";
   banner.textContent = role === "comment" ? "Commenting" : role === "view" ? "Viewing" : "";
   document.body.dataset.role = role;
@@ -698,6 +817,7 @@ function render(): void {
   ($("#title") as HTMLInputElement).readOnly = !!previewDeck || !canEdit();
   ($("#notes") as HTMLTextAreaElement).value = textPlain(slide().notes);
   ($("#notes") as HTMLTextAreaElement).dataset.slideId = slide().id;
+  ($("#notes") as HTMLTextAreaElement).readOnly = !!previewDeck || !canEdit();
   document.body.classList.toggle("previewing", !!previewDeck);
   $("#preview-banner").hidden = !previewDeck;
   renderFilmstrip();
@@ -1060,6 +1180,19 @@ function api() {
     signState: () => deckSignState(signResults),
     contentHash: () => deckContentHash(deck),
     previewId: () => previewId,
+    queued: () => queued(),
+    offline: () => isOffline(),
+    ownerAway: () => ownerAway,
+    copyState: () => ({
+      raw: JSON.stringify({
+        kind: "feladeck-p2p",
+        title: deck.title,
+        deck: { ...deck, ...(threads.length ? { threads } : {}) },
+      }),
+      title: deck.title,
+      rev: client?.rev || 0,
+      dirty: queued() || ownerAway,
+    }),
     setGridUnavailable: (on: boolean) => {
       gridUnavailable = on;
       render();
@@ -1194,6 +1327,53 @@ function placeSheet(): void {
   if (!vv) return;
   const offset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
   sheet.style.bottom = offset + "px";
+}
+
+function closeComments(): void {
+  const sheet = $("#comment-sheet");
+  const panel = $("#comments");
+  if (sheet && !sheet.hidden) {
+    sheet.hidden = true;
+    $("#props").before(panel);
+  }
+  panel.hidden = true;
+}
+
+function closeOverlays(): boolean {
+  const dialogs = ["#share-dialog", "#sign-dialog", "#verify-dialog", "#pdf-dialog", "#grid-dialog"];
+  for (const sel of dialogs) {
+    const el = document.querySelector(sel) as HTMLElement | null;
+    if (el && !el.hidden) {
+      el.hidden = true;
+      return true;
+    }
+  }
+  if (!$("#comment-sheet").hidden) {
+    closeComments();
+    return true;
+  }
+  if (!$("#history-sheet").hidden || !$("#history").hidden) {
+    closeHistory();
+    return true;
+  }
+  if (!$("#text-sheet").hidden) {
+    $("#text-sheet").hidden = true;
+    return true;
+  }
+  if (!$("#overflow-pop").hidden) {
+    $("#overflow-pop").hidden = true;
+    $("#overflow-btn").setAttribute("aria-expanded", "false");
+    return true;
+  }
+  if (!$("#insert-pop").hidden || !$("#arrange-pop").hidden || !$("#file-pop").hidden) {
+    closeMenus();
+    return true;
+  }
+  if (!$("#comments").hidden) {
+    $("#comments").hidden = true;
+    return true;
+  }
+  return false;
 }
 
 function closeMenus(): void {
@@ -1750,6 +1930,23 @@ function bindUi(): void {
   });
 
   document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      if (closeOverlays()) {
+        event.preventDefault();
+        return;
+      }
+    }
+    const film = (event.target as HTMLElement).closest("#filmstrip");
+    if (film && (event.key === "ArrowDown" || event.key === "ArrowRight" || event.key === "ArrowUp" || event.key === "ArrowLeft")) {
+      event.preventDefault();
+      const delta = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : -1;
+      slideIndex = Math.min(deck.slides.length - 1, Math.max(0, slideIndex + delta));
+      selectedId = null;
+      render();
+      ($("#filmstrip .thumb.on") as HTMLElement | null)?.focus();
+      sendSel();
+      return;
+    }
     const meta = event.ctrlKey || event.metaKey;
     if (meta && event.key.toLowerCase() === "z") {
       event.preventDefault();
@@ -1793,11 +1990,16 @@ function bindUi(): void {
       render();
     }
     if (event.key === "Tab") {
+      const target = event.target as HTMLElement;
+      if (!target.closest("#canvas")) return;
       const ids = [...slide().objects].sort((a, b) => a.z - b.z).map((item) => item.id);
       if (!ids.length) return;
+      const focusedId = target.closest("[data-obj-id]")?.getAttribute("data-obj-id") || selectedId;
+      const i = focusedId ? ids.indexOf(focusedId) : -1;
+      if (!event.shiftKey && i === ids.length - 1) return;
+      if (event.shiftKey && i <= 0) return;
       event.preventDefault();
-      const i = selectedId ? ids.indexOf(selectedId) : -1;
-      selectedId = ids[(i + (event.shiftKey ? ids.length - 1 : 1)) % ids.length];
+      selectedId = ids[i < 0 ? (event.shiftKey ? ids.length - 1 : 0) : i + (event.shiftKey ? -1 : 1)];
       render();
       (document.querySelector(`[data-obj-id="${selectedId}"]`) as HTMLElement | null)?.focus();
     }
@@ -1809,14 +2011,34 @@ async function openShare(): Promise<void> {
   if (p2p && !deckId) {
     const created = await fetch("/api/decks", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ deck, title: deck.title }) }).then((res) => res.json()) as { id: string };
     const secret = localStorage.getItem("felarumi-secret:deck:" + created.id) || "";
-    location.href = (hostBase() || "/provendeck") + "/d/" + created.id + location.search + (secret ? "#" + secret : "");
+    const parts = splitRoomFragment(location.hash);
+    const hash = joinRoomFragment({ secret: secret || parts.secret, token: "", fp: parts.fp });
+    location.href = (hostBase() || "/provendeck") + "/d/" + created.id + location.search + (hash ? "#" + hash : "");
     return;
   }
   const dialog = $("#share-dialog");
   const rows = $("#role-links");
   rows.innerHTML = "";
   if (p2p) appendRoleShareRows(rows, shareLink(location.href));
+  const fp = splitPrivateFragment(location.hash).fp;
+  if (fp) {
+    const priv = document.createElement("button");
+    priv.type = "button";
+    priv.id = "copy-private-link";
+    priv.textContent = "Copy private link";
+    priv.addEventListener("click", () => {
+      const url = liveShareLink(shareLink(location.href));
+      void navigator.clipboard.writeText(url).then(() => {
+        priv.textContent = "Copied";
+        window.setTimeout(() => {
+          priv.textContent = "Copy private link";
+        }, 1500);
+      }).catch(() => announce(url));
+    });
+    rows.append(priv);
+  }
   dialog.hidden = false;
+  ($("#share-close") as HTMLButtonElement).focus();
 }
 
 function applyRemoteDeck(next: Deck): void {
@@ -1830,10 +2052,28 @@ function connectLive(id: string): void {
   deckId = id;
   owner = localStorage.getItem("felarumi-owner:deck:" + id) === "1";
   selfName = displayName();
-  client = new DeckClient(SID);
+  if (!client) client = new DeckClient(SID);
+  restoreQueue();
+  if (ws) {
+    ws.onclose = null;
+    ws.close();
+  }
   const proto = location.protocol === "https:" ? "wss" : "ws";
   ws = new WebSocket(`${proto}://${location.host}/ws/deck?deck=${encodeURIComponent(id)}`);
-  ws.onopen = () => send({ t: "hello", sid: SID, name: selfName, token: roleTokenFromHash() || undefined });
+  ws.onopen = () => {
+    hubUp = true;
+    send({ t: "hello", sid: SID, name: selfName, token: roleTokenFromHash() || undefined });
+    paintOfflineChip();
+  };
+  ws.onclose = () => {
+    hubUp = false;
+    paintOfflineChip();
+    window.clearTimeout(reconnectTimer);
+    reconnectTimer = window.setTimeout(() => {
+      if (navigator.onLine === false) return;
+      connectLive(id);
+    }, 800);
+  };
   ws.onmessage = (ev) => {
     const msg = JSON.parse(String(ev.data)) as Record<string, unknown>;
     if (msg.t === "init") {
@@ -1841,19 +2081,25 @@ function connectLive(id: string): void {
       client!.load(next, Number(msg.rev) || 0);
       deck = client!.view();
       role = msg.role === "comment" || msg.role === "view" ? msg.role : "edit";
+      ownerAway = false;
       const self = msg.self as { name?: string; color?: string };
       selfName = self?.name || selfName;
       selfColor = self?.color || selfColor;
       threads = ((msg.threads as unknown[]) || []).map((item) => sanitizeDeckThread(item)).filter((item): item is DeckThread => !!item);
       remotes = ((msg.presence as typeof remotes) || []).filter((person) => person.sid && person.sid !== SID);
       liveReady = true;
+      hubUp = true;
       present?.handleMessage(msg);
+      flushQueue();
       render();
       sendSel();
+      paintOfflineChip();
     } else if (msg.t === "ack" && client) {
       const next = client.ack(Number(msg.reqId), (msg.assignedRev as number | null) ?? null, Number(msg.serverRev), (msg.delta as { ops: DeckOp[] } | null) || null);
       deck = client.view();
       if (next) send({ t: "op", reqId: next.reqId, rev: next.baseRev, ops: next.delta.ops, delta: next.delta });
+      flushQueue();
+      paintOfflineChip();
       if (!editing) render();
     } else if (msg.t === "op" && client) {
       client.remote(String(msg.sid), (msg.delta as { ops: DeckOp[]; sid?: string }) || { ops: msg.ops as DeckOp[] }, Number(msg.rev));
@@ -1896,7 +2142,15 @@ function connectLive(id: string): void {
       if (!editing) render();
     } else if (msg.t === "access") {
       role = msg.role === "comment" || msg.role === "view" ? msg.role : "edit";
+      ownerAway = typeof msg.banner === "string" && /away|read-only/i.test(msg.banner) && role === "view";
+      if (ownerAway) role = "view";
       paintRole();
+      render();
+      const wait = document.querySelector("#p2p-wait") as HTMLElement | null;
+      if (wait && ownerAway) {
+        wait.hidden = false;
+        wait.textContent = AWAY_BANNER;
+      }
     } else if (msg.t === "reject") {
       present?.handleMessage(msg);
       if (client) deck = client.view();
@@ -1907,9 +2161,47 @@ function connectLive(id: string): void {
   };
 }
 
+async function loadPrivateDeck(): Promise<boolean> {
+  const injected = (window as unknown as { __p2pPrivateDeck?: { deck: Deck; title: string } }).__p2pPrivateDeck;
+  if (injected?.deck) {
+    deck = parseDeck(serializeDeck(injected.deck));
+    if (injected.title) deck.title = injected.title;
+    threads = (deck.threads || []).map((item) => sanitizeDeckThread(item)).filter((item): item is DeckThread => !!item);
+    return true;
+  }
+  if (!splitPrivateFragment(location.hash).fp) return false;
+  try {
+    const bytes = await readPrivateVersion();
+    if (!bytes) return false;
+    deck = parseDeckFile(new TextDecoder().decode(bytes));
+    threads = (deck.threads || []).map((item) => sanitizeDeckThread(item)).filter((item): item is DeckThread => !!item);
+    return true;
+  } catch {
+    announce("Could not open this private presentation");
+    return false;
+  }
+}
+
+function bindConnectivity(): void {
+  window.addEventListener("offline", () => paintOfflineChip());
+  window.addEventListener("online", () => {
+    paintOfflineChip();
+    if (live && deckId && (!ws || ws.readyState !== WebSocket.OPEN)) connectLive(deckId);
+    else flushQueue();
+    paintOfflineChip();
+  });
+  paintOfflineChip();
+}
+
 async function boot(): Promise<void> {
   const id = roomId();
   const p2p = (window as unknown as { __FELARUMI_P2P__?: boolean }).__FELARUMI_P2P__;
+  bindConnectivity();
+  window.addEventListener("provendeck-private", () => {
+    void loadPrivateDeck().then((ok) => {
+      if (ok) render();
+    });
+  });
   if (p2p && id) {
     bindCanvas();
     bindUi();
@@ -1919,13 +2211,21 @@ async function boot(): Promise<void> {
     (window as unknown as { __deck: unknown }).__deck = api();
     return;
   }
-  const saved = await loadRecord(STORE_KEY);
-  if (saved?.data && typeof saved.data === "object") {
-    try {
-      deck = parseDeck(serializeDeck(saved.data as Deck));
-      threads = (deck.threads || []).map((item) => sanitizeDeckThread(item)).filter((item): item is DeckThread => !!item);
-    } catch {
-      deck = blankDeck();
+  const openedPrivate = await loadPrivateDeck();
+  if (!openedPrivate) {
+    const saved = await loadRecord(STORE_KEY);
+    if (saved?.data && typeof saved.data === "object") {
+      try {
+        deck = parseDeckFile(JSON.stringify(saved.data));
+        threads = (deck.threads || []).map((item) => sanitizeDeckThread(item)).filter((item): item is DeckThread => !!item);
+      } catch {
+        try {
+          deck = parseDeck(serializeDeck(saved.data as Deck));
+          threads = (deck.threads || []).map((item) => sanitizeDeckThread(item)).filter((item): item is DeckThread => !!item);
+        } catch {
+          deck = blankDeck();
+        }
+      }
     }
   }
   bindCanvas();

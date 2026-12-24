@@ -1,7 +1,7 @@
 import type { Thread } from "../../src/shared/threads.ts";
 import { readPrivateVersion, splitPrivateFragment } from "./private-link.ts";
 import { type Book, emptyBook } from "../../apps/felanumio/src/ot.ts";
-import { type Deck, blankDeck, parseDeck, serializeDeck } from "../../apps/provendeck/src/model.ts";
+import { type Deck, blankDeck, parseDeck, parseDeckFile, serializeDeck } from "../../apps/provendeck/src/model.ts";
 import { type Snapshot, emptyDoc, restoreDoc, snapshotDoc } from "../../src/shared/doc.ts";
 import { DEFAULT_PAGE } from "../../src/shared/page.ts";
 import { BookSession, type BookRecord } from "./book-hub.ts";
@@ -46,6 +46,7 @@ import { installGuestCopy, receiveCopy } from "./guest-copy.ts";
 const NativeWebSocket = globalThis.WebSocket;
 
 const WAIT = "Waiting for the owner. This document is read-only until they are online.";
+const DECK_WAIT = "Owner is away — read-only";
 const files = fileAdapter();
 const pieceMemory = new Map<string, Uint8Array>();
 
@@ -434,6 +435,25 @@ function askProvenStorage(cid: string, path: string, timeoutMs = 4000): Promise<
   });
 }
 
+function deckFromSaved(file: Record<string, unknown> | null): { deck: Deck; title: string } | null {
+  if (!file) return null;
+  try {
+    const deck = parseDeckFile(JSON.stringify(file));
+    return { deck, title: String(file.title || deck.title || "Untitled presentation") };
+  } catch {
+    return null;
+  }
+}
+
+async function openPrivateDeckLink(): Promise<void> {
+  if (!splitPrivateFragment(location.hash).fp) return;
+  if (deckIdFromPath()) return;
+  const opened = deckFromSaved(await readSavedVersion());
+  if (!opened) return;
+  (window as unknown as { __p2pPrivateDeck?: { deck: Deck; title: string } }).__p2pPrivateDeck = opened;
+  window.dispatchEvent(new CustomEvent("provendeck-private"));
+}
+
 async function readSavedVersion(): Promise<Record<string, unknown> | null> {
   const params = new URLSearchParams(location.search);
   const cid = params.get("cid") || params.get("pieceCid") || "";
@@ -495,11 +515,11 @@ function noticeCopy(from: string): void {
   el.append(ok);
 }
 
-function showWait(): void {
+function showWait(text = WAIT): void {
   const bar = document.querySelector("#p2p-wait") as HTMLElement | null;
   if (!bar) return;
   bar.hidden = false;
-  bar.textContent = WAIT;
+  bar.textContent = text;
 }
 
 function hideWait(): void {
@@ -926,8 +946,9 @@ async function hostDeck(sock: AppSocket, wire: Wire, id: string): Promise<void> 
     void saveRecord({ key: "deck:" + id, kind: "deck", id, title: record.title, updated: Date.now(), rev: record.rev, data: record });
   });
   if (!data?.deck) {
-    const parsed = (await readSavedVersion()) as { deck?: Deck; title?: string; tokens?: ShareTokens } | null;
-    if (parsed?.deck) deckSession.replace(parsed.deck, parsed.title);
+    const parsed = await readSavedVersion();
+    const opened = deckFromSaved(parsed);
+    if (opened) deckSession.replace(opened.deck, opened.title);
   }
   if (!data?.tokens) deckSession.persist();
   markBaseline();
@@ -944,6 +965,11 @@ async function hostDeck(sock: AppSocket, wire: Wire, id: string): Promise<void> 
     const rec = body as Record<string, unknown>;
     if (!rec || rec.k === "join") {
       wire.send(from, { k: "owner" });
+      return;
+    }
+    if (rec.k === "copy" && deckSession) {
+      if (receiveCopy("deck", id, rec, deckSession.server.rev)) noticeCopy(String(rec.from || "A participant"));
+      wire.send(from, { k: "copy-ack" });
       return;
     }
     if (rec.k === "owner" || !deckSession) return;
@@ -971,6 +997,17 @@ function joinDeck(sock: AppSocket, wire: Wire, id: string): void {
   const queue: string[] = [];
   let hello = "";
   let lastOwner: string | null = null;
+  const guestCopy = installGuestCopy({
+    kind: "deck",
+    id,
+    ownerOnline: () => !!ownerPeer,
+    ownerName: () => "",
+    sendToOwner: (body) => {
+      if (ownerPeer) wire.send(ownerPeer, body);
+    },
+    offerWhenAway: true,
+  });
+  guestSave = () => guestCopy.saveNow();
   const flush = () => {
     if (!ownerPeer) return;
     for (const data of queue.splice(0)) wire.send(ownerPeer, JSON.parse(data) as unknown);
@@ -989,8 +1026,8 @@ function joinDeck(sock: AppSocket, wire: Wire, id: string): void {
   };
   const lock = () => {
     locked = true;
-    showWait();
-    if (inited) sock.deliver(JSON.stringify({ t: "access", role: "view", banner: WAIT }));
+    showWait(DECK_WAIT);
+    if (inited) sock.deliver(JSON.stringify({ t: "access", role: "view", banner: DECK_WAIT }));
   };
   const unlock = () => {
     if (!locked) {
@@ -1014,6 +1051,11 @@ function joinDeck(sock: AppSocket, wire: Wire, id: string): void {
       }
       flush();
       unlock();
+      guestCopy.ownerBack();
+      return;
+    }
+    if (rec?.k === "copy-ack") {
+      guestCopy.acked();
       return;
     }
     if (!rec || rec.k) return;
@@ -1046,8 +1088,8 @@ function joinDeck(sock: AppSocket, wire: Wire, id: string): void {
       if (ownerPeer || inited) return;
       let data = saved?.data as DeckRecord | null;
       if (!data?.deck) {
-        const file = await readSavedVersion();
-        if (file?.deck) data = { title: String(file.title || "Untitled presentation"), rev: 0, deck: file.deck as Deck };
+        const opened = deckFromSaved(await readSavedVersion());
+        if (opened) data = { title: opened.title, rev: 0, deck: opened.deck };
       }
       if (ownerPeer || inited) return;
       if (data?.deck) {
@@ -1104,6 +1146,11 @@ async function loadActive(raw: string): Promise<void> {
     docSession.replace(parsed.snapshot, parsed.title, contentCid, threads);
   }
   else if (parsed.book && bookSession) bookSession.replace(parsed.book, parsed.title);
+  else if (deckSession) {
+    const opened = deckFromSaved(parsed as Record<string, unknown>);
+    if (!opened) throw new Error("This file does not match the open editor");
+    deckSession.replace(opened.deck, opened.title);
+  }
   else throw new Error("This file does not match the open editor");
 }
 
@@ -1902,8 +1949,11 @@ if ((window as unknown as { __FELARUMI_P2P__?: boolean }).__FELARUMI_P2P__) {
     const bar = document.createElement("div");
     bar.id = "p2p-wait";
     bar.hidden = true;
-    bar.textContent = WAIT;
+    bar.setAttribute("role", "status");
+    bar.textContent = DECK_WAIT;
+    bar.style.cssText = "position:sticky;top:0;z-index:80;background:#fef7e0;color:#202124;padding:8px 16px;text-align:center";
     document.body.prepend(bar);
+    void openPrivateDeckLink();
   } else {
     installUi();
     installSaveFlow();

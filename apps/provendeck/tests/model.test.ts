@@ -6,6 +6,7 @@ import {
   applyLayout,
   blankDeck,
   parseDeck,
+  parseDeckFile,
   serializeDeck,
   templateDeck,
   textPlain,
@@ -45,6 +46,12 @@ describe("deck model", () => {
     assert.equal(validateDeck({ ...deck, size: { w: 800, h: 600 } }).ok, false);
     assert.equal(validateDeck({ ...deck, size: { w: 960, h: 720 } }).ok, true);
     assert.equal(validateDeck({ ...deck, slides: [] }).ok, false);
+  });
+
+  it("opens a native .psdeck or a p2p wrapper", () => {
+    const deck = blankDeck("Pitch");
+    assert.equal(parseDeckFile(serializeDeck(deck)).title, "Pitch");
+    assert.equal(parseDeckFile(JSON.stringify({ kind: "feladeck-p2p", title: "Shared", deck })).title, "Shared");
   });
 
   it("templates include Blank, Title and body, and Pitch", () => {

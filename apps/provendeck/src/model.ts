@@ -494,6 +494,18 @@ export function parseDeck(raw: string): Deck {
   return result.deck;
 }
 
+/** Native `.psdeck` JSON, or a p2p/private-link wrapper `{ deck, title }`. */
+export function parseDeckFile(raw: string): Deck {
+  const parsed: unknown = JSON.parse(raw);
+  if (parsed && typeof parsed === "object" && "deck" in parsed && (parsed as { deck?: unknown }).deck) {
+    const wrap = parsed as { deck: Deck; title?: string };
+    const deck = parseDeck(serializeDeck(wrap.deck));
+    if (typeof wrap.title === "string" && wrap.title.trim()) deck.title = wrap.title.trim().slice(0, 200);
+    return deck;
+  }
+  return parseDeck(raw);
+}
+
 export function serializeDeck(deck: Deck): string {
   return JSON.stringify(deck);
 }
