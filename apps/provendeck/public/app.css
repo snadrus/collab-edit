@@ -85,7 +85,8 @@ body.drop-target { outline: 3px dashed var(--red); outline-offset: -3px; }
 .text-sheet textarea { width: 100%; font-size: 16px; min-height: 96px; }
 @media (max-width: 720px) {
   .phone-only { display: inline-flex; }
-  .status, #present, #download, #upload, #insert-btn, #arrange-btn, #layout, .tool-label:has(#layout), #undo, #redo, #new-slide { display: none; }
+  .status, #download, #upload, #insert-btn, #arrange-btn, #layout, .tool-label:has(#layout), #undo, #redo, #new-slide { display: none; }
+  #present { min-height: 44px; padding: 0 10px; }
   #file-btn { min-height: 44px; }
   #file-pop { position: fixed; left: 8px; right: 8px; top: auto; bottom: 12px; min-width: 0; }
   #comments[hidden] { display: none; }
@@ -103,4 +104,48 @@ body.drop-target { outline: 3px dashed var(--red); outline-offset: -3px; }
   .share { font-size: 0; width: 44px; height: 44px; padding: 0; }
   .share::before { content: "Share"; font-size: 12px; color: #fff; }
   #title { font-size: 16px; }
+}
+
+#follow-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; background: #e8f0fe; position: fixed; top: 0; left: 0; right: 0; z-index: 120; }
+body.following-live #present-root { top: 48px; }
+#follow-banner[hidden] { display: none !important; }
+#present-root { position: fixed; inset: 0; z-index: 100; background: #111; color: #fff; display: flex; flex-direction: column; overflow: hidden; max-width: 100%; }
+#present-root[hidden] { display: none !important; }
+body.presenting { overflow: hidden; }
+.present-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; background: #202124; }
+.present-toolbar button, #phone-remote button, #presenter-view button, #follow-banner button { min-height: 36px; border: 0; border-radius: 6px; padding: 0 12px; background: #3c4043; color: #fff; }
+#present-stage, #audience-stage-wrap, .pv-wrap { flex: 1; position: relative; overflow: hidden; min-width: 0; min-height: 0; }
+.present-canvas { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; background: #fff; color: #202124; transform-origin: center center; }
+.present-canvas .obj { pointer-events: none; }
+.laser-dot { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #ff1744; box-shadow: 0 0 12px 6px rgba(255, 23, 68, .85); pointer-events: none; z-index: 20; }
+.pin-banner { background: #fbbc04; color: #202124; padding: 10px 16px; font-size: 18px; font-weight: 600; }
+.pin-banner[hidden] { display: none !important; }
+#present-blank { position: absolute; inset: 0; z-index: 30; }
+#present-blank.black { background: #000; }
+#present-blank.white { background: #fff; }
+#present-desktop, #audience-stage, #presenter-view, #phone-remote { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+#presenter-view { flex-direction: row; background: #202124; overflow: hidden; }
+#present-root.pv-on #present-desktop { flex: none; }
+#present-root.pv-on #presenter-view { flex: 1; min-height: 0; }
+#presenter-view .pv-wrap { min-height: 0; flex: 1; }
+#presenter-view[hidden], #phone-remote[hidden], #audience-stage[hidden], #present-desktop[hidden], #present-stage[hidden] { display: none !important; }
+.pv-slides { flex: 1; display: grid; grid-template-rows: 1fr 1fr; min-width: 0; overflow: hidden; padding: 8px; gap: 8px; }
+.pv-slides > div { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.pv-side { width: 320px; max-width: 40%; overflow: auto; padding: 12px; background: #2b2d31; position: relative; z-index: 2; flex: none; }
+#pv-notes { white-space: pre-wrap; line-height: 1.4; min-height: 80px; }
+.pv-notes-head, .pv-timer-row { display: flex; align-items: center; gap: 8px; }
+.qa-list { display: grid; gap: 8px; margin-top: 8px; }
+.qa-card { background: #3c4043; border-radius: 8px; padding: 8px; }
+.qa-card .who { font-size: 12px; color: #bdc1c6; }
+.qa-card p { margin: 4px 0; }
+#qa-error, #remote-qa-error, #audience-qa-error { color: #f28b82; padding: 0 12px; }
+#phone-remote { padding: 16px; gap: 12px; overflow: auto; max-width: 100%; }
+#phone-remote .remote-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+#phone-remote .remote-nav button { min-height: 72px; font-size: 20px; }
+#remote-counter { font-size: 28px; text-align: center; }
+#remote-notes { white-space: pre-wrap; background: #202124; padding: 12px; border-radius: 8px; min-height: 96px; }
+#audience-qa-form, #qa-form, #remote-qa-form { display: grid; gap: 6px; padding: 8px 12px; }
+#audience-qa-form textarea, #qa-form textarea, #remote-qa-form textarea { width: 100%; }
+@media (max-width: 720px) {
+  #present-root, #phone-remote { max-width: 100vw; overflow-x: hidden; }
 }

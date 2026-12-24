@@ -37,6 +37,42 @@ export interface DeckRecord {
   access?: Role;
 }
 
+export interface QaQuestion {
+  id: string;
+  sid: string;
+  name: string;
+  text: string;
+  ts: number;
+  votes: number;
+  voters: string[];
+  dismissed: boolean;
+}
+
+export interface PresentState {
+  active: boolean;
+  slideId: string;
+  presenterSid: string;
+}
+
+export interface LaserState {
+  x: number;
+  y: number;
+  active: boolean;
+}
+
+const QA_WINDOW_MS = 60_000;
+const QA_MAX_PER_WINDOW = 3;
+const QA_MAX_CHARS = 500;
+
+function clamp01(n: number): number {
+  if (!Number.isFinite(n)) return 0;
+  return Math.min(1, Math.max(0, n));
+}
+
+function newQid(): string {
+  return "q" + Math.random().toString(36).slice(2, 12);
+}
+
 interface LogEntry {
   delta: DeckDelta;
   sid: string;
@@ -90,6 +126,14 @@ export class DeckSession {
   access: Role = "edit";
   conns: DeckConn[] = [];
   save: ((record: DeckRecord) => void) | null = null;
+  presenting = false;
+  presenterSid = "";
+  presentSlideId = "";
+  laser: LaserState = { x: 0, y: 0, active: false };
+  qaOpen = false;
+  questions: QaQuestion[] = [];
+  pinnedQid: string | null = null;
+  qaAsks = new Map<string, number[]>();
 
   constructor(id: string, record?: DeckRecord | null) {
     this.id = id;
@@ -138,6 +182,7 @@ export class DeckSession {
   disconnect(conn: DeckConn): void {
     this.conns = this.conns.filter((item) => item !== conn);
     this.broadcast({ t: "bye", sid: conn.sid }, null);
+    if (this.presenting && conn.sid === this.presenterSid) this.endPresent();
   }
 
   handle(conn: DeckConn, msg: Record<string, unknown>): void {
@@ -168,6 +213,196 @@ export class DeckSession {
     else if (t === "comment:resolve" || t === "resolve") this.onResolve(conn, msg);
     else if (t === "comment:edit" || t === "threadedit") this.onCommentEdit(conn, msg);
     else if (t === "comment:delete" || t === "threaddelete") this.onCommentDelete(conn, msg);
+    else if (t === "present:start") this.onPresentStart(conn, msg);
+    else if (t === "present:slide") this.onPresentSlide(conn, msg);
+    else if (t === "present:end") this.onPresentEnd(conn);
+    else if (t === "present:laser") this.onPresentLaser(conn, msg);
+    else if (t === "qa:state") this.onQaState(conn, msg);
+    else if (t === "qa:ask") this.onQaAsk(conn, msg);
+    else if (t === "qa:vote") this.onQaVote(conn, msg);
+    else if (t === "qa:pin") this.onQaPin(conn, msg);
+    else if (t === "qa:unpin") this.onQaUnpin(conn);
+    else if (t === "qa:dismiss") this.onQaDismiss(conn, msg);
+  }
+
+  isPresenter(conn: DeckConn): boolean {
+    return this.presenting && conn.sid === this.presenterSid;
+  }
+
+  slideExists(slideId: string): boolean {
+    return this.server.deck.slides.some((slide) => slide.id === slideId);
+  }
+
+  onPresentStart(conn: DeckConn, msg: Record<string, unknown>): void {
+    if (conn.role !== "edit" && !conn.owner) {
+      this.send(conn, { t: "reject", reason: rejectReason(conn.role), error: rejectReason(conn.role) });
+      return;
+    }
+    if (this.presenting && this.presenterSid !== conn.sid) {
+      this.send(conn, { t: "reject", reason: "already presenting" });
+      return;
+    }
+    const slideId = typeof msg.slideId === "string" && this.slideExists(msg.slideId) ? msg.slideId : this.server.deck.slides[0]?.id || "";
+    this.presenting = true;
+    this.presenterSid = conn.sid;
+    this.presentSlideId = slideId;
+    this.laser = { x: 0, y: 0, active: false };
+    this.broadcast({ t: "present:start", slideId, presenterSid: conn.sid }, null);
+  }
+
+  onPresentSlide(conn: DeckConn, msg: Record<string, unknown>): void {
+    if (!this.isPresenter(conn)) {
+      this.send(conn, { t: "reject", reason: "not presenting" });
+      return;
+    }
+    const slideId = typeof msg.slideId === "string" ? msg.slideId : "";
+    if (!slideId || !this.slideExists(slideId)) return;
+    this.presentSlideId = slideId;
+    this.broadcast({ t: "present:slide", slideId }, null);
+  }
+
+  onPresentEnd(conn: DeckConn): void {
+    if (!this.isPresenter(conn) && !(conn.owner && this.presenting)) {
+      this.send(conn, { t: "reject", reason: "not presenting" });
+      return;
+    }
+    this.endPresent();
+  }
+
+  endPresent(): void {
+    if (!this.presenting) return;
+    this.presenting = false;
+    this.presenterSid = "";
+    this.presentSlideId = "";
+    this.laser = { x: 0, y: 0, active: false };
+    this.qaOpen = false;
+    this.pinnedQid = null;
+    this.broadcast({ t: "present:end" }, null);
+    this.broadcast({ t: "qa:state", open: false }, null);
+  }
+
+  onPresentLaser(conn: DeckConn, msg: Record<string, unknown>): void {
+    if (!this.isPresenter(conn)) {
+      this.send(conn, { t: "reject", reason: "not presenting" });
+      return;
+    }
+    const active = msg.active === true;
+    const x = clamp01(typeof msg.x === "number" ? msg.x : 0);
+    const y = clamp01(typeof msg.y === "number" ? msg.y : 0);
+    this.laser = { x, y, active };
+    this.broadcast({ t: "present:laser", x, y, active }, conn);
+  }
+
+  onQaState(conn: DeckConn, msg: Record<string, unknown>): void {
+    if (!this.isPresenter(conn)) {
+      this.send(conn, { t: "reject", reason: "not presenting" });
+      return;
+    }
+    this.qaOpen = msg.open === true;
+    if (!this.qaOpen) this.pinnedQid = null;
+    this.broadcast({ t: "qa:state", open: this.qaOpen }, null);
+  }
+
+  onQaAsk(conn: DeckConn, msg: Record<string, unknown>): void {
+    if (!this.qaOpen) {
+      this.send(conn, { t: "reject", reason: "Q&A closed" });
+      return;
+    }
+    const text = typeof msg.text === "string" ? msg.text.trim() : "";
+    if (!text || text.length > QA_MAX_CHARS) {
+      this.send(conn, { t: "reject", reason: "invalid question" });
+      return;
+    }
+    const now = Date.now();
+    const recent = (this.qaAsks.get(conn.sid) || []).filter((ts) => now - ts < QA_WINDOW_MS);
+    if (recent.length >= QA_MAX_PER_WINDOW) {
+      this.qaAsks.set(conn.sid, recent);
+      this.send(conn, { t: "reject", reason: "rate limit" });
+      return;
+    }
+    recent.push(now);
+    this.qaAsks.set(conn.sid, recent);
+    const question: QaQuestion = {
+      id: newQid(),
+      sid: conn.sid,
+      name: conn.name,
+      text,
+      ts: now,
+      votes: 0,
+      voters: [],
+      dismissed: false,
+    };
+    this.questions.push(question);
+    this.broadcast({ t: "qa:ask", question: this.publicQuestion(question) }, null);
+  }
+
+  onQaVote(conn: DeckConn, msg: Record<string, unknown>): void {
+    if (!this.qaOpen) {
+      this.send(conn, { t: "reject", reason: "Q&A closed" });
+      return;
+    }
+    const qid = typeof msg.qid === "string" ? msg.qid : "";
+    const question = this.questions.find((item) => item.id === qid && !item.dismissed);
+    if (!question) return;
+    const at = question.voters.indexOf(conn.sid);
+    if (at >= 0) question.voters.splice(at, 1);
+    else question.voters.push(conn.sid);
+    question.votes = question.voters.length;
+    this.broadcast({ t: "qa:vote", qid: question.id, votes: question.votes, voters: question.voters }, null);
+  }
+
+  onQaPin(conn: DeckConn, msg: Record<string, unknown>): void {
+    if (!this.isPresenter(conn)) {
+      this.send(conn, { t: "reject", reason: "not presenting" });
+      return;
+    }
+    const qid = typeof msg.qid === "string" ? msg.qid : "";
+    const question = this.questions.find((item) => item.id === qid && !item.dismissed);
+    if (!question) return;
+    this.pinnedQid = question.id;
+    this.broadcast({ t: "qa:pin", qid: question.id, text: question.text, name: question.name }, null);
+  }
+
+  onQaUnpin(conn: DeckConn): void {
+    if (!this.isPresenter(conn)) {
+      this.send(conn, { t: "reject", reason: "not presenting" });
+      return;
+    }
+    this.pinnedQid = null;
+    this.broadcast({ t: "qa:unpin" }, null);
+  }
+
+  onQaDismiss(conn: DeckConn, msg: Record<string, unknown>): void {
+    if (!this.isPresenter(conn)) {
+      this.send(conn, { t: "reject", reason: "not presenting" });
+      return;
+    }
+    const qid = typeof msg.qid === "string" ? msg.qid : "";
+    const question = this.questions.find((item) => item.id === qid);
+    if (!question) return;
+    question.dismissed = true;
+    if (this.pinnedQid === qid) {
+      this.pinnedQid = null;
+      this.broadcast({ t: "qa:unpin" }, null);
+    }
+    this.broadcast({ t: "qa:dismiss", qid }, null);
+  }
+
+  publicQuestion(question: QaQuestion): Omit<QaQuestion, "voters"> & { voters: string[] } {
+    return { ...question, voters: [...question.voters] };
+  }
+
+  presentSnapshot(): Record<string, unknown> {
+    return {
+      present: this.presenting
+        ? { active: true, slideId: this.presentSlideId, presenterSid: this.presenterSid, laser: this.laser }
+        : { active: false },
+      qa: {
+        open: this.qaOpen,
+        pinnedQid: this.pinnedQid,
+        questions: this.questions.filter((item) => !item.dismissed).map((item) => this.publicQuestion(item)),
+      },
+    };
   }
 
   onOp(conn: DeckConn, msg: Record<string, unknown>): void {
@@ -336,6 +571,7 @@ export class DeckSession {
       self: { sid: conn.sid, name: conn.name, color: conn.color },
       presence: this.conns.map((item) => ({ sid: item.sid, name: item.name, color: item.color, slide: item.slide, obj: item.obj })),
       threads: this.threads,
+      ...this.presentSnapshot(),
       ...(conn.owner ? { tokens: this.tokens, access: this.access } : {}),
     });
   }

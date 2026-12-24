@@ -122,6 +122,9 @@ const COMMENT_TYPES = new Set([
 
 const PRESENCE_TYPES = new Set(["sel", "name", "hello", "history", "preview", "compare"]);
 
+/** Decision D8: View-link and Comment-link guests may ask and upvote while Q&A is open. */
+const QA_AUDIENCE_TYPES = new Set(["qa:ask", "qa:vote"]);
+
 export function isCommentMessage(t: string): boolean {
   return t.startsWith("comment:") || COMMENT_TYPES.has(t);
 }
@@ -130,10 +133,15 @@ export function isPresenceMessage(t: string): boolean {
   return PRESENCE_TYPES.has(t);
 }
 
+export function isQaAudienceMessage(t: string): boolean {
+  return QA_AUDIENCE_TYPES.has(t);
+}
+
 /** Hub-side permission. UI hiding is not enough. */
 export function permitsRole(role: Role, t: string): boolean {
   if (role === "edit") return true;
   if (isPresenceMessage(t)) return true;
+  if (isQaAudienceMessage(t)) return true;
   if (role === "comment") return isCommentMessage(t);
   return false;
 }
