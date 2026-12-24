@@ -46,14 +46,28 @@ body[data-locked="1"] [data-tool="place-fields"],
 body[data-locked="1"] #field-kind-wrap { display: none; }
 body[data-tool="place-fields"] .textLayer { pointer-events: none; }
 #sign-dialog input { width: 100%; min-height: 36px; }
-#signatures { width: 280px; background: #fff; border-left: 1px solid var(--line); overflow: auto; padding: 12px; flex: none; max-width: 100%; }
+#signatures { width: 320px; background: #fff; border-left: 1px solid var(--line); overflow: auto; padding: 12px; flex: none; max-width: 100%; }
 #signatures h2 { margin: 0 0 8px; font-size: 14px; }
 .verify-base { margin: 0 0 12px; display: grid; gap: 6px; }
 .verify-base dt { font-size: 11px; color: #5f6368; }
 .verify-base dd { margin: 0; font-size: 12px; word-break: break-all; }
 .verify-status { font-weight: 700; }
-.signer-row { border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin: 0 0 8px; }
-.signer-row .who { font-size: 12px; color: #5f6368; }
+.signer-row { border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin: 0 0 8px; max-width: 100%; overflow-wrap: anywhere; }
+.signer-row .who { font-size: 12px; color: #5f6368; overflow-wrap: anywhere; }
+.audit-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+.audit-actions button, #verify-close { min-height: 36px; max-width: 100%; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 10px; white-space: normal; text-align: left; }
+.audit-actions button:hover, #verify-close:hover { background: var(--hover); }
+#empty-verify, .verify-editor-link { display: inline-flex; align-items: center; text-decoration: none; color: inherit; }
+#verify-page { min-height: 100%; background: var(--page); max-width: 100%; overflow-x: hidden; }
+.verify-topbar { flex-wrap: wrap; height: auto; min-height: 56px; }
+.verify-title { font-size: 18px; flex: 1; min-width: 0; }
+.verify-main { max-width: 720px; margin: 24px auto; padding: 0 16px 32px; }
+.verify-main h1 { margin: 0 0 8px; font-size: 22px; }
+.verify-drop { border: 2px dashed var(--line); border-radius: 12px; background: #fff; padding: 24px 16px; text-align: center; margin: 16px 0; }
+.verify-drop.over { border-color: var(--red); background: #fce8e6; }
+#verify-result { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px; max-width: 100%; overflow-wrap: anywhere; }
+body.verify-mode #app { display: none; }
+body.verify-mode { overflow-x: hidden; }
 .gold-stamp-mark { position: absolute; z-index: 4; border: 2px solid #8a6d12; background: rgba(201, 162, 39, 0.88); color: #2b2108; font-size: 11px; font-weight: 700; display: flex; flex-direction: column; justify-content: center; padding: 4px 6px; pointer-events: none; }
 .role-share-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .comment-mark { position: absolute; border: 2px solid #f9ab00; background: rgba(249, 171, 0, 0.18); pointer-events: none; z-index: 3; }
@@ -136,6 +150,8 @@ body[data-tool="ink"] .textLayer, body[data-tool="rect"] .textLayer, body[data-t
   #pages { padding: 8px; }
   .empty { margin: 24px 12px; }
   .share { min-height: 44px; }
+  .verify-main { margin: 12px auto; padding: 0 12px 24px; }
+  .audit-actions button { min-height: 44px; width: 100%; }
   .avatars { max-width: 88px; }
   .avatar { width: 24px; height: 24px; font-size: 11px; }
   #comments-btn { min-width: 44px; }

@@ -41,6 +41,17 @@ import {
 import { bytesToBase64, base64ToBytes } from "../../../p2p/src/pdf-hub.ts";
 import { openPdfBytes, readFormWidgets, writeIncremental, type FormWidget } from "./pdf-write.ts";
 import { appendSignatureUpdate } from "./pdf-sign-write.ts";
+import {
+  auditFromVerify,
+  auditJsonFileName,
+  auditPdfFileName,
+  auditSummaryJson,
+  auditSummaryPdf,
+  byteIntegrityOf,
+  declinesFromPdf,
+  declinesFromRequests,
+  type AuditSummary,
+} from "./audit.ts";
 import { parseProvenSignRecords } from "./verify.ts";
 import {
   NO_HOST_NOTICE,
@@ -102,6 +113,10 @@ let remotes: { sid: string; name: string; color: string; page: number; annot: st
 let lastSent = "";
 let pendingAnchor: { page: number; rect?: Rect; quote: string; annotation?: string } | null = null;
 let verifyResult: PdfVerifyResult | null = null;
+let standaloneBytes: Uint8Array | null = null;
+let standaloneName = "";
+let standaloneResult: PdfVerifyResult | null = null;
+let standaloneAudit: AuditSummary | null = null;
 let walletCalls = 0;
 let passkeyCalls = 0;
 let walletAddress = "";
@@ -199,13 +214,32 @@ function sendSel(): void {
   send({ t: "sel", page: currentPage, annot: null });
 }
 
-function saveBlob(bytes: Uint8Array, name: string): void {
-  const blob = new Blob([bytes as BlobPart], { type: "application/pdf" });
+function copyBytes(bytes: Uint8Array): Uint8Array {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  return copy;
+}
+
+function saveBlob(bytes: Uint8Array, name: string, type = "application/pdf"): void {
+  const copy = copyBytes(bytes);
+  const blob = new Blob([copy as BlobPart], { type });
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
+  a.href = url;
   a.download = name;
+  a.rel = "noopener";
+  document.body.append(a);
   a.click();
-  URL.revokeObjectURL(a.href);
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function verifyMode(): boolean {
+  const params = new URLSearchParams(location.search);
+  if (params.get("verify") === "1") return true;
+  const spa = params.get("spa") || "";
+  const path = routePath();
+  return path === "/verify" || path === "/verify/" || spa === "/verify" || spa === "/verify/" || /\/verify\/?$/.test(location.pathname);
 }
 
 async function currentPdfBytes(): Promise<Uint8Array> {
@@ -224,19 +258,43 @@ async function currentPdfBytes(): Promise<Uint8Array> {
 
 async function savePdf(): Promise<Uint8Array> {
   if (!baseBytes) throw new Error("Open a PDF first");
+  if (signed()) await ensureSignedBytes();
   if (signed() && fileBytes) {
     setStatus("Signed");
-    return fileBytes;
+    return copyBytes(fileBytes);
   }
   const saved = await currentPdfBytes();
   if (!signed()) setStatus("Saved annotations");
-  return saved;
+  return copyBytes(saved);
 }
 
 async function downloadPdf(): Promise<void> {
   const saved = await savePdf();
+  if (saved.length < 5 || String.fromCharCode(saved[0], saved[1], saved[2], saved[3], saved[4]) !== "%PDF-") {
+    throw new Error("Saved PDF is missing its header");
+  }
   const name = (session.title || "document").replace(/\.pdf$/i, "") + ".pdf";
   saveBlob(saved, name);
+}
+
+function currentFileName(): string {
+  const title = (session.title || "document").replace(/\.pdf$/i, "");
+  return title + ".pdf";
+}
+
+async function editorAudit(): Promise<AuditSummary> {
+  const result = await currentVerify();
+  return auditFromVerify(result, currentFileName(), declinesFromRequests(session.requests));
+}
+
+async function downloadAuditPdf(summary: AuditSummary): Promise<void> {
+  const bytes = auditSummaryPdf(summary);
+  saveBlob(bytes, auditPdfFileName(summary.fileName), "application/pdf");
+}
+
+function downloadAuditJson(summary: AuditSummary): void {
+  const text = auditSummaryJson(summary);
+  saveBlob(new TextEncoder().encode(text), auditJsonFileName(summary.fileName), "application/json");
 }
 
 function snapshotAnnots(): string {
@@ -1163,8 +1221,12 @@ async function paintVerify(): Promise<void> {
   const sha = $("#verify-sha");
   const length = $("#verify-length");
   const cid = $("#verify-cid");
+  const fileName = $("#verify-filename");
+  const integrity = $("#verify-integrity");
+  if (fileName) fileName.textContent = currentFileName();
   if (sha) sha.textContent = verifyResult.baseSha256 || session.baseSha256;
   if (length) length.textContent = String(verifyResult.baseLength || session.baseLength);
+  if (integrity) integrity.textContent = byteIntegrityOf(verifyResult);
   if (cid) cid.textContent = verifyResult.basePieceCid || session.basePieceCid || "";
   const list = $("#verify-list");
   if (!list) return;
@@ -1419,6 +1481,12 @@ function bindUi(): void {
   $("#sign-wallet").addEventListener("click", () => void finishSign("wallet"));
   $("#sign-passkey").addEventListener("click", () => void finishSign("passkey"));
   $("#verify-close")?.addEventListener("click", () => closeVerify());
+  $("#audit-pdf-drawer")?.addEventListener("click", () => {
+    void editorAudit().then((summary) => downloadAuditPdf(summary)).catch((err) => setStatus(err instanceof Error ? err.message : "Could not export audit"));
+  });
+  $("#audit-json-drawer")?.addEventListener("click", () => {
+    void editorAudit().then((summary) => downloadAuditJson(summary)).catch((err) => setStatus(err instanceof Error ? err.message : "Could not export audit"));
+  });
   $("#comment-form").addEventListener("submit", (event) => {
     event.preventDefault();
     if (!canComment()) return;
@@ -1489,7 +1557,9 @@ function bindUi(): void {
     event.preventDefault();
     document.body.classList.remove("drop-target");
     const file = event.dataTransfer?.files?.[0];
-    if (file && (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"))) void openFile(file);
+    if (!file || !(file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"))) return;
+    if (verifyMode()) void verifyLocalFile(file);
+    else void openFile(file);
   });
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
@@ -1514,6 +1584,7 @@ function api() {
     baseSha256: () => session.baseSha256,
     pageCount: () => pdfDoc?.numPages || 0,
     saveBytes: () => savePdf(),
+    downloadBytes: () => savePdf(),
     openBytes: (bytes: Uint8Array, title = "reopen.pdf") => loadBytes(bytes, title),
     redactLabel: REDACT_LABEL,
     role: () => role,
@@ -1536,6 +1607,100 @@ function api() {
   };
 }
 
+function paintStandalone(result: PdfVerifyResult, fileName: string): void {
+  standaloneResult = result;
+  standaloneName = fileName;
+  standaloneAudit = auditFromVerify(result, fileName, standaloneBytes ? declinesFromPdf(standaloneBytes) : []);
+  $("#verify-result").hidden = false;
+  const overall = $("#standalone-overall");
+  overall.textContent = result.status === "Unsigned" ? "Unsigned" : result.status;
+  overall.dataset.status = result.status;
+  $("#standalone-filename").textContent = fileName;
+  $("#standalone-sha").textContent = result.baseSha256;
+  $("#standalone-length").textContent = String(result.baseLength);
+  $("#standalone-integrity").textContent = byteIntegrityOf(result);
+  $("#standalone-cid").textContent = result.basePieceCid || "";
+  const list = $("#standalone-list");
+  list.replaceChildren();
+  if (!result.signers.length) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = result.status === "Unsigned" ? "This PDF is not signed." : "No ProvenSign signatures were found.";
+    list.append(empty);
+  }
+  for (const row of result.signers) {
+    const card = document.createElement("article");
+    card.className = "signer-row";
+    card.dataset.signer = row.record.signer;
+    card.dataset.method = methodLabel(row.record.method);
+    card.dataset.status = result.tampered ? TAMPERED : row.status;
+    const who = document.createElement("div");
+    who.textContent = (row.record.name || row.record.signer) + " · " + methodLabel(row.record.method);
+    const addr = document.createElement("div");
+    addr.className = "who";
+    addr.textContent = row.record.signer;
+    const when = document.createElement("div");
+    when.className = "who";
+    when.textContent = new Date(row.record.timestamp).toISOString() + " · " + row.record.purpose;
+    const status = document.createElement("div");
+    status.className = "verify-status";
+    status.textContent = result.tampered ? TAMPERED : row.status;
+    card.append(who, addr, when, status);
+    list.append(card);
+  }
+  if (standaloneAudit.declines.length) {
+    const heading = document.createElement("h2");
+    heading.textContent = "Declines";
+    list.append(heading);
+    for (const decline of standaloneAudit.declines) {
+      const card = document.createElement("article");
+      card.className = "signer-row";
+      card.dataset.status = "declined";
+      card.textContent = (decline.name || decline.signer) + " · " + decline.reason;
+      list.append(card);
+    }
+  }
+  announce(overall.textContent || "");
+}
+
+async function verifyLocalFile(file: File): Promise<void> {
+  const buf = new Uint8Array(await file.arrayBuffer());
+  standaloneBytes = buf;
+  const result = await verifyPdf(buf);
+  paintStandalone(result, file.name || "document.pdf");
+}
+
+function bindVerifyPage(): void {
+  document.body.classList.add("verify-mode");
+  $("#app").hidden = true;
+  $("#verify-page").hidden = false;
+  $("#verify-open").addEventListener("click", () => ($("#verify-file") as HTMLInputElement).click());
+  $("#verify-file").addEventListener("change", () => {
+    const file = ($("#verify-file") as HTMLInputElement).files?.[0];
+    if (file) void verifyLocalFile(file);
+  });
+  const drop = $("#verify-drop");
+  drop.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    drop.classList.add("over");
+  });
+  drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+  drop.addEventListener("drop", (event) => {
+    event.preventDefault();
+    drop.classList.remove("over");
+    const file = event.dataTransfer?.files?.[0];
+    if (file && (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"))) void verifyLocalFile(file);
+  });
+  $("#audit-pdf").addEventListener("click", () => {
+    if (!standaloneAudit) return;
+    void downloadAuditPdf(standaloneAudit);
+  });
+  $("#audit-json").addEventListener("click", () => {
+    if (!standaloneAudit) return;
+    downloadAuditJson(standaloneAudit);
+  });
+}
+
 async function boot(): Promise<void> {
   document.body.classList.toggle("phone", phone());
   bindUi();
@@ -1544,6 +1709,21 @@ async function boot(): Promise<void> {
   paintRole();
   paintAvatars();
   (window as unknown as { __pdf: unknown }).__pdf = api();
+  if (verifyMode()) {
+    bindVerifyPage();
+    (window as unknown as { __pdfVerify: unknown }).__pdfVerify = {
+      ready: true,
+      verifyBytes: async (bytes: Uint8Array, name = "document.pdf") => {
+        standaloneBytes = bytes;
+        const result = await verifyPdf(bytes);
+        paintStandalone(result, name);
+        return result;
+      },
+      result: () => standaloneResult,
+      audit: () => standaloneAudit,
+    };
+    return;
+  }
   const id = roomId();
   if (p2p() && id) connectLive(id);
 }
