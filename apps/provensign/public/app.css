@@ -12,6 +12,8 @@ button { cursor: pointer; }
 #title { border: 0; background: transparent; font-size: 18px; padding: 4px 6px; border-radius: 4px; flex: 1; min-width: 0; }
 #title:hover, #title:focus { background: var(--hover); }
 .status, .page-indicator { color: #5f6368; font-size: 13px; white-space: nowrap; }
+.status { overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 240px; flex: 0 1 240px; }
+.topbar .tool-text, .topbar .share { flex: none; }
 .share { border: 0; border-radius: 999px; height: 36px; padding: 0 16px; background: var(--red); color: #fff; }
 .avatars { display: flex; align-items: center; gap: 4px; flex: none; max-width: 120px; overflow: hidden; }
 .avatar { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; color: #fff; flex: none; }
@@ -23,9 +25,19 @@ button { cursor: pointer; }
 .note-actions button { min-height: 28px; }
 #comment-form { display: grid; gap: 6px; }
 #comment-input { width: 100%; }
-#share-dialog { position: fixed; inset: 0; background: rgba(32,33,36,.32); display: grid; place-items: center; z-index: 90; }
-#share-dialog[hidden] { display: none; }
-#share-dialog .card { background: #fff; border-radius: 12px; padding: 16px; width: min(420px, calc(100vw - 24px)); display: grid; gap: 8px; max-width: 100%; overflow: auto; max-height: calc(100dvh - 24px); }
+#share-dialog, #sign-dialog { position: fixed; inset: 0; background: rgba(32,33,36,.32); display: grid; place-items: center; z-index: 90; }
+#share-dialog[hidden], #sign-dialog[hidden] { display: none; }
+#share-dialog .card, #sign-dialog .card { background: #fff; border-radius: 12px; padding: 16px; width: min(420px, calc(100vw - 24px)); display: grid; gap: 8px; max-width: 100%; overflow: auto; max-height: calc(100dvh - 24px); }
+#sign-dialog input { width: 100%; min-height: 36px; }
+#signatures { width: 280px; background: #fff; border-left: 1px solid var(--line); overflow: auto; padding: 12px; flex: none; max-width: 100%; }
+#signatures h2 { margin: 0 0 8px; font-size: 14px; }
+.verify-base { margin: 0 0 12px; display: grid; gap: 6px; }
+.verify-base dt { font-size: 11px; color: #5f6368; }
+.verify-base dd { margin: 0; font-size: 12px; word-break: break-all; }
+.verify-status { font-weight: 700; }
+.signer-row { border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin: 0 0 8px; }
+.signer-row .who { font-size: 12px; color: #5f6368; }
+.gold-stamp-mark { position: absolute; z-index: 4; border: 2px solid #8a6d12; background: rgba(201, 162, 39, 0.88); color: #2b2108; font-size: 11px; font-weight: 700; display: flex; flex-direction: column; justify-content: center; padding: 4px 6px; pointer-events: none; }
 .role-share-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .comment-mark { position: absolute; border: 2px solid #f9ab00; background: rgba(249, 171, 0, 0.18); pointer-events: none; z-index: 3; }
 .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 80; background: #fff; border-radius: 16px 16px 0 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -4px 16px rgba(60,64,67,.25); max-width: 100%; }
@@ -36,6 +48,7 @@ body[data-locked="1"] [data-tool]:not([data-tool="select"]) { display: none; }
 body[data-role="view"] #comment-form,
 body[data-role="signer"] #comment-form,
 body[data-locked="1"] #comment-form { display: none; }
+body[data-locked="1"] #title { pointer-events: none; }
 .toolbar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: #fff; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .tool-text { border: 0; background: transparent; border-radius: 4px; min-height: 32px; padding: 0 8px; flex: none; white-space: nowrap; }
 .tool-text:hover, .tool-text.on, .tool-text[aria-pressed="true"] { background: var(--hover); }
@@ -97,6 +110,9 @@ body[data-tool="ink"] .textLayer, body[data-tool="rect"] .textLayer, body[data-t
   #notes-pane { position: fixed; left: 0; right: 0; bottom: 56px; width: 100%; max-height: 40dvh; border-left: 0; border-top: 1px solid var(--line); z-index: 30; }
   #comments[hidden] { display: none; }
   #comment-sheet #comments { display: block; width: 100%; border: 0; padding: 0; }
+  #signatures[hidden] { display: none; }
+  #sign-sheet #signatures { display: block; width: 100%; border: 0; padding: 0; }
+  #sign-dialog, #share-dialog { max-width: 100vw; overflow-x: hidden; }
   #pages { padding: 8px; }
   .empty { margin: 24px 12px; }
   .share { min-height: 44px; }
