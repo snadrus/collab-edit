@@ -34,6 +34,11 @@ export function freshTokens(): ShareTokens {
   return { edit: randomToken(), comment: randomToken(), view: randomToken() };
 }
 
+/** ProvenSign share tokens, including the Signer link. Pen, Grid, and Deck keep `freshTokens`. */
+export function freshPdfTokens(): ShareTokens {
+  return { ...freshTokens(), signer: randomToken() };
+}
+
 export function ensureTokens(raw: unknown): ShareTokens {
   const parsed = parseTokens(raw);
   if (parsed.edit && parsed.comment && parsed.view) return parsed;
@@ -42,7 +47,14 @@ export function ensureTokens(raw: unknown): ShareTokens {
     edit: parsed.edit || fresh.edit,
     comment: parsed.comment || fresh.comment,
     view: parsed.view || fresh.view,
+    ...(parsed.signer ? { signer: parsed.signer } : {}),
   };
+}
+
+export function ensurePdfTokens(raw: unknown): ShareTokens {
+  const parsed = ensureTokens(raw);
+  if (parsed.signer) return parsed;
+  return { ...parsed, signer: randomToken() };
 }
 
 /** Rotate one role's token. Older links of that role stop matching. */
@@ -100,13 +112,14 @@ export function liveShareLink(href: string): string {
   return withRoleToken(href, "");
 }
 
-export function roleShareLinks(href: string, tokens: ShareTokens): { live: string; edit: string; comment: string; view: string } {
+export function roleShareLinks(href: string, tokens: ShareTokens): { live: string; edit: string; comment: string; view: string; signer?: string } {
   const live = liveShareLink(href);
   return {
     live,
     edit: tokens.edit ? withRoleToken(live, tokens.edit) : live,
     comment: tokens.comment ? withRoleToken(live, tokens.comment) : live,
     view: tokens.view ? withRoleToken(live, tokens.view) : live,
+    ...(tokens.signer ? { signer: withRoleToken(live, tokens.signer) } : {}),
   };
 }
 
@@ -147,7 +160,54 @@ export function permitsRole(role: Role, t: string): boolean {
 }
 
 export function rejectReason(role: Role): string {
-  return role === "comment" ? "comment only" : "view only";
+  if (role === "comment") return "comment only";
+  if (role === "signer") return "signer only";
+  return "view only";
+}
+
+const PDF_SIGNER_TYPES = new Set(["field:complete", "request:decline", "sig:append"]);
+const PDF_EDIT_TYPES = new Set([
+  "annot:add",
+  "annot:update",
+  "annot:delete",
+  "field:add",
+  "field:update",
+  "field:delete",
+  "request:add",
+  "request:decline",
+  "sig:append",
+  "base:replace",
+  "title",
+]);
+
+export function isPdfAnnotMessage(t: string): boolean {
+  return t.startsWith("annot:");
+}
+
+export function isPdfFieldEditMessage(t: string): boolean {
+  return t === "field:add" || t === "field:update" || t === "field:delete";
+}
+
+export function isPdfLockedMutation(t: string): boolean {
+  return isPdfAnnotMessage(t) || isPdfFieldEditMessage(t) || isCommentMessage(t) || t === "base:replace" || t === "request:add";
+}
+
+/** ProvenSign hub permission. Pen, Grid, and Deck keep `permitsRole`. */
+export function permitsPdfRole(role: Role, t: string, locked: boolean): { ok: boolean; reason: string } {
+  if (t === "hello" || isPresenceMessage(t)) return { ok: true, reason: "" };
+  if (locked && isPdfLockedMutation(t)) return { ok: false, reason: "locked after signing" };
+  if (role === "edit") return { ok: true, reason: "" };
+  if (role === "comment") {
+    if (isCommentMessage(t)) return { ok: true, reason: "" };
+    return { ok: false, reason: "comment only" };
+  }
+  if (role === "signer") {
+    if (PDF_SIGNER_TYPES.has(t)) return { ok: true, reason: "" };
+    return { ok: false, reason: "signer only" };
+  }
+  if (role === "view") return { ok: false, reason: "view only" };
+  if (PDF_EDIT_TYPES.has(t) || isCommentMessage(t)) return { ok: false, reason: rejectReason(role) };
+  return { ok: false, reason: rejectReason(role) };
 }
 
 export interface ShareLinkSet {
@@ -155,6 +215,7 @@ export interface ShareLinkSet {
   edit: string;
   comment: string;
   view: string;
+  signer?: string;
 }
 
 function p2pShareLinks(): ShareLinkSet | null {
@@ -166,7 +227,21 @@ function p2pShareLinks(): ShareLinkSet | null {
   }
 }
 
-/** Keep `#copy-link`. Adds Edit / Comment / View rows, each with Copy. */
+function isPdfSharePage(): boolean {
+  if (typeof location === "undefined") return false;
+  const path = location.pathname;
+  const spa = new URLSearchParams(location.search).get("spa") || "";
+  return path === "/provensign" || path.startsWith("/provensign/") || path === "/pdf" || path.startsWith("/pdf/") || spa.startsWith("/provensign") || spa.startsWith("/pdf");
+}
+
+function hrefForRole(links: ShareLinkSet, role: Role): string {
+  if (role === "edit") return links.edit;
+  if (role === "comment") return links.comment;
+  if (role === "signer") return links.signer || links.live;
+  return links.view;
+}
+
+/** Keep `#copy-link`. Adds Edit / Comment / View rows, each with Copy. ProvenSign also adds Signer. */
 export function appendRoleShareRows(container: HTMLElement, fallbackHref: string): void {
   const links = p2pShareLinks() || roleShareLinks(fallbackHref, emptyTokens());
   const rows: { role: Role; label: string; href: string; id: string }[] = [
@@ -174,6 +249,9 @@ export function appendRoleShareRows(container: HTMLElement, fallbackHref: string
     { role: "comment", label: "Comment link", href: links.comment, id: "copy-comment-link" },
     { role: "view", label: "View link", href: links.view, id: "copy-view-link" },
   ];
+  if (isPdfSharePage()) {
+    rows.push({ role: "signer", label: "Signer link", href: links.signer || links.live, id: "copy-signer-link" });
+  }
   for (const row of rows) {
     const wrap = document.createElement("div");
     wrap.className = "role-share-row";
@@ -187,7 +265,7 @@ export function appendRoleShareRows(container: HTMLElement, fallbackHref: string
     btn.textContent = "Copy";
     btn.addEventListener("click", () => {
       const latest = p2pShareLinks() || links;
-      const href = row.role === "edit" ? latest.edit : row.role === "comment" ? latest.comment : latest.view;
+      const href = hrefForRole(latest, row.role);
       void navigator.clipboard.writeText(href).then(() => {
         btn.textContent = "Copied";
         window.setTimeout(() => {

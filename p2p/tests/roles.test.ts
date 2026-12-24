@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { roleForToken } from "../../packages/core/src/access.ts";
 import {
+  ensurePdfTokens,
   ensureTokens,
+  freshPdfTokens,
   freshTokens,
+  permitsPdfRole,
   joinRoomFragment,
   liveShareLink,
   permitsRole,
@@ -34,6 +37,18 @@ describe("role links", () => {
     assert.equal(roleForToken("edit", tokens, tokens.view), "view");
     assert.equal(roleForToken("edit", tokens, tokens.edit), "edit");
     assert.equal(roleForToken("view", tokens, "no-such"), "view");
+    assert.equal("signer" in tokens, false);
+  });
+
+  it("matches a ProvenSign signer token without changing Pen, Grid, or Deck tokens", () => {
+    const tokens = { edit: "editTok1", comment: "commTok1", view: "viewTok1", signer: "signTok1" };
+    assert.equal(roleForToken("edit", tokens, tokens.signer), "signer");
+    assert.equal(roleForToken("edit", { edit: tokens.edit, comment: tokens.comment, view: tokens.view }, tokens.signer), "edit");
+    const href = "https://example.test/provensign/d/abc?wire=test#roomsecret";
+    const links = roleShareLinks(href, tokens);
+    assert.equal(new URL(links.signer || "").hash, "#roomsecret&r=signTok1");
+    const deck = roleShareLinks("https://example.test/provendeck/d/abc#roomsecret", { edit: "editTok1", comment: "commTok1", view: "viewTok1" });
+    assert.equal(deck.signer, undefined);
   });
 
   it("builds Edit, Comment, and View links and strips the role token from the live link", () => {
@@ -81,5 +96,33 @@ describe("role links", () => {
     assert.equal(permitsRole("view", "qa:ask"), true);
     assert.equal(permitsRole("comment", "qa:vote"), true);
     assert.equal(rejectReason("comment"), "comment only");
+    assert.equal(permitsRole("signer", "op"), false);
+    assert.equal(permitsRole("signer", "sel"), true);
+    assert.equal(rejectReason("signer"), "signer only");
+  });
+
+  it("fills ProvenSign signer tokens and leaves Pen tokens without a signer field", () => {
+    const pdf = freshPdfTokens();
+    assert.equal(typeof pdf.signer, "string");
+    assert.equal((pdf.signer || "").length >= 6, true);
+    const filled = ensurePdfTokens({ edit: pdf.edit, comment: pdf.comment, view: pdf.view });
+    assert.equal(typeof filled.signer, "string");
+    const pen = ensureTokens({ edit: pdf.edit });
+    assert.equal("signer" in pen, false);
+  });
+
+  it("enforces ProvenSign signer permissions and the post-signature lock", () => {
+    assert.equal(permitsPdfRole("edit", "annot:add", false).ok, true);
+    assert.equal(permitsPdfRole("comment", "annot:add", false).ok, false);
+    assert.equal(permitsPdfRole("comment", "comment:add", false).ok, true);
+    assert.equal(permitsPdfRole("view", "comment:add", false).reason, "view only");
+    assert.equal(permitsPdfRole("signer", "annot:add", false).reason, "signer only");
+    assert.equal(permitsPdfRole("signer", "field:complete", false).ok, true);
+    assert.equal(permitsPdfRole("signer", "comment:add", false).reason, "signer only");
+    assert.equal(permitsPdfRole("edit", "annot:add", true).reason, "locked after signing");
+    assert.equal(permitsPdfRole("edit", "field:update", true).reason, "locked after signing");
+    assert.equal(permitsPdfRole("comment", "comment:add", true).reason, "locked after signing");
+    assert.equal(permitsPdfRole("signer", "sig:append", true).ok, true);
+    assert.equal(permitsPdfRole("signer", "field:complete", true).ok, true);
   });
 });

@@ -20,6 +20,7 @@ export interface AnnotateHost {
   widgets: () => FormWidget[];
   onChange: () => void;
   onNote: (annot: Annotation) => void;
+  canAnnotate?: () => boolean;
 }
 
 const MARKUP: AnnotationKind[] = ["highlight", "underline", "strikeout"];
@@ -58,6 +59,7 @@ export class Annotator {
   }
 
   applyMarkupFromSelection(kind: AnnotationKind): boolean {
+    if (this.host.canAnnotate && !this.host.canAnnotate()) return false;
     if (!MARKUP.includes(kind)) return false;
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed || !sel.rangeCount) return false;
@@ -163,7 +165,9 @@ export class Annotator {
     input.style.top = `${box.top}px`;
     input.style.width = `${Math.max(box.width, 24)}px`;
     input.style.height = `${Math.max(box.height, 18)}px`;
+    input.disabled = !!(this.host.canAnnotate && !this.host.canAnnotate());
     input.addEventListener("change", () => {
+      if (this.host.canAnnotate && !this.host.canAnnotate()) return;
       const existing = session.annotations.find((item) => item.kind === "form-value" && item.field === widget.name);
       if (existing) existing.value = input.value;
       else {
@@ -182,6 +186,7 @@ export class Annotator {
   }
 
   private onPointerDown(event: PointerEvent, pageEl: HTMLElement): void {
+    if (this.host.canAnnotate && !this.host.canAnnotate()) return;
     if (this.tool === "select" || this.tool === "form-value") return;
     if ((event.target as HTMLElement).closest(".form-fill, .annot-note")) return;
     const page = Number(pageEl.dataset.page || "0");
