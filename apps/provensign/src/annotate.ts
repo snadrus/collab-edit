@@ -12,7 +12,8 @@ export type Tool =
   | "textbox"
   | "rect"
   | "redact-mark"
-  | "form-value";
+  | "form-value"
+  | "place-fields";
 
 export interface AnnotateHost {
   session: () => PdfSession;
@@ -187,7 +188,7 @@ export class Annotator {
 
   private onPointerDown(event: PointerEvent, pageEl: HTMLElement): void {
     if (this.host.canAnnotate && !this.host.canAnnotate()) return;
-    if (this.tool === "select" || this.tool === "form-value") return;
+    if (this.tool === "select" || this.tool === "form-value" || this.tool === "place-fields") return;
     if ((event.target as HTMLElement).closest(".form-fill, .annot-note")) return;
     const page = Number(pageEl.dataset.page || "0");
     const view = this.host.pageView(page);

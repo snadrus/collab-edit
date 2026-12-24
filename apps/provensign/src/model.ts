@@ -68,10 +68,13 @@ export function sanitizePdfThread(input: unknown): PdfThread | null {
 
 export interface SignRequest {
   id: string;
+  /** Wallet address or display name of the requested signer. */
+  signer: string;
   email?: string;
   name?: string;
   status: "pending" | "signed" | "declined";
   fields: string[];
+  reason?: string;
 }
 
 export interface PdfSignature {
@@ -284,9 +287,12 @@ export function sanitizeRequest(input: unknown): SignRequest | null {
   if (!id) return null;
   const status = raw.status === "signed" || raw.status === "declined" ? raw.status : "pending";
   const fields = Array.isArray(raw.fields) ? raw.fields.filter((item): item is string => typeof item === "string").map((item) => clip(item, 80)).filter(Boolean) : [];
-  const req: SignRequest = { id, status, fields };
+  const name = typeof raw.name === "string" ? clip(raw.name, 40) : "";
+  const signer = clip(raw.signer, 80) || name;
+  const req: SignRequest = { id, signer, status, fields };
   if (typeof raw.email === "string") req.email = clip(raw.email, 120);
-  if (typeof raw.name === "string") req.name = clip(raw.name, 40);
+  if (name) req.name = name;
+  if (typeof raw.reason === "string" && raw.reason.trim()) req.reason = clip(raw.reason, 400);
   return req;
 }
 

@@ -58,7 +58,7 @@ describe("pdf model", () => {
       purpose: "Sign",
       basePieceCid: "bafybase",
     });
-    session.requests = [{ id: "r1", status: "pending", fields: ["f1"] }];
+    session.requests = [{ id: "r1", signer: "Signer B", status: "pending", fields: ["f1"] }];
     const again = parseSession(serializeSession(session));
     assert.equal(again.title, "Contract");
     assert.equal(again.basePieceCid, "bafybase");

@@ -1,5 +1,6 @@
 import { assignColor } from "../../packages/core/src/palette.ts";
 import { type Reply, validId } from "../../packages/core/src/threads.ts";
+import { assigneeMatches } from "../../apps/provensign/src/fields.ts";
 import {
   type Annotation,
   type PdfSession,
@@ -8,6 +9,7 @@ import {
   type SignField,
   type SignRequest,
   blankSession,
+  bytesEqual,
   cloneSession,
   sanitizeAnnotation,
   sanitizeField,
@@ -16,6 +18,7 @@ import {
   sanitizeSignature,
   sanitizeSession,
 } from "../../apps/provensign/src/model.ts";
+import { markSignerRequests } from "../../apps/provensign/src/requests.ts";
 import {
   type Role,
   type ShareTokens,
@@ -40,6 +43,7 @@ export interface PdfConn {
   page: number;
   annot: string | null;
   owner?: boolean;
+  wallet?: string;
 }
 
 export interface PdfRecord {
@@ -51,9 +55,13 @@ export interface PdfRecord {
   access?: Role;
   /** Unsigned base PDF bytes, base64. */
   base?: string;
+  /** Current PDF bytes, including signature incremental updates, base64. */
+  file?: string;
 }
 
 const LOCKED = "locked after signing";
+const NOT_ASSIGNED = "not assigned";
+const BAD_UPDATE = "signature update must extend the current PDF";
 
 function clip(value: unknown, max: number): string {
   if (typeof value !== "string") return "";
@@ -85,6 +93,7 @@ export class PdfSessionHub {
   tokens: ShareTokens;
   access: Role = "edit";
   base = "";
+  file = "";
   conns: PdfConn[] = [];
   save: ((record: PdfRecord) => void) | null = null;
 
@@ -101,6 +110,7 @@ export class PdfSessionHub {
     this.tokens = ensurePdfTokens(record?.tokens);
     this.access = normalizeRole(record?.access);
     this.base = typeof record?.base === "string" ? record.base : "";
+    this.file = typeof record?.file === "string" && record.file ? record.file : this.base;
   }
 
   static create(id: string, record?: PdfRecord | null, save?: (record: PdfRecord) => void): PdfSessionHub {
@@ -129,6 +139,7 @@ export class PdfSessionHub {
       page: 1,
       annot: null,
       ...(owner ? { owner: true } : {}),
+      ...(typeof hello.wallet === "string" && hello.wallet.trim() ? { wallet: hello.wallet.trim().slice(0, 80) } : {}),
     };
     this.conns.push(conn);
     this.pushInit(conn);
@@ -267,22 +278,27 @@ export class PdfSessionHub {
     this.broadcast({ t: "field:delete", id, rev: this.rev, sid: conn.sid }, null);
   }
 
+  identity(conn: PdfConn): { sid: string; name: string; wallet?: string } {
+    return { sid: conn.sid, name: conn.name, wallet: conn.wallet };
+  }
+
   assignedTo(conn: PdfConn, field: SignField): boolean {
-    const who = (field.assignee || "").trim().toLowerCase();
-    if (!who) return conn.role === "edit" || !!conn.owner;
-    return who === conn.sid.toLowerCase() || who === conn.name.toLowerCase();
+    const who = (field.assignee || "").trim();
+    if (!who) return conn.role === "edit" || conn.role === "signer" || !!conn.owner;
+    return assigneeMatches(who, this.identity(conn));
   }
 
   onFieldComplete(conn: PdfConn, msg: Record<string, unknown>): void {
     const id = clip(msg.id, 80);
     const field = id ? this.session.fields.find((item) => item.id === id) : undefined;
     if (!field) return;
-    if (conn.role === "signer" && !this.assignedTo(conn, field)) {
-      this.reject(conn, msg, "signer only");
-      return;
-    }
+    if (typeof msg.wallet === "string" && msg.wallet.trim()) conn.wallet = msg.wallet.trim().slice(0, 80);
     if (conn.role !== "edit" && conn.role !== "signer" && !conn.owner) {
       this.reject(conn, msg, conn.role === "comment" ? "comment only" : "view only");
+      return;
+    }
+    if (!this.assignedTo(conn, field)) {
+      this.reject(conn, msg, (field.assignee || "").trim() ? NOT_ASSIGNED : conn.role === "signer" ? "signer only" : "view only");
       return;
     }
     if (field.completed) return;
@@ -397,7 +413,14 @@ export class PdfSessionHub {
     const req = sanitizeRequest(msg.request && typeof msg.request === "object" ? msg.request : msg);
     if (!req) return;
     const list = this.session.requests ? [...this.session.requests] : [];
-    if (list.some((item) => item.id === req.id)) return;
+    const existing = list.find((item) => item.id === req.id || (item.signer && req.signer && item.signer.toLowerCase() === req.signer.toLowerCase()));
+    if (existing) {
+      existing.fields = [...new Set([...existing.fields, ...req.fields])];
+      if (req.name) existing.name = req.name;
+      this.bump();
+      this.broadcast({ t: "request:add", request: existing, rev: this.rev, sid: conn.sid }, null);
+      return;
+    }
     req.status = "pending";
     list.push(req);
     this.session.requests = list;
@@ -410,25 +433,78 @@ export class PdfSessionHub {
     const list = this.session.requests || [];
     const req = list.find((item) => item.id === id);
     if (!req || req.status !== "pending") return;
-    if (conn.role === "signer") {
-      const name = (req.name || "").trim().toLowerCase();
-      if (name && name !== conn.name.toLowerCase() && name !== conn.sid.toLowerCase()) {
-        this.reject(conn, msg, "signer only");
-        return;
-      }
+    if (typeof msg.wallet === "string" && msg.wallet.trim()) conn.wallet = msg.wallet.trim().slice(0, 80);
+    const assigned = (req.signer || req.name || "").trim();
+    if (assigned && !assigneeMatches(assigned, this.identity(conn)) && !(req.name && assigneeMatches(req.name, this.identity(conn)))) {
+      this.reject(conn, msg, NOT_ASSIGNED);
+      return;
     }
     req.status = "declined";
+    const reason = clip(msg.reason, 400);
+    if (reason) req.reason = reason;
     this.bump();
     this.broadcast({ t: "request:decline", id: req.id, request: req, rev: this.rev, sid: conn.sid }, null);
+  }
+
+  currentBytes(): Uint8Array {
+    const raw = this.file || this.base;
+    return raw ? base64ToBytes(raw) : new Uint8Array();
+  }
+
+  baseBytes(): Uint8Array {
+    return this.base ? base64ToBytes(this.base) : new Uint8Array();
+  }
+
+  acceptsIncremental(next: Uint8Array): boolean {
+    const base = this.baseBytes();
+    const current = this.currentBytes();
+    const baseLength = this.session.baseLength || base.length;
+    if (!baseLength || next.length <= Math.max(current.length, baseLength)) return false;
+    if (base.length >= baseLength && !bytesEqual(next.subarray(0, baseLength), base.subarray(0, baseLength))) return false;
+    if (!current.length) return true;
+    if (next.length >= current.length && bytesEqual(next.subarray(0, current.length), current)) return true;
+    if (current.length && current[current.length - 1] !== 0x0a && next[current.length] === 0x0a) {
+      return bytesEqual(next.subarray(0, current.length), current);
+    }
+    return false;
   }
 
   onSigAppend(conn: PdfConn, msg: Record<string, unknown>): void {
     const stored = sanitizeSignature(msg.signature && typeof msg.signature === "object" ? msg.signature : msg);
     if (!stored) return;
     if (this.session.signatures.some((item) => item.id === stored.id)) return;
+    if (typeof msg.wallet === "string" && msg.wallet.trim()) conn.wallet = msg.wallet.trim().slice(0, 80);
+    const incoming = typeof msg.file === "string" ? msg.file : typeof msg.bytes === "string" ? msg.bytes : "";
+    if (this.base) {
+      if (!incoming) {
+        this.reject(conn, msg, BAD_UPDATE);
+        return;
+      }
+      let next: Uint8Array;
+      try {
+        next = base64ToBytes(incoming);
+      } catch {
+        this.reject(conn, msg, BAD_UPDATE);
+        return;
+      }
+      if (!this.acceptsIncremental(next)) {
+        this.reject(conn, msg, BAD_UPDATE);
+        return;
+      }
+      this.file = incoming;
+    } else if (incoming) {
+      this.file = incoming;
+    }
+    if (typeof msg.basePieceCid === "string" && msg.basePieceCid && !this.session.basePieceCid) {
+      this.session.basePieceCid = clip(msg.basePieceCid, 200);
+    }
     this.session.signatures.push(stored);
+    markSignerRequests(this.session, stored.signer, stored.name || conn.name);
     this.bump();
-    this.broadcast({ t: "sig:append", signature: stored, rev: this.rev, sid: conn.sid, locked: true }, null);
+    this.broadcast(
+      { t: "sig:append", signature: stored, file: this.file, basePieceCid: this.session.basePieceCid, rev: this.rev, sid: conn.sid, locked: true },
+      null,
+    );
     for (const peer of this.conns) this.send(peer, { t: "access", role: peer.role, locked: true });
   }
 
@@ -444,6 +520,7 @@ export class PdfSessionHub {
     const base = typeof msg.base === "string" ? msg.base : "";
     if (!base) return;
     this.base = base;
+    this.file = base;
     if (typeof msg.baseSha256 === "string") this.session.baseSha256 = clip(msg.baseSha256, 64).toLowerCase();
     if (typeof msg.baseLength === "number" && msg.baseLength >= 0) this.session.baseLength = Math.floor(msg.baseLength);
     if (typeof msg.title === "string" && msg.title.trim()) {
@@ -460,7 +537,10 @@ export class PdfSessionHub {
     this.session.title = this.title;
     if (threads) this.threads = threads.map((item) => sanitizePdfThread(item)).filter((item): item is PdfThread => !!item);
     this.session.threads = this.threads;
-    if (typeof base === "string") this.base = base;
+    if (typeof base === "string") {
+      this.base = base;
+      if (!this.session.signatures.length) this.file = base;
+    }
     this.persist();
     for (const conn of this.conns) this.pushInit(conn);
   }
@@ -484,6 +564,7 @@ export class PdfSessionHub {
       presence: this.conns.map((item) => ({ sid: item.sid, name: item.name, color: item.color, page: item.page, annot: item.annot })),
       threads: this.threads,
       base: this.base,
+      file: this.file || this.base,
       ...(conn.owner ? { tokens: this.tokens, access: this.access } : {}),
     });
   }
@@ -497,6 +578,7 @@ export class PdfSessionHub {
       tokens: this.tokens,
       access: this.access,
       base: this.base,
+      file: this.file || this.base,
     });
   }
 
@@ -509,6 +591,7 @@ export class PdfSessionHub {
       tokens: this.tokens,
       access: this.access,
       base: this.base,
+      file: this.file || this.base,
     }) as PdfRecord;
   }
 

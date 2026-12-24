@@ -20,6 +20,7 @@
       <button type="button" id="sidebar-toggle" class="tool-text phone-only" aria-label="Pages and outline">Pages</button>
       <button type="button" id="notes-btn" class="tool-text" aria-haspopup="dialog">Notes</button>
       <button type="button" id="comments-btn" class="tool-text" aria-haspopup="dialog">Comments</button>
+      <button type="button" id="fields-btn" class="tool-text" aria-haspopup="dialog">Fields</button>
       <button type="button" id="sign-btn" class="tool-text" aria-haspopup="dialog">Sign</button>
       <button type="button" id="verify-btn" class="tool-text" aria-haspopup="dialog">Verify</button>
       <button type="button" id="open-btn" class="tool-text">Open</button>
@@ -28,6 +29,7 @@
       <input id="file-pdf" type="file" accept=".pdf,application/pdf" hidden aria-label="Open PDF">
     </header>
     <div id="role-banner" hidden role="status"></div>
+    <div id="complete-banner" hidden role="status">All requested signers signed</div>
 
     <div class="toolbar" id="toolbar" role="toolbar" aria-label="Annotation tools">
       <button type="button" class="tool-text" data-tool="select" aria-pressed="true">Select</button>
@@ -40,6 +42,15 @@
       <button type="button" class="tool-text" data-tool="rect">Rectangle</button>
       <button type="button" class="tool-text" data-tool="redact-mark">Redact Mark</button>
       <button type="button" class="tool-text" data-tool="form-value">Form Fill</button>
+      <button type="button" class="tool-text" data-tool="place-fields" id="place-fields">Place fields</button>
+      <label class="tool-label" id="field-kind-wrap" hidden>Field
+        <select id="field-kind" aria-label="Field kind">
+          <option value="signature">Signature</option>
+          <option value="initials">Initials</option>
+          <option value="date">Date</option>
+          <option value="text">Text</option>
+        </select>
+      </label>
       <label class="tool-label">Zoom
         <select id="zoom" aria-label="Zoom">
           <option value="0.5">50%</option>
@@ -84,6 +95,14 @@
         <div id="verify-list"></div>
         <button type="button" id="verify-close">Close</button>
       </aside>
+      <aside id="fields-pane" hidden role="dialog" aria-label="Fields">
+        <h2>Fields</h2>
+        <div id="field-list"></div>
+        <h2>Requests</h2>
+        <div id="request-list"></div>
+        <button type="button" id="copy-signer-fields">Copy Signer link</button>
+        <button type="button" id="decline-btn">Decline to sign</button>
+      </aside>
       <aside id="comments" hidden role="dialog" aria-modal="true" aria-label="Comments">
         <h2>Comments</h2>
         <div id="comment-list"></div>
@@ -121,7 +140,31 @@
   </div>
 
   <div id="comment-sheet" class="sheet comment-sheet" hidden role="dialog" aria-modal="true" aria-label="Comments"></div>
+  <div id="fields-sheet" class="sheet fields-sheet" hidden role="dialog" aria-modal="true" aria-label="Fields"></div>
   <div id="sign-sheet" class="sheet sign-sheet" hidden role="dialog" aria-modal="true" aria-label="Signatures"></div>
+
+  <button type="button" id="next-field" hidden>Next field</button>
+
+  <div id="place-dialog" hidden role="dialog" aria-modal="true" aria-label="Assign field">
+    <div class="card">
+      <h2>Assign field</h2>
+      <label for="place-assignee">Signer wallet or name</label>
+      <input id="place-assignee" maxlength="80" autocomplete="off">
+      <label class="tool-label"><input type="checkbox" id="place-required" checked> Required</label>
+      <button type="button" id="place-save">Place field</button>
+      <button type="button" id="place-cancel">Cancel</button>
+    </div>
+  </div>
+
+  <div id="decline-dialog" hidden role="dialog" aria-modal="true" aria-label="Decline to sign">
+    <div class="card">
+      <h2>Decline to sign</h2>
+      <label for="decline-reason">Reason</label>
+      <textarea id="decline-reason" rows="3" maxlength="400"></textarea>
+      <button type="button" id="decline-confirm">Decline to sign</button>
+      <button type="button" id="decline-cancel">Cancel</button>
+    </div>
+  </div>
   <div id="live" class="sr-only" aria-live="polite"></div>
   <script type="module" src="/pdf/app.js"></script>
 </body>

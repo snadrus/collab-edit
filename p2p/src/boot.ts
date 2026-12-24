@@ -1272,7 +1272,7 @@ function joinPdf(sock: AppSocket, wire: Wire, id: string): void {
         title: String(rec.title || "Untitled PDF"),
         updated: Date.now(),
         rev: Number(rec.rev) || 0,
-        data: stripTokens({ title: rec.title, rev: rec.rev, session: rec.session, tokens: rec.tokens, base: rec.base }),
+        data: stripTokens({ title: rec.title, rev: rec.rev, session: rec.session, tokens: rec.tokens, base: rec.base, file: rec.file }),
       });
       if (ownerPeer) unlock();
     }
@@ -1302,6 +1302,7 @@ function joinPdf(sock: AppSocket, wire: Wire, id: string): void {
             presence: [],
             threads: data.threads || data.session.threads || [],
             base: data.base || "",
+            file: data.file || data.base || "",
           }),
         );
       }
