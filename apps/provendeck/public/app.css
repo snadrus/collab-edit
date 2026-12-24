@@ -68,6 +68,7 @@ body.drop-target { outline: 3px dashed var(--red); outline-offset: -3px; }
 .present { background: #fff; border: 1px solid var(--line); }
 .toolbar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: #fff; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .tool, .tool-text { border: 0; background: transparent; border-radius: 4px; min-height: 32px; padding: 0 8px; flex: none; white-space: nowrap; }
+.toolbar .tool { width: auto; height: auto; min-width: 32px; display: inline-flex; align-items: center; justify-content: center; }
 .tool:hover, .tool-text:hover, .menu-pop button:hover { background: var(--hover); }
 .tool-label { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .menu { position: relative; }
@@ -121,8 +122,8 @@ body.drop-target { outline: 3px dashed var(--red); outline-offset: -3px; }
   #comments-btn, #history-btn, #sign-btn { min-width: 44px; }
   .toolbar { flex-wrap: nowrap; overflow: hidden; }
   #workspace { flex-direction: column; height: calc(100dvh - 96px); }
-  #filmstrip { width: 100%; height: auto; max-height: 38vh; border-right: 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; }
-  .thumb { width: 100%; }
+  #filmstrip { width: 100%; height: auto; max-height: 112px; border-right: 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: row; gap: 8px; overflow-x: auto; overflow-y: hidden; }
+  .thumb { width: 132px; flex: none; margin: 0; }
   #props { display: none; }
   #canvas-wrap { padding: 8px; }
   #notes { height: 56px; }

@@ -117,6 +117,13 @@ test("ProvenDeck phone views stay within 390×844 and keep keyboard/ARIA afforda
   await page.goto("/provendeck/?wire=test");
   await waitDeck(page);
   await assertNoOverflow(page);
+  const canvasBox = await page.locator("#canvas").boundingBox();
+  expect(canvasBox).toBeTruthy();
+  expect(canvasBox!.x).toBeGreaterThanOrEqual(0);
+  expect(canvasBox!.x + canvasBox!.width).toBeLessThanOrEqual(390);
+  expect(canvasBox!.y).toBeGreaterThanOrEqual(0);
+  expect(canvasBox!.y).toBeLessThan(844);
+  await expect(page.locator('[data-placeholder="title"]')).toBeVisible();
   await expect(page.locator("#filmstrip")).toHaveAttribute("role", "listbox");
   await expect(page.locator("#filmstrip .thumb").first()).toHaveAttribute("aria-label", "Slide 1");
   await expect(page.locator("#canvas")).toHaveAttribute("aria-label", "Slide canvas");

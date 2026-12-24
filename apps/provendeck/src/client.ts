@@ -433,11 +433,17 @@ function fitCanvas(): void {
   const wrap = $("#canvas-wrap");
   canvas.style.width = deckW() + "px";
   canvas.style.height = deckH() + "px";
+  canvas.style.marginRight = "";
+  canvas.style.marginBottom = "";
   if (phone()) {
-    const scale = Math.min(1, (wrap.clientWidth - 16) / deckW());
+    const scale = Math.min(1, Math.max(0.1, (wrap.clientWidth - 16) / deckW()));
+    canvas.style.transformOrigin = "top left";
     canvas.style.transform = `scale(${scale})`;
-    wrap.style.minHeight = deckH() * scale + 16 + "px";
+    canvas.style.marginRight = deckW() * (scale - 1) + "px";
+    canvas.style.marginBottom = deckH() * (scale - 1) + "px";
+    wrap.style.minHeight = "";
   } else {
+    canvas.style.transformOrigin = "center center";
     canvas.style.transform = `scale(${zoom})`;
     wrap.style.minHeight = "";
   }
