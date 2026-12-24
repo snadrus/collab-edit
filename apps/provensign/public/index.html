@@ -68,6 +68,8 @@
       <h1>ProvenSign</h1>
       <p>Open a PDF from this device, or drop a file here. Annotations stay with the file.</p>
       <button type="button" class="share" id="empty-open">Open PDF</button>
+      <p class="hint">Or drop a signed PDF to open it. To check signatures without a collaboration room, use Verify a signed PDF.</p>
+      <a class="tool-text" id="empty-verify" href="/provensign/?verify=1">Verify a signed PDF</a>
     </div>
 
     <div id="workspace" hidden>
@@ -88,11 +90,17 @@
         <h2>Signatures</h2>
         <p id="verify-overall" class="verify-status" data-testid="verify-overall">Unsigned</p>
         <dl id="verify-base" class="verify-base">
+          <div><dt>File name</dt><dd id="verify-filename"></dd></div>
           <div><dt>baseSha256</dt><dd id="verify-sha"></dd></div>
           <div><dt>baseLength</dt><dd id="verify-length"></dd></div>
+          <div><dt>Byte integrity</dt><dd id="verify-integrity"></dd></div>
           <div><dt>basePieceCid</dt><dd id="verify-cid"></dd></div>
         </dl>
         <div id="verify-list"></div>
+        <div class="audit-actions">
+          <button type="button" id="audit-pdf-drawer">Download audit summary (PDF)</button>
+          <button type="button" id="audit-json-drawer">Download audit summary (JSON)</button>
+        </div>
         <button type="button" id="verify-close">Close</button>
       </aside>
       <aside id="fields-pane" hidden role="dialog" aria-label="Fields">
@@ -165,6 +173,38 @@
       <button type="button" id="decline-cancel">Cancel</button>
     </div>
   </div>
+  <div id="verify-page" hidden>
+    <header class="topbar verify-topbar">
+      <a class="mark logo" href="/provensign/" aria-label="ProvenSign home"><img src="/tresign.svg" alt=""></a>
+      <strong class="verify-title">Verify a signed PDF</strong>
+      <a class="tool-text verify-editor-link" href="/provensign/">Open editor</a>
+    </header>
+    <main class="verify-main">
+      <h1>Standalone verification</h1>
+      <p>Drop a local PDF here or choose a file. Signatures are checked on this device with no network.</p>
+      <div id="verify-drop" class="verify-drop" data-testid="verify-drop">
+        <p>Drop a .pdf file here</p>
+        <button type="button" class="share" id="verify-open">Choose PDF</button>
+        <input id="verify-file" type="file" accept=".pdf,application/pdf" hidden aria-label="Choose PDF to verify">
+      </div>
+      <section id="verify-result" hidden>
+        <p id="standalone-overall" class="verify-status" data-testid="standalone-overall"></p>
+        <dl class="verify-base">
+          <div><dt>File name</dt><dd id="standalone-filename" data-testid="standalone-filename"></dd></div>
+          <div><dt>baseSha256</dt><dd id="standalone-sha" data-testid="standalone-sha"></dd></div>
+          <div><dt>baseLength</dt><dd id="standalone-length" data-testid="standalone-length"></dd></div>
+          <div><dt>Byte integrity</dt><dd id="standalone-integrity" data-testid="standalone-integrity"></dd></div>
+          <div><dt>basePieceCid</dt><dd id="standalone-cid" data-testid="standalone-cid"></dd></div>
+        </dl>
+        <div id="standalone-list" data-testid="standalone-list"></div>
+        <div class="audit-actions">
+          <button type="button" id="audit-pdf">Download audit summary (PDF)</button>
+          <button type="button" id="audit-json">Download audit summary (JSON)</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
   <div id="live" class="sr-only" aria-live="polite"></div>
   <script type="module" src="/pdf/app.js"></script>
 </body>

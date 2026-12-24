@@ -60,12 +60,22 @@ describe("pdf verification", () => {
     assert.equal(bytesEqual(written.bytes.subarray(0, base.length), base), true);
   });
 
+  it("verifies offline from hashes and records basePieceCid", async () => {
+    const { bytes } = await signedPdf();
+    const verified = await verifyPdf(bytes);
+    assert.equal(verified.status, "Valid");
+    assert.equal(verified.tampered, false);
+    assert.equal(verified.basePieceCid, "bafybasepiececid");
+    assert.equal(new TextDecoder("latin1").decode(bytes.subarray(0, 5)), "%PDF-");
+  });
+
   it("detects a flipped base byte", async () => {
     const { bytes } = await signedPdf();
     const tampered = bytes.slice();
     tampered[20] = tampered[20] ^ 0xff;
     const verified = await verifyPdf(tampered);
     assert.equal(verified.status, TAMPERED);
+    assert.equal(verified.tampered, true);
   });
 
   it("detects trailing garbage", async () => {
