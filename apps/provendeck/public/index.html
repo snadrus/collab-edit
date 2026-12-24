@@ -146,7 +146,116 @@
     <button type="button" data-overflow="arrange">Arrange</button>
     <button type="button" data-overflow="new">New slide</button>
     <button type="button" data-overflow="file">File</button>
+    <button type="button" data-overflow="present">Present</button>
     <button type="button" id="overflow-close">Close</button>
+  </div>
+
+  <div id="follow-banner" hidden>
+    <span id="follow-label">Following presenter</span>
+    <button type="button" id="explore-own">Explore on my own</button>
+    <button type="button" id="rejoin-presenter" hidden>Rejoin presenter</button>
+  </div>
+
+  <div id="present-root" hidden>
+    <div id="present-blank" hidden></div>
+    <div id="pin-banner" class="pin-banner" hidden></div>
+
+    <div id="present-desktop">
+      <div class="present-toolbar" id="present-toolbar">
+        <button type="button" id="present-prev">Previous</button>
+        <span id="present-counter">1 / 1</span>
+        <button type="button" id="present-next">Next</button>
+        <span id="present-timer">00:00</span>
+        <button type="button" id="present-view-btn">Presenter View</button>
+        <button type="button" id="present-laser-btn" aria-pressed="false">Laser</button>
+        <button type="button" id="qa-toggle">Open Q&amp;A</button>
+        <button type="button" id="present-end">End Presentation</button>
+      </div>
+      <div id="present-stage">
+        <div id="present-canvas" class="present-canvas"></div>
+      </div>
+    </div>
+
+    <div id="audience-stage" hidden>
+      <div class="present-toolbar">
+        <span id="audience-counter">1 / 1</span>
+        <span id="audience-follow-label">Following presenter</span>
+        <button type="button" id="audience-explore">Explore on my own</button>
+      </div>
+      <div id="audience-stage-wrap">
+        <div id="audience-canvas" class="present-canvas"></div>
+      </div>
+      <div id="audience-pin-banner" class="pin-banner" hidden></div>
+      <form id="audience-qa-form" hidden>
+        <label for="audience-qa-input">Ask a question</label>
+        <textarea id="audience-qa-input" maxlength="500" rows="2"></textarea>
+        <button type="submit">Ask</button>
+      </form>
+      <p id="audience-qa-error" hidden></p>
+      <div id="audience-qa-list" class="qa-list"></div>
+    </div>
+
+    <div id="presenter-view" hidden>
+      <div class="pv-slides">
+        <div>
+          <h2>Current slide</h2>
+          <div id="pv-current-wrap" class="pv-wrap"><div id="pv-current" class="present-canvas"></div></div>
+        </div>
+        <div>
+          <h2 id="pv-next-label">Next slide</h2>
+          <div id="pv-next-wrap" class="pv-wrap"><div id="pv-next" class="present-canvas"></div></div>
+        </div>
+      </div>
+      <div class="pv-side">
+        <div class="pv-notes-head">
+          <h2>Speaker notes</h2>
+          <button type="button" id="notes-smaller" aria-label="Smaller notes">A-</button>
+          <button type="button" id="notes-larger" aria-label="Larger notes">A+</button>
+        </div>
+        <div id="pv-notes"></div>
+        <div class="pv-timer-row">
+          <span id="pv-timer">00:00</span>
+          <button type="button" id="timer-start">Start</button>
+          <button type="button" id="timer-pause">Pause</button>
+          <button type="button" id="timer-reset">Reset</button>
+        </div>
+        <div class="pv-qa">
+          <h2>Live Q&amp;A</h2>
+          <p id="qa-state">Q&amp;A closed</p>
+          <p id="qa-error" hidden></p>
+          <form id="qa-form" hidden>
+            <textarea id="qa-input" maxlength="500" rows="2"></textarea>
+            <button type="submit">Ask</button>
+          </form>
+          <div id="qa-list" class="qa-list"></div>
+        </div>
+        <button type="button" id="pv-end">End Presentation</button>
+      </div>
+    </div>
+
+    <div id="phone-remote" hidden>
+      <div id="remote-pin-banner" class="pin-banner" hidden></div>
+      <div id="remote-counter">1 / 1</div>
+      <div id="remote-timer">00:00</div>
+      <div class="remote-nav">
+        <button type="button" id="remote-prev">Previous</button>
+        <button type="button" id="remote-next">Next</button>
+      </div>
+      <h2>Speaker notes</h2>
+      <div id="remote-notes"></div>
+      <button type="button" id="remote-qa-btn">Q&amp;A</button>
+      <div id="remote-qa" hidden>
+        <p id="remote-qa-state">Q&amp;A closed</p>
+        <button type="button" id="remote-qa-toggle">Open Q&amp;A</button>
+        <p id="remote-qa-error" hidden></p>
+        <form id="remote-qa-form" hidden>
+          <textarea id="remote-qa-input" maxlength="500" rows="2"></textarea>
+          <button type="submit">Ask</button>
+        </form>
+        <div id="remote-qa-list" class="qa-list"></div>
+      </div>
+      <button type="button" id="remote-end">End Presentation</button>
+    </div>
   </div>
 
   <div id="pdf-dialog" hidden role="dialog" aria-label="Download PDF">

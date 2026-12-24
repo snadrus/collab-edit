@@ -78,6 +78,8 @@ describe("role links", () => {
     assert.equal(permitsRole("view", "sel"), true);
     assert.equal(permitsRole("view", "comment:add"), false);
     assert.equal(permitsRole("view", "op"), false);
+    assert.equal(permitsRole("view", "qa:ask"), true);
+    assert.equal(permitsRole("comment", "qa:vote"), true);
     assert.equal(rejectReason("comment"), "comment only");
   });
 });

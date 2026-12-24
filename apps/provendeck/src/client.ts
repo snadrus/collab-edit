@@ -27,6 +27,7 @@ import {
 import { type DeckOp, apply, insertDelta, invert, moveSlideOp } from "./ot.ts";
 import { type FidelityReport, exportPptx, importPptx } from "./pptx.ts";
 import { exportPdf } from "./pdf.ts";
+import { type PresentApi, mountPresent } from "./present.ts";
 
 const STORE_KEY = "deck:local";
 const SID = sessionStorage.getItem("provendeck-sid") || crypto.randomUUID().replace(/-/g, "").slice(0, 16);
@@ -55,6 +56,7 @@ let remotes: { sid: string; name: string; color: string; slide: string; obj: str
 let deckId = "";
 let liveReady = false;
 let fidelity: FidelityReport | null = null;
+let present: PresentApi | null = null;
 
 function deckW(): number {
   return deck.size.w;
@@ -584,6 +586,7 @@ function openComments(): void {
 function render(): void {
   ($("#title") as HTMLInputElement).value = deck.title;
   ($("#notes") as HTMLTextAreaElement).value = textPlain(slide().notes);
+  ($("#notes") as HTMLTextAreaElement).dataset.slideId = slide().id;
   renderFilmstrip();
   renderCanvas();
   renderProps();
@@ -591,6 +594,7 @@ function render(): void {
   paintRole();
   paintComments();
   paintFidelity();
+  present?.refresh();
   (window as unknown as { __deck: unknown }).__deck = api();
 }
 
@@ -609,6 +613,7 @@ function api() {
     threads: () => threads,
     remotes: () => remotes,
     fidelity: () => fidelity,
+    present: () => present,
     forceOp: (ops: DeckOp[]) => {
       if (!live || !client) return;
       const wire = client.push(ops);
@@ -836,9 +841,18 @@ function arrange(kind: string): void {
   }
 }
 
+function flushNotes(): void {
+  const notes = $("#notes") as HTMLTextAreaElement | null;
+  if (!notes) return;
+  if (!notes.dataset.slideId) notes.dataset.slideId = slide().id;
+  if (document.activeElement === notes) notes.blur();
+  else notes.dispatchEvent(new Event("change"));
+}
+
 function flushEditing(): void {
   const active = document.activeElement as HTMLElement | null;
   if (active && active.classList.contains("edit")) active.blur();
+  flushNotes();
 }
 
 function saveBlob(bytes: BlobPart, name: string, type: string): void {
@@ -1188,7 +1202,6 @@ function bindUi(): void {
       }, 1500);
     }).catch(() => announce(url));
   });
-  $("#present").addEventListener("click", () => announce("Present is available in a later phase"));
   $("#overflow-btn").addEventListener("click", () => {
     $("#overflow-pop").hidden = false;
     $("#overflow-btn").setAttribute("aria-expanded", "true");
@@ -1230,6 +1243,7 @@ function bindUi(): void {
       $("#file-pop").hidden = false;
       $("#file-btn").setAttribute("aria-expanded", "true");
     }
+    if (kind === "present") present?.start();
   });
   $("#text-sheet-done").addEventListener("click", () => {
     const input = $("#text-sheet-input") as HTMLTextAreaElement;
@@ -1264,6 +1278,7 @@ function bindUi(): void {
       redo();
       return;
     }
+    if (present?.active() && !present.exploring()) return;
     if (editing || (event.target as HTMLElement).closest("input, textarea, [contenteditable=true]")) return;
     if (event.key === "Delete" || event.key === "Backspace") {
       const obj = selected();
@@ -1348,6 +1363,7 @@ function connectLive(id: string): void {
       threads = ((msg.threads as unknown[]) || []).map((item) => sanitizeDeckThread(item)).filter((item): item is DeckThread => !!item);
       remotes = ((msg.presence as typeof remotes) || []).filter((person) => person.sid && person.sid !== SID);
       liveReady = true;
+      present?.handleMessage(msg);
       render();
       sendSel();
     } else if (msg.t === "ack" && client) {
@@ -1398,8 +1414,11 @@ function connectLive(id: string): void {
       role = msg.role === "comment" || msg.role === "view" ? msg.role : "edit";
       paintRole();
     } else if (msg.t === "reject") {
+      present?.handleMessage(msg);
       if (client) deck = client.view();
       if (!editing) render();
+    } else if (typeof msg.t === "string" && (msg.t.startsWith("present:") || msg.t.startsWith("qa:"))) {
+      present?.handleMessage(msg);
     }
   };
 }
@@ -1410,6 +1429,7 @@ async function boot(): Promise<void> {
   if (p2p && id) {
     bindCanvas();
     bindUi();
+    bindPresent();
     connectLive(id);
     render();
     (window as unknown as { __deck: unknown }).__deck = api();
@@ -1426,8 +1446,26 @@ async function boot(): Promise<void> {
   }
   bindCanvas();
   bindUi();
+  bindPresent();
   render();
   (window as unknown as { __deck: unknown }).__deck = api();
+}
+
+function bindPresent(): void {
+  present = mountPresent({
+    deck: () => deck,
+    slideIndex: () => slideIndex,
+    setSlideIndex: (index) => {
+      slideIndex = index;
+    },
+    live: () => live,
+    sid: () => SID,
+    send,
+    announce,
+    phone,
+    renderEditor: () => render(),
+    flushNotes,
+  });
 }
 
 void boot();
