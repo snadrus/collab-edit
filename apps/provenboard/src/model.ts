@@ -1,5 +1,7 @@
 /** ProvenBoard `.psboard` document model. Coordinates are world pixels on an infinite canvas. */
 
+import { type Thread, sanitizeThread } from "../../../packages/core/src/threads.ts";
+
 export const BOARD_V = 1;
 export const BOARD_TYPE = "board";
 export const BOARD_MIME = "application/vnd.felaboard+json";
@@ -108,6 +110,19 @@ export interface Board {
   title: string;
   objects: BoardObject[];
   camera: Camera;
+}
+
+export type Id = string;
+
+export interface BoardAnchor {
+  x: number;
+  y: number;
+  obj?: Id;
+  frame?: Id;
+}
+
+export interface BoardThread extends Thread {
+  anchor: BoardAnchor;
 }
 
 export const SHAPE_KINDS: ShapeKind[] = ["rect", "roundRect", "ellipse", "diamond"];
@@ -578,6 +593,17 @@ export function canonicalBoard(board: Board): string {
 
 export function serializeBoard(board: Board): string {
   return canonicalBoard(board);
+}
+
+export function sanitizeBoardThread(input: unknown): BoardThread | null {
+  const thread = sanitizeThread(input);
+  if (!thread || !isRecord(input)) return null;
+  const raw = isRecord(input.anchor) ? input.anchor : input;
+  const x = finite(raw.x, 0);
+  const y = finite(raw.y, 0);
+  const obj = clip(raw.obj, 80) || undefined;
+  const frame = clip(raw.frame, 80) || undefined;
+  return { ...thread, anchor: { x, y, ...(obj ? { obj } : {}), ...(frame ? { frame } : {}) } };
 }
 
 export function validateBoard(input: unknown): { ok: true; board: Board } | { ok: false; error: string } {

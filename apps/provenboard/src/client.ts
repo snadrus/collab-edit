@@ -3,6 +3,7 @@ import {
   BOARD_EXT,
   BOARD_MIME,
   type Board,
+  type BoardThread,
   type Camera,
   type Point,
   BoardHistory,
@@ -17,6 +18,7 @@ import {
   makeImage,
   moveObjects,
   nextZ,
+  sanitizeBoardThread,
   sendToBack,
   serializeBoard,
   setLocked,
@@ -36,8 +38,14 @@ import {
   placeText,
   resizeObject,
 } from "./tools.ts";
+import { applyBoardOp, emptyLww, type LwwState } from "./sync.ts";
+import { type LaserTrail, type PeerPresence, type PeerPreview, pushLaser, renderPresence } from "./presence.ts";
+import { hostBase, routePath, shareLink } from "../../../p2p/src/host-base.ts";
+import { appendRoleShareRows, joinRoomFragment, liveShareLink, roleTokenFromHash, splitRoomFragment } from "../../../p2p/src/roles.ts";
 
 const STORE_KEY = "board:local";
+const SID = sessionStorage.getItem("provenboard-sid") || crypto.randomUUID().replace(/-/g, "").slice(0, 16);
+sessionStorage.setItem("provenboard-sid", SID);
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 
 let board: Board = blankBoard();
@@ -53,6 +61,24 @@ let world: HTMLElement;
 let drag: Drag | null = null;
 let pinch: { dist: number; zoom: number; cx: number; cy: number } | null = null;
 const pointers = new Map<number, Point>();
+let lww: LwwState = emptyLww(board);
+let threads: BoardThread[] = [];
+let remotes: PeerPresence[] = [];
+let previews: PeerPreview[] = [];
+let lasers: LaserTrail[] = [];
+let role: "edit" | "comment" | "view" = "edit";
+let live = false;
+let owner = false;
+let liveReady = false;
+let selfColor = "#188038";
+let selfName = "Guest";
+let ws: WebSocket | null = null;
+let boardId = "";
+let lastSel = 0;
+let lastReject = "";
+let pendingAnchor: { x: number; y: number; obj?: string; frame?: string } | null = null;
+let laserDown = false;
+let localRev = 0;
 
 type Drag =
   | { kind: "pan"; x: number; y: number; cx: number; cy: number }
@@ -61,7 +87,8 @@ type Drag =
   | { kind: "stroke"; points: Point[] }
   | { kind: "connector"; from: Point; to: Point }
   | { kind: "frame"; from: Point; to: Point }
-  | { kind: "marquee"; from: Point; to: Point };
+  | { kind: "marquee"; from: Point; to: Point }
+  | { kind: "laser" };
 
 function phone(): boolean {
   return window.matchMedia("(max-width: 720px)").matches;
@@ -79,6 +106,56 @@ function announce(text: string): void {
   $("#live").textContent = text;
 }
 
+function canEdit(): boolean {
+  return role === "edit";
+}
+
+function canComment(): boolean {
+  return role === "edit" || role === "comment";
+}
+
+function displayName(): string {
+  try {
+    return (localStorage.getItem("fifolders:display-name") || "").trim().slice(0, 40) || (owner ? "Owner" : "Guest");
+  } catch {
+    return owner ? "Owner" : "Guest";
+  }
+}
+
+function roomId(): string {
+  const path = routePath();
+  const match = path.match(/^\/d\/([^/]+)\/?$/);
+  return match ? match[1] : "";
+}
+
+function send(msg: unknown): void {
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+}
+
+function sendSel(force = false): void {
+  if (!live) return;
+  const now = Date.now();
+  if (!force && now - lastSel < 50) return;
+  lastSel = now;
+  const pt = lastPointer || { x: 0, y: 0 };
+  send({
+    t: "sel",
+    x: pt.x,
+    y: pt.y,
+    view: { x: camera.x, y: camera.y, zoom: camera.zoom },
+    tool,
+    selection: [...selection],
+    editing: editingId,
+  });
+}
+
+let lastPointer: Point | null = null;
+
+function sendPreview(kind: PeerPreview["kind"], ids: string[], data: unknown): void {
+  if (!live || !canEdit()) return;
+  send({ t: "preview", kind, ids, data });
+}
+
 function commit(): void {
   history.push(board);
 }
@@ -89,7 +166,7 @@ function persist(): void {
   saveTimer = window.setTimeout(() => {
     try {
       localStorage.setItem(STORE_KEY, serializeBoard({ ...board, camera }));
-      setStatus("Saved on this device");
+      setStatus(live ? (owner ? "Saved on this device" : "Live") : "Saved on this device");
     } catch {
       setStatus("Could not save");
     }
@@ -102,17 +179,24 @@ function loadLocal(): void {
     if (!raw) return;
     board = importBoard(raw);
     camera = { ...board.camera };
+    lww = emptyLww(board);
+    board = lww.board;
   } catch {
     board = blankBoard();
   }
 }
 
 function setTool(next: Tool): void {
+  if (!canEdit() && next !== "select" && next !== "hand" && next !== "laser" && !(next === "comment" && canComment())) {
+    next = "select";
+  }
+  if (next === "comment" && !canComment()) next = "select";
   tool = next;
   document.querySelectorAll<HTMLButtonElement>("[data-tool]").forEach((btn) => {
     btn.setAttribute("aria-pressed", btn.dataset.tool === next ? "true" : "false");
   });
-  viewport().style.cursor = next === "hand" ? "grab" : next === "select" ? "default" : "crosshair";
+  viewport().style.cursor = next === "hand" ? "grab" : next === "select" ? "default" : next === "laser" ? "crosshair" : "crosshair";
+  sendSel(true);
   render();
 }
 
@@ -160,7 +244,7 @@ function jumpToFrame(id: string): void {
 
 function paintSelectionBar(): void {
   const bar = $("#sel-toolbar");
-  if (tool !== "select" || !selection.length) {
+  if (!canEdit() || tool !== "select" || !selection.length) {
     bar.hidden = true;
     return;
   }
@@ -181,6 +265,119 @@ function paintSelectionBar(): void {
   if (first && (first.type === "sticky" || first.type === "shape" || first.type === "text")) {
     ($("#sel-size") as HTMLInputElement).value = String(first.textSize);
   }
+}
+
+function paintRole(): void {
+  const banner = $("#role-banner");
+  banner.hidden = role === "edit";
+  banner.textContent = role === "comment" ? "Commenting" : role === "view" ? "Viewing" : "";
+  document.body.dataset.role = role;
+  ($("#title") as HTMLInputElement).readOnly = !canEdit();
+}
+
+function paintAvatars(): void {
+  const root = $("#avatars");
+  if (!root) return;
+  root.innerHTML = "";
+  const people = [{ sid: SID, name: selfName, color: selfColor }, ...remotes];
+  for (const person of people) {
+    const el = document.createElement("div");
+    el.className = "avatar";
+    el.style.background = person.color;
+    el.title = person.name;
+    el.dataset.sid = person.sid;
+    el.textContent = (person.name.trim()[0] || "?").toUpperCase();
+    root.append(el);
+  }
+}
+
+function paintComments(): void {
+  const list = $("#comment-list");
+  if (!list) return;
+  list.innerHTML = "";
+  for (const thread of threads.filter((item) => !item.resolved)) {
+    const card = document.createElement("article");
+    card.className = "note";
+    card.dataset.threadId = thread.id;
+    const who = document.createElement("div");
+    who.className = "who";
+    who.textContent = thread.name;
+    const text = document.createElement("p");
+    text.className = "note-text";
+    text.textContent = thread.text;
+    card.append(who, text);
+    if (thread.assignee) {
+      const assigned = document.createElement("div");
+      assigned.className = "who";
+      assigned.textContent = "Assigned to " + thread.assignee;
+      card.append(assigned);
+    }
+    for (const reply of thread.replies) {
+      const row = document.createElement("div");
+      row.className = "note-reply";
+      row.textContent = reply.name + ": " + reply.text;
+      card.append(row);
+    }
+    if (thread.reactions?.length) {
+      const reacts = document.createElement("div");
+      reacts.className = "who";
+      reacts.textContent = thread.reactions.map((item) => item.emoji).join(" ");
+      card.append(reacts);
+    }
+    const actions = document.createElement("div");
+    actions.className = "note-actions";
+    if (canComment()) {
+      const reply = document.createElement("button");
+      reply.type = "button";
+      reply.textContent = "Reply";
+      reply.addEventListener("click", () => {
+        const next = window.prompt("Reply");
+        if (!next?.trim()) return;
+        send({ t: "comment:reply", id: thread.id, replyId: commentId(), text: next.trim() });
+      });
+      const react = document.createElement("button");
+      react.type = "button";
+      react.textContent = "👍";
+      react.addEventListener("click", () => send({ t: "comment:react", id: thread.id, emoji: "👍" }));
+      const assign = document.createElement("button");
+      assign.type = "button";
+      assign.textContent = "Assign";
+      assign.addEventListener("click", () => {
+        const name = window.prompt("Assign to", thread.assignee || "");
+        if (name == null) return;
+        send({ t: "comment:assign", id: thread.id, assignee: name });
+      });
+      actions.append(reply, react, assign);
+    }
+    if (owner) {
+      const resolve = document.createElement("button");
+      resolve.type = "button";
+      resolve.className = "resolve-btn";
+      resolve.textContent = "Resolve";
+      resolve.addEventListener("click", () => send({ t: "comment:resolve", id: thread.id, resolved: true }));
+      actions.append(resolve);
+    }
+    card.append(actions);
+    list.append(card);
+  }
+}
+
+function commentId(): string {
+  return ("c" + Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 6)).slice(0, 20);
+}
+
+function openComments(): void {
+  $("#comments").hidden = false;
+  paintComments();
+}
+
+function emitOp(msg: Record<string, unknown>): void {
+  if (!canEdit() && msg.t !== "comment:add") return;
+  localRev += 1;
+  lww.board = board;
+  applyBoardOp(lww, msg, localRev);
+  board = lww.board;
+  if (live) send(msg);
 }
 
 function render(): void {
@@ -210,9 +407,26 @@ function render(): void {
     renderMinimap(mini, board, camera, w, h);
   }
   paintSelectionBar();
+  paintAvatars();
+  paintRole();
+  const overlay = $("#presence-overlay");
+  if (overlay) {
+    renderPresence({
+      overlay,
+      viewport: viewport(),
+      camera,
+      board,
+      peers: remotes,
+      previews,
+      lasers,
+      threads,
+      selfSid: SID,
+    });
+  }
   if (editingId) {
     const el = world.querySelector(`[data-obj-id="${editingId}"] .obj-text`) as HTMLElement | null;
     if (el) {
+      el.contentEditable = canEdit() ? "true" : "false";
       el.addEventListener("input", () => {
         syncEditingText();
         persist();
@@ -228,14 +442,19 @@ function render(): void {
 
 function api() {
   return {
-    ready: true,
+    ready: !live || liveReady,
     board: () => cloneBoard(board),
     camera: () => ({ ...camera }),
     selection: () => [...selection],
     tool: () => tool,
+    role: () => role,
+    threads: () => threads.map((item) => ({ ...item })),
+    lastReject: () => lastReject,
     setTool,
     zoomToFit,
     zoomToSelection,
+    forceOp: (msg: Record<string, unknown>) => send(msg),
+    exportJson: () => serializeBoard({ ...board, camera }),
   };
 }
 
@@ -250,10 +469,17 @@ function syncEditingText(): void {
 
 function applyTextEdit(): void {
   syncEditingText();
+  if (editingId && canEdit()) {
+    const obj = findObject(board, editingId);
+    if (obj && (obj.type === "sticky" || obj.type === "shape" || obj.type === "text")) {
+      emitOp({ t: "text:update", id: editingId, text: obj.text });
+    }
+  }
   editingId = null;
 }
 
 function startEdit(id: string): void {
+  if (!canEdit()) return;
   const obj = findObject(board, id);
   if (!obj || obj.locked) return;
   if (obj.type !== "sticky" && obj.type !== "shape" && obj.type !== "text") return;
@@ -266,6 +492,7 @@ function startEdit(id: string): void {
 }
 
 async function addImageFile(file: File): Promise<void> {
+  if (!canEdit()) return;
   const src = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ""));
@@ -282,7 +509,7 @@ async function addImageFile(file: File): Promise<void> {
   const max = 320;
   const scale = Math.min(1, max / Math.max(img.width, img.height));
   const obj = makeImage(80, 80, Math.max(40, img.width * scale), Math.max(40, img.height * scale), nextZ(board), src, file.name);
-  board.objects.push(obj);
+  emitOp({ t: "obj:add", object: obj });
   selection = [obj.id];
   persist();
   render();
@@ -310,6 +537,8 @@ async function openBoardFile(file: File): Promise<void> {
   const raw = await file.text();
   commit();
   board = importBoard(raw);
+  lww = emptyLww(board, localRev);
+  board = lww.board;
   camera = { ...board.camera };
   selection = [];
   persist();
@@ -318,6 +547,28 @@ async function openBoardFile(file: File): Promise<void> {
 }
 
 function onPointerDown(event: PointerEvent): void {
+  lastPointer = worldPoint(event);
+  sendSel();
+  if (tool === "laser") {
+    laserDown = true;
+    drag = { kind: "laser" };
+    viewport().setPointerCapture(event.pointerId);
+    sendLaser(lastPointer, true);
+    return;
+  }
+  if (tool === "comment") {
+    if (!canComment()) return;
+    const hit = hitObject(board, lastPointer);
+    pendingAnchor = {
+      x: lastPointer.x,
+      y: lastPointer.y,
+      ...(hit ? { obj: hit.id } : {}),
+      ...(hit?.type === "frame" ? { frame: hit.id } : hit?.frameId ? { frame: hit.frameId } : {}),
+    };
+    openComments();
+    ($("#comment-input") as HTMLTextAreaElement).focus();
+    return;
+  }
   if (event.button === 1 || tool === "hand" || spaceDown || (phone() && tool === "select" && pointers.size === 0 && event.pointerType === "touch" && !hitObject(board, worldPoint(event)))) {
     drag = { kind: "pan", x: event.clientX, y: event.clientY, cx: camera.x, cy: camera.y };
     viewport().setPointerCapture(event.pointerId);
@@ -337,9 +588,19 @@ function onPointerDown(event: PointerEvent): void {
   }
   const point = worldPoint(event);
   applyTextEdit();
+  if (!canEdit()) {
+    const host = (event.target as HTMLElement).closest("[data-obj-id]") as HTMLElement | null;
+    const hit = host?.dataset.objId ? findObject(board, host.dataset.objId) : hitObject(board, point);
+    selection = hit ? [hit.id] : [];
+    sendSel(true);
+    render();
+    return;
+  }
   if (tool === "sticky") {
     commit();
     const obj = placeSticky(board, point);
+    board.objects = board.objects.filter((item) => item.id !== obj.id);
+    emitOp({ t: "obj:add", object: obj });
     selection = [obj.id];
     persist();
     setTool("select");
@@ -349,6 +610,8 @@ function onPointerDown(event: PointerEvent): void {
   if (isShapeTool(tool)) {
     commit();
     const obj = placeShape(board, tool, point);
+    board.objects = board.objects.filter((item) => item.id !== obj.id);
+    emitOp({ t: "obj:add", object: obj });
     selection = [obj.id];
     persist();
     setTool("select");
@@ -357,6 +620,8 @@ function onPointerDown(event: PointerEvent): void {
   if (tool === "text") {
     commit();
     const obj = placeText(board, point);
+    board.objects = board.objects.filter((item) => item.id !== obj.id);
+    emitOp({ t: "obj:add", object: obj });
     selection = [obj.id];
     persist();
     setTool("select");
@@ -395,6 +660,7 @@ function onPointerDown(event: PointerEvent): void {
   const hit = host?.dataset.objId ? findObject(board, host.dataset.objId) : hitObject(board, point);
   if (hit) {
     if (!selection.includes(hit.id)) selection = event.shiftKey ? [...selection, hit.id] : [hit.id];
+    sendSel(true);
     if (!hit.locked) {
       commit();
       drag = { kind: "move", ids: [...selection], x: point.x, y: point.y, start: cloneBoard(board) };
@@ -404,6 +670,7 @@ function onPointerDown(event: PointerEvent): void {
     return;
   }
   selection = [];
+  sendSel(true);
   if (phone()) {
     drag = { kind: "pan", x: event.clientX, y: event.clientY, cx: camera.x, cy: camera.y };
     viewport().setPointerCapture(event.pointerId);
@@ -411,12 +678,29 @@ function onPointerDown(event: PointerEvent): void {
   render();
 }
 
+function sendLaser(point: Point, active: boolean): void {
+  let trail = lasers.find((item) => item.sid === SID);
+  if (!trail) {
+    trail = { sid: SID, color: selfColor, points: [], active };
+    lasers.push(trail);
+  }
+  pushLaser(trail, point, active);
+  if (live) send({ t: "laser", x: point.x, y: point.y, active });
+  render();
+}
+
 function onPointerMove(event: PointerEvent): void {
+  lastPointer = worldPoint(event);
+  sendSel();
   if (pointers.has(event.pointerId)) pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
   if (pinch && pointers.size === 2) {
     const pts = [...pointers.values()];
     const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
     if (pinch.dist > 0) zoomAt(pinch.cx, pinch.cy, pinch.zoom * (dist / pinch.dist));
+    return;
+  }
+  if (tool === "laser" && laserDown && lastPointer) {
+    sendLaser(lastPointer, true);
     return;
   }
   if (!drag) return;
@@ -429,27 +713,33 @@ function onPointerMove(event: PointerEvent): void {
   const point = worldPoint(event);
   if (drag.kind === "move") {
     board = cloneBoard(drag.start);
+    lww.board = board;
     moveObjects(board, drag.ids, point.x - drag.x, point.y - drag.y);
     rerouteConnectors(board);
+    sendPreview("drag", drag.ids, { dx: point.x - drag.x, dy: point.y - drag.y });
     render();
     return;
   }
   if (drag.kind === "resize") {
     board = cloneBoard(drag.start);
+    lww.board = board;
     const obj = findObject(board, drag.id);
     if (obj) resizeObject(obj, drag.handle, point);
     rerouteConnectors(board);
+    if (obj) sendPreview("resize", [obj.id], { x: obj.x, y: obj.y, w: obj.w, h: obj.h });
     render();
     return;
   }
   if (drag.kind === "stroke") {
     drag.points.push(point);
+    sendPreview("stroke", [], { points: drag.points, width: tool === "marker" ? 16 : 3 });
     render();
     return;
   }
   if (drag.kind === "connector") {
     const snap = nearestAnchor(board, point);
     drag.to = snap ? snap.point : point;
+    sendPreview("connector", [], { from: drag.from, to: drag.to });
     render();
     return;
   }
@@ -461,14 +751,28 @@ function onPointerMove(event: PointerEvent): void {
 function onPointerUp(event: PointerEvent): void {
   pointers.delete(event.pointerId);
   if (pointers.size < 2) pinch = null;
+  if (drag?.kind === "laser" || laserDown) {
+    laserDown = false;
+    if (lastPointer) sendLaser(lastPointer, false);
+    drag = null;
+    return;
+  }
   if (drag) {
     if (drag.kind === "stroke") {
       commit();
+      const before = new Set(board.objects.map((obj) => obj.id));
       finishStroke(board, tool === "marker" ? "marker" : "pen", drag.points, tool === "marker" ? "#fbbc04" : "#202124");
+      const added = board.objects.find((obj) => !before.has(obj.id));
+      if (added) {
+        board.objects = board.objects.filter((obj) => obj.id !== added.id);
+        emitOp({ t: "obj:add", object: added });
+      }
       persist();
     } else if (drag.kind === "connector") {
       commit();
       const obj = finishConnector(board, drag.from, drag.to);
+      board.objects = board.objects.filter((item) => item.id !== obj.id);
+      emitOp({ t: "conn:add", object: obj });
       rerouteConnectors(board);
       selection = [obj.id];
       persist();
@@ -476,11 +780,25 @@ function onPointerUp(event: PointerEvent): void {
     } else if (drag.kind === "frame") {
       commit();
       const frame = finishFrame(board, drag.from, drag.to);
-      if (frame.type === "frame") assignFrameContainment(board, frame);
+      board.objects = board.objects.filter((item) => item.id !== frame.id);
+      emitOp({ t: "obj:add", object: frame });
+      if (frame.type === "frame") {
+        assignFrameContainment(board, frame);
+        const kids = board.objects.filter((obj) => obj.frameId === frame.id).map((obj) => obj.id);
+        if (kids.length) emitOp({ t: "obj:reparent", ids: kids, frame: frame.id });
+      }
       selection = [frame.id];
       persist();
       setTool("select");
-    } else if (drag.kind === "move" || drag.kind === "resize") {
+    } else if (drag.kind === "move") {
+      const point = worldPoint(event);
+      board = cloneBoard(drag.start);
+      lww.board = board;
+      emitOp({ t: "obj:move", ids: drag.ids, dx: point.x - drag.x, dy: point.y - drag.y });
+      persist();
+    } else if (drag.kind === "resize") {
+      const obj = findObject(board, drag.id);
+      if (obj) emitOp({ t: "obj:update", id: obj.id, patch: { x: obj.x, y: obj.y, w: obj.w, h: obj.h } });
       persist();
     }
     drag = null;
@@ -516,6 +834,32 @@ function bindViewport(): void {
     const hit = hitObject(board, worldPoint(event));
     if (hit) startEdit(hit.id);
   });
+  view.addEventListener("pointermove", (event) => {
+    lastPointer = worldPoint(event);
+    sendSel();
+  });
+}
+
+async function openShare(): Promise<void> {
+  const p2p = (window as unknown as { __FELARUMI_P2P__?: boolean }).__FELARUMI_P2P__;
+  if (p2p && !boardId) {
+    const created = (await fetch("/api/boards", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ board: { ...board, camera }, title: board.title }),
+    }).then((res) => res.json())) as { id: string };
+    const secret = localStorage.getItem("felarumi-secret:board:" + created.id) || "";
+    const parts = splitRoomFragment(location.hash);
+    const hash = joinRoomFragment({ secret: secret || parts.secret, token: "", fp: parts.fp });
+    location.href = (hostBase() || "/provenboard") + "/d/" + created.id + location.search + (hash ? "#" + hash : "");
+    return;
+  }
+  const dialog = $("#share-dialog");
+  const rows = $("#role-links");
+  rows.innerHTML = "";
+  if (p2p) appendRoleShareRows(rows, shareLink(location.href));
+  dialog.hidden = false;
+  ($("#share-close") as HTMLButtonElement).focus();
 }
 
 function bindUi(): void {
@@ -524,7 +868,9 @@ function bindUi(): void {
     persist();
   });
   $("#title").addEventListener("change", () => {
-    board.title = ($("#title") as HTMLInputElement).value || "Untitled board";
+    if (!canEdit()) return;
+    const title = ($("#title") as HTMLInputElement).value || "Untitled board";
+    emitOp({ t: "title", title });
     persist();
     render();
   });
@@ -552,6 +898,8 @@ function bindUi(): void {
       else if (kind === "export") $("#export-sheet").hidden = false;
       else if (kind === "open") ($("#file-board") as HTMLInputElement).click();
       else if (kind === "image") ($("#file-image") as HTMLInputElement).click();
+      else if (kind === "comments") openComments();
+      else if (kind === "share") void openShare();
       else setTool(kind as Tool);
     });
   });
@@ -604,61 +952,132 @@ function bindUi(): void {
     render();
   });
   $("#sel-color").addEventListener("input", () => {
+    if (!canEdit()) return;
     const value = ($("#sel-color") as HTMLInputElement).value;
     commit();
     for (const id of selection) {
       const obj = findObject(board, id);
       if (!obj || obj.locked) continue;
-      if (obj.type === "sticky" || obj.type === "shape") obj.fill = value;
-      if (obj.type === "text") obj.color = value;
-      if (obj.type === "stroke") obj.color = value;
-      if (obj.type === "connector") obj.stroke = value;
+      if (obj.type === "sticky" || obj.type === "shape") emitOp({ t: "obj:update", id, patch: { fill: value } });
+      if (obj.type === "text") emitOp({ t: "obj:update", id, patch: { color: value } });
+      if (obj.type === "stroke") emitOp({ t: "obj:update", id, patch: { color: value } });
+      if (obj.type === "connector") emitOp({ t: "conn:update", id, patch: { stroke: value } });
     }
     persist();
     render();
   });
   $("#sel-size").addEventListener("change", () => {
+    if (!canEdit()) return;
     const size = Number(($("#sel-size") as HTMLInputElement).value) || 16;
     commit();
     for (const id of selection) {
       const obj = findObject(board, id);
-      if (obj && (obj.type === "sticky" || obj.type === "shape" || obj.type === "text")) obj.textSize = size;
+      if (obj && (obj.type === "sticky" || obj.type === "shape" || obj.type === "text")) emitOp({ t: "obj:update", id, patch: { textSize: size } });
     }
     persist();
     render();
   });
   $("#sel-lock").addEventListener("click", () => {
+    if (!canEdit()) return;
     commit();
     const locked = selection.some((id) => findObject(board, id)?.locked);
     setLocked(board, selection, !locked);
+    for (const id of selection) emitOp({ t: "obj:update", id, patch: { locked: !locked } });
     persist();
     render();
   });
   $("#sel-front").addEventListener("click", () => {
+    if (!canEdit()) return;
     commit();
     bringToFront(board, selection);
+    emitOp({ t: "obj:order", ids: selection, where: "front" });
     persist();
     render();
   });
   $("#sel-back").addEventListener("click", () => {
+    if (!canEdit()) return;
     commit();
     sendToBack(board, selection);
+    emitOp({ t: "obj:order", ids: selection, where: "back" });
     persist();
     render();
   });
   $("#sel-frame").addEventListener("click", () => {
+    if (!canEdit()) return;
     commit();
+    const before = new Set(board.objects.map((obj) => obj.id));
     const frame = groupIntoFrame(board, selection);
-    if (frame) selection = [frame.id];
+    if (frame) {
+      board.objects = board.objects.filter((obj) => obj.id !== frame.id);
+      emitOp({ t: "obj:add", object: frame });
+      emitOp({ t: "obj:reparent", ids: selection.filter((id) => findObject(board, id)?.type !== "frame"), frame: frame.id });
+      selection = [frame.id];
+    }
+    void before;
     persist();
     render();
   });
   $("#sel-delete").addEventListener("click", () => {
+    if (!canEdit() || !selection.length) return;
     commit();
-    deleteObjects(board, selection);
+    emitOp({ t: "obj:delete", ids: [...selection] });
     selection = [];
     persist();
     render();
+  });
+  $("#share").addEventListener("click", () => void openShare());
+  $("#share-close").addEventListener("click", () => {
+    $("#share-dialog").hidden = true;
+  });
+  $("#copy-link").addEventListener("click", () => {
+    const url = liveShareLink(shareLink(location.href));
+    void navigator.clipboard.writeText(url).then(() => {
+      $("#copy-link").textContent = "Copied";
+      window.setTimeout(() => {
+        $("#copy-link").textContent = "Copy Link";
+      }, 1500);
+    });
+  });
+  $("#comments-btn").addEventListener("click", () => openComments());
+  $("#comments-close").addEventListener("click", () => {
+    $("#comments").hidden = true;
+  });
+  $("#comment-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!canComment()) return;
+    const input = $("#comment-input") as HTMLTextAreaElement;
+    const text = input.value.trim();
+    if (!text) return;
+    const anchor = pendingAnchor || {
+      x: (selection[0] && findObject(board, selection[0])?.x) || 40,
+      y: (selection[0] && findObject(board, selection[0])?.y) || 40,
+      ...(selection[0] ? { obj: selection[0] } : {}),
+    };
+    const payload = { t: "comment:add", id: commentId(), text, anchor, x: anchor.x, y: anchor.y, obj: anchor.obj, frame: anchor.frame };
+    if (live) send(payload);
+    else {
+      const local = sanitizeBoardThread({
+        id: payload.id,
+        sid: SID,
+        name: selfName,
+        color: selfColor,
+        text,
+        ts: Date.now(),
+        quote: "",
+        resolved: false,
+        replies: [],
+        anchor,
+      });
+      if (local) threads = threads.concat(local);
+    }
+    input.value = "";
+    pendingAnchor = null;
+    paintComments();
+    render();
+  });
+  $("#presence-overlay").addEventListener("click", (event) => {
+    const pin = (event.target as HTMLElement).closest("[data-thread-id]") as HTMLElement | null;
+    if (pin?.dataset.threadId) openComments();
   });
   window.addEventListener("keydown", (event) => {
     const target = event.target as HTMLElement;
@@ -673,6 +1092,8 @@ function bindUi(): void {
       const next = event.shiftKey ? history.redo(board) : history.undo(board);
       if (next) {
         board = next;
+        lww = emptyLww(board, localRev);
+        board = lww.board;
         persist();
         render();
       }
@@ -683,16 +1104,18 @@ function bindUi(): void {
       const next = history.redo(board);
       if (next) {
         board = next;
+        lww = emptyLww(board, localRev);
+        board = lww.board;
         persist();
         render();
       }
       return;
     }
     if (typing) return;
-    if (event.key === "Delete" || event.key === "Backspace") {
+    if ((event.key === "Delete" || event.key === "Backspace") && canEdit()) {
       if (!selection.length) return;
       commit();
-      deleteObjects(board, selection);
+      emitOp({ t: "obj:delete", ids: [...selection] });
       selection = [];
       persist();
       render();
@@ -716,12 +1139,118 @@ function bindUi(): void {
   });
 }
 
+function connectLive(id: string): void {
+  live = true;
+  boardId = id;
+  owner = localStorage.getItem("felarumi-owner:board:" + id) === "1";
+  selfName = displayName();
+  if (ws) {
+    ws.onclose = null;
+    ws.close();
+  }
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  ws = new WebSocket(`${proto}://${location.host}/ws/board?board=${encodeURIComponent(id)}`);
+  ws.onopen = () => {
+    send({ t: "hello", sid: SID, name: selfName, token: roleTokenFromHash() || undefined });
+  };
+  ws.onmessage = (ev) => {
+    const msg = JSON.parse(String(ev.data)) as Record<string, unknown>;
+    if (msg.t === "init") {
+        board = importBoard(JSON.stringify(msg.board));
+        camera = { ...board.camera };
+        lww = emptyLww(board, Number(msg.rev) || 0);
+        board = lww.board;
+      localRev = Number(msg.rev) || 0;
+      role = msg.role === "comment" || msg.role === "view" ? msg.role : "edit";
+      const self = msg.self as { name?: string; color?: string };
+      selfName = self?.name || selfName;
+      selfColor = self?.color || selfColor;
+      threads = ((msg.threads as unknown[]) || []).map((item) => sanitizeBoardThread(item)).filter((item): item is BoardThread => !!item);
+      remotes = ((msg.presence as PeerPresence[]) || []).filter((person) => person.sid && person.sid !== SID);
+      liveReady = true;
+      if (!canEdit()) setTool("select");
+      render();
+      sendSel(true);
+    } else if (typeof msg.t === "string" && (msg.t.startsWith("obj:") || msg.t.startsWith("conn:") || msg.t === "text:update" || msg.t === "title")) {
+      if (msg.board) {
+        board = importBoard(JSON.stringify(msg.board));
+        lww.board = board;
+        lww.rev = Number(msg.rev) || lww.rev;
+      } else {
+        applyBoardOp(lww, msg, Number(msg.rev) || localRev + 1);
+        board = lww.board;
+      }
+      localRev = Number(msg.rev) || localRev;
+      persist();
+      render();
+    } else if (msg.t === "sel" || msg.t === "join") {
+      const sid = typeof msg.sid === "string" ? msg.sid : "";
+      if (!sid || sid === SID) return;
+      remotes = remotes.filter((person) => person.sid !== sid);
+      remotes.push({
+        sid,
+        name: String(msg.name || "Guest"),
+        color: String(msg.color || "#1a73e8"),
+        x: Number(msg.x) || 0,
+        y: Number(msg.y) || 0,
+        view: (msg.view as PeerPresence["view"]) || { x: 80, y: 80, zoom: 1 },
+        tool: String(msg.tool || "select"),
+        selection: Array.isArray(msg.selection) ? (msg.selection as string[]) : [],
+        editing: typeof msg.editing === "string" ? msg.editing : null,
+      });
+      render();
+    } else if (msg.t === "preview") {
+      const sid = String(msg.sid || "");
+      previews = previews.filter((item) => item.sid !== sid);
+      previews.push({
+        sid,
+        name: String(msg.name || "Guest"),
+        color: String(msg.color || "#1a73e8"),
+        kind: msg.kind === "resize" || msg.kind === "stroke" || msg.kind === "connector" ? msg.kind : "drag",
+        ids: Array.isArray(msg.ids) ? (msg.ids as string[]) : [],
+        data: msg.data,
+      });
+      render();
+    } else if (msg.t === "laser") {
+      const sid = String(msg.sid || "");
+      let trail = lasers.find((item) => item.sid === sid);
+      if (!trail) {
+        trail = { sid, color: String(msg.color || "#f44336"), points: [], active: false };
+        lasers.push(trail);
+      }
+      pushLaser(trail, { x: Number(msg.x) || 0, y: Number(msg.y) || 0 }, msg.active === true);
+      render();
+    } else if (msg.t === "bye") {
+      remotes = remotes.filter((person) => person.sid !== msg.sid);
+      previews = previews.filter((item) => item.sid !== msg.sid);
+      lasers = lasers.filter((item) => item.sid !== msg.sid);
+      render();
+    } else if (msg.t === "thread") {
+      const thread = sanitizeBoardThread(msg.thread);
+      if (!thread) return;
+      threads = threads.filter((item) => item.id !== thread.id).concat(thread);
+      paintComments();
+      render();
+    } else if (msg.t === "access") {
+      role = msg.role === "comment" || msg.role === "view" ? msg.role : "edit";
+      if (!canEdit()) setTool(canComment() ? tool : "select");
+      paintRole();
+      render();
+    } else if (msg.t === "reject") {
+      lastReject = String(msg.reason || msg.error || "rejected");
+    }
+  };
+}
+
 function boot(): void {
   document.body.classList.toggle("phone", phone());
-  loadLocal();
+  const id = roomId();
+  const p2p = (window as unknown as { __FELARUMI_P2P__?: boolean }).__FELARUMI_P2P__;
+  if (!(p2p && id)) loadLocal();
   bindViewport();
   bindUi();
   setTool("select");
+  if (p2p && id) connectLive(id);
   render();
 }
 

@@ -1,0 +1,147 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { blankBoard, makeConnector, makeSticky } from "../../apps/provenboard/src/model.ts";
+import { BoardSession } from "../src/board-hub.ts";
+import { freshTokens, permitsBoardRole } from "../src/roles.ts";
+
+function sock() {
+  const inbox: unknown[] = [];
+  return {
+    inbox,
+    send(data: string) {
+      inbox.push(JSON.parse(data));
+    },
+  };
+}
+
+describe("permitsBoardRole", () => {
+  it("lets edit mutate objects and comment, comment only comments, view only presence", () => {
+    assert.equal(permitsBoardRole("edit", "obj:update"), true);
+    assert.equal(permitsBoardRole("edit", "comment:resolve"), true);
+    assert.equal(permitsBoardRole("edit", "preview"), true);
+    assert.equal(permitsBoardRole("comment", "obj:update"), false);
+    assert.equal(permitsBoardRole("comment", "comment:add"), true);
+    assert.equal(permitsBoardRole("comment", "comment:resolve"), false);
+    assert.equal(permitsBoardRole("comment", "sel"), true);
+    assert.equal(permitsBoardRole("comment", "laser"), true);
+    assert.equal(permitsBoardRole("comment", "preview"), false);
+    assert.equal(permitsBoardRole("view", "sel"), true);
+    assert.equal(permitsBoardRole("view", "laser"), true);
+    assert.equal(permitsBoardRole("view", "comment:add"), false);
+    assert.equal(permitsBoardRole("view", "obj:move"), false);
+  });
+});
+
+describe("board hub", () => {
+  it("sequences ops, sends init plus access, and rejects duplicate ids", () => {
+    const session = BoardSession.create("board1", { title: "Sketch", rev: 0, board: blankBoard("Sketch"), tokens: freshTokens() });
+    const ownerSock = sock();
+    const owner = session.connect(ownerSock, { t: "hello", sid: "owner1", name: "Owner", owner: true });
+    assert.equal(owner.role, "edit");
+    assert.equal((ownerSock.inbox[0] as { t: string }).t, "init");
+    assert.equal((ownerSock.inbox[1] as { t: string; role: string }).t, "access");
+    const sticky = makeSticky(40, 40, 1, "A");
+    session.handle(owner, { t: "obj:add", object: sticky });
+    assert.equal(session.rev, 1);
+    assert.equal(session.board.objects.length, 1);
+    session.handle(owner, { t: "obj:add", object: sticky });
+    const reject = ownerSock.inbox.find((msg) => (msg as { t: string }).t === "reject") as { error: string };
+    assert.equal(reject.error, "duplicate id");
+  });
+
+  it("keeps concurrent edits to different keys and objects, LWW on the same key", () => {
+    const session = BoardSession.create("board2", { title: "Sketch", rev: 0, board: blankBoard("Sketch"), tokens: freshTokens() });
+    const owner = session.connect(sock(), { t: "hello", sid: "owner1", name: "Owner", owner: true });
+    const guest = session.connect(sock(), { t: "hello", sid: "guest1", name: "Guest", token: session.tokens.edit });
+    const a = makeSticky(10, 10, 1, "A");
+    const b = makeSticky(200, 10, 2, "B");
+    session.handle(owner, { t: "obj:add", object: a });
+    session.handle(owner, { t: "obj:add", object: b });
+    session.handle(owner, { t: "obj:update", id: a.id, patch: { fill: "#a7ffeb" } });
+    session.handle(guest, { t: "obj:update", id: a.id, patch: { text: "Hello" } });
+    session.handle(guest, { t: "obj:move", id: b.id, x: 260, y: 80 });
+    const left = session.board.objects.find((obj) => obj.id === a.id)!;
+    const right = session.board.objects.find((obj) => obj.id === b.id)!;
+    assert.equal(left.type === "sticky" && left.fill, "#a7ffeb");
+    assert.equal(left.type === "sticky" && left.text, "Hello");
+    assert.equal(right.x, 260);
+    assert.equal(right.y, 80);
+    session.handle(owner, { t: "obj:move", ids: [a.id], dx: 15, dy: 0 });
+    session.handle(guest, { t: "obj:move", ids: [a.id], dx: 40, dy: 5 });
+    const moved = session.board.objects.find((obj) => obj.id === a.id)!;
+    assert.equal(moved.x, 10 + 15 + 40);
+    assert.equal(moved.y, 10 + 5);
+  });
+
+  it("lets delete win over a concurrent update and detaches connectors", () => {
+    const session = BoardSession.create("board3", { title: "Sketch", rev: 0, board: blankBoard("Sketch"), tokens: freshTokens() });
+    const owner = session.connect(sock(), { t: "hello", sid: "owner1", name: "Owner", owner: true });
+    const guest = session.connect(sock(), { t: "hello", sid: "guest1", name: "Guest", token: session.tokens.edit });
+    const a = makeSticky(10, 10, 1, "A");
+    const b = makeSticky(220, 10, 2, "B");
+    const conn = makeConnector({ t: "anchor", id: a.id, anchor: "right" }, { t: "anchor", id: b.id, anchor: "left" }, 3);
+    session.handle(owner, { t: "obj:add", object: a });
+    session.handle(owner, { t: "obj:add", object: b });
+    session.handle(owner, { t: "conn:add", object: conn });
+    session.handle(guest, { t: "obj:update", id: a.id, patch: { fill: "#ffffff" } });
+    session.handle(owner, { t: "obj:delete", ids: [a.id] });
+    session.handle(guest, { t: "obj:update", id: a.id, patch: { text: "gone" } });
+    assert.equal(session.board.objects.some((obj) => obj.id === a.id), false);
+    const leftover = session.board.objects.find((obj) => obj.id === conn.id);
+    assert.ok(leftover && leftover.type === "connector");
+    if (leftover && leftover.type === "connector") {
+      assert.equal(leftover.from.t, "point");
+      assert.equal(leftover.to.t, "anchor");
+    }
+  });
+
+  it("hub-sequences z-order and reparent, and a frame move carries children", () => {
+    const session = BoardSession.create("board4", { title: "Sketch", rev: 0, board: blankBoard("Sketch"), tokens: freshTokens() });
+    const owner = session.connect(sock(), { t: "hello", sid: "owner1", name: "Owner", owner: true });
+    const a = makeSticky(40, 40, 1, "A");
+    const b = makeSticky(80, 80, 2, "B");
+    session.handle(owner, { t: "obj:add", object: a });
+    session.handle(owner, { t: "obj:add", object: b });
+    session.handle(owner, { t: "obj:order", ids: [a.id], where: "front" });
+    const za = session.board.objects.find((obj) => obj.id === a.id)!.z;
+    const zb = session.board.objects.find((obj) => obj.id === b.id)!.z;
+    assert.equal(za > zb, true);
+    session.handle(owner, {
+      t: "obj:add",
+      object: { type: "frame", id: "frm-test-01", x: 0, y: 0, w: 320, h: 240, z: 0, title: "Frame", order: 1 },
+    });
+    session.handle(owner, { t: "obj:reparent", ids: [a.id, b.id], frame: "frm-test-01" });
+    assert.equal(session.board.objects.find((obj) => obj.id === a.id)!.frameId, "frm-test-01");
+    const before = session.board.objects.find((obj) => obj.id === a.id)!;
+    const start = { x: before.x, y: before.y };
+    session.handle(owner, { t: "obj:move", ids: ["frm-test-01"], dx: 30, dy: 12 });
+    const after = session.board.objects.find((obj) => obj.id === a.id)!;
+    assert.equal(after.x, start.x + 30);
+    assert.equal(after.y, start.y + 12);
+  });
+
+  it("comment role rejects object mutations and view rejects comments; resolve is owner-only", () => {
+    const tokens = freshTokens();
+    const session = BoardSession.create("board5", { title: "Sketch", rev: 0, board: blankBoard("Sketch"), tokens });
+    const owner = session.connect(sock(), { t: "hello", sid: "owner1", name: "Owner", owner: true });
+    const sticky = makeSticky(20, 20, 1, "A");
+    session.handle(owner, { t: "obj:add", object: sticky });
+    const commentSock = sock();
+    const commenter = session.connect(commentSock, { t: "hello", sid: "c1", name: "Casey", token: tokens.comment });
+    assert.equal(commenter.role, "comment");
+    session.handle(commenter, { t: "obj:update", id: sticky.id, patch: { text: "Hacked" } });
+    const reject = commentSock.inbox.find((msg) => (msg as { t: string }).t === "reject") as { reason: string };
+    assert.equal(reject.reason, "comment only");
+    session.handle(commenter, { t: "comment:add", id: "cmtguest1", text: "Looks good", x: 30, y: 30, obj: sticky.id });
+    assert.equal(session.threads.length, 1);
+    session.handle(commenter, { t: "comment:resolve", id: "cmtguest1", resolved: true });
+    assert.equal(session.threads[0].resolved, false);
+    const viewSock = sock();
+    const viewer = session.connect(viewSock, { t: "hello", sid: "v1", name: "Viewer", token: tokens.view });
+    session.handle(viewer, { t: "comment:add", id: "cmtview01", text: "Nope", x: 10, y: 10 });
+    const viewReject = viewSock.inbox.find((msg) => (msg as { t: string }).t === "reject") as { reason: string };
+    assert.equal(viewReject.reason, "view only");
+    session.handle(owner, { t: "comment:resolve", id: "cmtguest1", resolved: true });
+    assert.equal(session.threads[0].resolved, true);
+  });
+});

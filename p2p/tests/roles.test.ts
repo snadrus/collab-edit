@@ -7,6 +7,7 @@ import {
   freshPdfTokens,
   freshTokens,
   permitsPdfRole,
+  permitsBoardRole,
   joinRoomFragment,
   liveShareLink,
   permitsRole,
@@ -124,5 +125,15 @@ describe("role links", () => {
     assert.equal(permitsPdfRole("comment", "comment:add", true).reason, "locked after signing");
     assert.equal(permitsPdfRole("signer", "sig:append", true).ok, true);
     assert.equal(permitsPdfRole("signer", "field:complete", true).ok, true);
+  });
+
+  it("enforces ProvenBoard edit, comment, and view permissions", () => {
+    assert.equal(permitsBoardRole("edit", "obj:add"), true);
+    assert.equal(permitsBoardRole("comment", "obj:add"), false);
+    assert.equal(permitsBoardRole("comment", "comment:add"), true);
+    assert.equal(permitsBoardRole("comment", "comment:resolve"), false);
+    assert.equal(permitsBoardRole("view", "comment:add"), false);
+    assert.equal(permitsBoardRole("view", "sel"), true);
+    assert.equal(permitsBoardRole("view", "laser"), true);
   });
 });
