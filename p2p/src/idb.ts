@@ -3,7 +3,7 @@ const STORE = "records";
 
 export interface SavedRecord {
   key: string;
-  kind: "doc" | "book" | "blob" | "deck" | "pdf";
+  kind: "doc" | "book" | "blob" | "deck" | "pdf" | "board";
   id: string;
   title: string;
   updated: number;

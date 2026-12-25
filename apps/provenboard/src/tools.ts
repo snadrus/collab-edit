@@ -31,7 +31,9 @@ export type Tool =
   | "marker"
   | "text"
   | "frame"
-  | "image";
+  | "image"
+  | "laser"
+  | "comment";
 
 export const TOOL_KEYS: Record<string, Tool> = {
   v: "select",
@@ -45,6 +47,7 @@ export const TOOL_KEYS: Record<string, Tool> = {
   m: "marker",
   t: "text",
   f: "frame",
+  l: "laser",
 };
 
 export function isShapeTool(tool: Tool): tool is "rect" | "roundRect" | "ellipse" | "diamond" {

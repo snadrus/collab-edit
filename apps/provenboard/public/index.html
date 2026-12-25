@@ -11,12 +11,16 @@
 </head>
 <body>
   <div id="app">
+    <div id="role-banner" hidden role="status"></div>
     <header class="topbar" role="banner">
       <a class="mark logo" href="/provenboard/" aria-label="ProvenBoard home"><img src="/treboard.svg" alt=""></a>
       <input id="title" aria-label="Board title" value="Untitled board" maxlength="200" autocomplete="off">
       <span id="status" class="status" role="status">Saved on this device</span>
+      <div id="avatars" class="avatars" aria-label="People here"></div>
       <button type="button" id="open-btn" class="tool-text">Open</button>
       <button type="button" id="export-btn" class="tool-text" aria-haspopup="true" aria-expanded="false">Export</button>
+      <button type="button" id="comments-btn" class="tool-text" aria-haspopup="dialog">Comments</button>
+      <button type="button" id="share" class="share" aria-haspopup="dialog">Share</button>
       <input id="file-board" type="file" accept=".psboard,application/json,application/vnd.felaboard+json" hidden aria-label="Open board">
       <input id="file-image" type="file" accept="image/*" hidden aria-label="Insert image">
     </header>
@@ -28,6 +32,7 @@
       </aside>
       <main id="stage">
         <div id="viewport" data-testid="board-canvas" role="application" aria-label="Infinite canvas" tabindex="0"></div>
+        <div id="presence-overlay" aria-hidden="true"></div>
         <div id="sel-toolbar" hidden role="toolbar" aria-label="Selection">
           <label>Color <input id="sel-color" type="color" value="#fde293" aria-label="Color"></label>
           <label>Size <input id="sel-size" type="number" min="10" max="72" value="16" aria-label="Text size"></label>
@@ -54,6 +59,8 @@
       <button type="button" data-tool="text" aria-pressed="false" title="Text (T)">Text</button>
       <button type="button" data-tool="frame" aria-pressed="false" title="Frame (F)">Frame</button>
       <button type="button" data-tool="image" aria-pressed="false" title="Image">Image</button>
+      <button type="button" data-tool="laser" aria-pressed="false" title="Laser (L)">Laser</button>
+      <button type="button" data-tool="comment" aria-pressed="false" title="Comment">Comment</button>
     </div>
 
     <div id="phone-bar" class="phone-bar" role="toolbar" aria-label="Phone tools">
@@ -92,7 +99,11 @@
     <button type="button" data-more="text">Text</button>
     <button type="button" data-more="frame">Frame</button>
     <button type="button" data-more="image">Image</button>
+    <button type="button" data-more="laser">Laser</button>
+    <button type="button" data-more="comment">Comment</button>
     <button type="button" data-more="frames">Frames</button>
+    <button type="button" data-more="comments">Comments</button>
+    <button type="button" data-more="share">Share</button>
     <button type="button" data-more="export">Export</button>
     <button type="button" data-more="open">Open</button>
     <button type="button" id="more-close">Close</button>
@@ -110,6 +121,28 @@
     <button type="button" data-export="pdf">PDF</button>
     <button type="button" data-export="json">.psboard JSON</button>
     <button type="button" id="export-sheet-close">Close</button>
+  </div>
+
+  <aside id="comments" hidden role="dialog" aria-modal="true" aria-label="Comments">
+    <h2>Comments</h2>
+    <div id="comment-list"></div>
+    <form id="comment-form">
+      <label for="comment-input">Comment</label>
+      <textarea id="comment-input" rows="3" maxlength="2000"></textarea>
+      <button type="submit">Comment</button>
+    </form>
+    <button type="button" id="comments-close">Close</button>
+  </aside>
+
+  <div id="comment-sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-label="Comments"></div>
+
+  <div id="share-dialog" hidden role="dialog" aria-modal="true" aria-label="Share">
+    <div class="card">
+      <h2>Share</h2>
+      <button type="button" id="copy-link">Copy Link</button>
+      <div id="role-links"></div>
+      <button type="button" id="share-close">Close</button>
+    </div>
   </div>
 
   <div id="live" class="sr-only" aria-live="polite"></div>

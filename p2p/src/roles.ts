@@ -193,6 +193,48 @@ export function isPdfLockedMutation(t: string): boolean {
 }
 
 /** ProvenSign hub permission. Pen, Grid, and Deck keep `permitsRole`. */
+const BOARD_EDIT_TYPES = new Set([
+  "obj:add",
+  "obj:update",
+  "obj:move",
+  "obj:delete",
+  "obj:order",
+  "obj:reparent",
+  "conn:add",
+  "conn:update",
+  "conn:delete",
+  "text:update",
+  "title",
+]);
+
+const BOARD_COMMENT_TYPES = new Set(["comment:add", "comment:reply", "comment:react", "comment:assign"]);
+
+export function isBoardObjectMessage(t: string): boolean {
+  return BOARD_EDIT_TYPES.has(t);
+}
+
+export function isBoardCommentMessage(t: string): boolean {
+  return t.startsWith("comment:") || BOARD_COMMENT_TYPES.has(t);
+}
+
+/** ProvenBoard hub permission. Pen, Grid, Deck, and Sign keep their own checks. */
+export function permitsBoardRole(role: Role, t: string): boolean {
+  if (t === "hello" || t === "name") return true;
+  if (role === "edit") {
+    return (
+      BOARD_EDIT_TYPES.has(t) ||
+      BOARD_COMMENT_TYPES.has(t) ||
+      t === "comment:resolve" ||
+      t === "sel" ||
+      t === "laser" ||
+      t === "preview"
+    );
+  }
+  if (role === "comment") return t === "sel" || t === "laser" || BOARD_COMMENT_TYPES.has(t);
+  if (role === "view") return t === "sel" || t === "laser";
+  return false;
+}
+
 export function permitsPdfRole(role: Role, t: string, locked: boolean): { ok: boolean; reason: string } {
   if (t === "hello" || isPresenceMessage(t)) return { ok: true, reason: "" };
   if (locked && isPdfLockedMutation(t)) return { ok: false, reason: "locked after signing" };
