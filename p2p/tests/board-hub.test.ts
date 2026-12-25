@@ -34,6 +34,9 @@ describe("permitsBoardRole", () => {
     assert.equal(permitsBoardRole("view", "chat"), true);
     assert.equal(permitsBoardRole("comment", "spotlight"), false);
     assert.equal(permitsBoardRole("view", "timer:reset"), false);
+    assert.equal(permitsBoardRole("edit", "vote:cast"), true);
+    assert.equal(permitsBoardRole("comment", "vote:cast"), false);
+    assert.equal(permitsBoardRole("view", "vote:cast"), false);
   });
 });
 
@@ -232,5 +235,56 @@ describe("board hub", () => {
     assert.equal(raw.includes("hello"), false);
     assert.equal(session.board.objects.length, 0);
     assert.equal("timer" in saved, false);
+  });
+
+  it("enforces editor-only votes, budget, frame scope, and per-session ballots", () => {
+    const tokens = freshTokens();
+    const session = BoardSession.create("board8", { title: "Sketch", rev: 0, board: blankBoard("Sketch"), tokens });
+    const owner = session.connect(sock(), { t: "hello", sid: "owner1", name: "Owner", owner: true });
+    const editorSock = sock();
+    const editor = session.connect(editorSock, { t: "hello", sid: "ed1", name: "Editor", token: tokens.edit });
+    const editor2 = session.connect(sock(), { t: "hello", sid: "ed2", name: "Editor Two", token: tokens.edit });
+    const commentSock = sock();
+    const commenter = session.connect(commentSock, { t: "hello", sid: "c1", name: "Casey", token: tokens.comment });
+    const viewSock = sock();
+    const viewer = session.connect(viewSock, { t: "hello", sid: "v1", name: "Viewer", token: tokens.view });
+
+    const inside = makeSticky(40, 40, 1, "In");
+    const outside = makeSticky(420, 40, 2, "Out");
+    session.handle(owner, { t: "obj:add", object: inside });
+    session.handle(owner, { t: "obj:add", object: outside });
+    session.handle(owner, {
+      t: "obj:add",
+      object: { type: "frame", id: "frm-vote-01", x: 0, y: 0, w: 280, h: 240, z: 0, title: "Sprint", order: 1 },
+    });
+    session.handle(owner, { t: "obj:reparent", ids: [inside.id], frame: "frm-vote-01" });
+
+    session.handle(commenter, { t: "vote:start", budget: 3 });
+    assert.equal((commentSock.inbox.find((msg) => (msg as { t: string }).t === "reject") as { reason: string }).reason, "comment only");
+    session.handle(viewer, { t: "vote:cast", id: "vote1", obj: inside.id, dots: 1 });
+    assert.equal((viewSock.inbox.find((msg) => (msg as { t: string }).t === "reject") as { reason: string }).reason, "view only");
+    session.handle(commenter, { t: "vote:end", id: "vote1" });
+    assert.equal((commentSock.inbox.filter((msg) => (msg as { t: string }).t === "reject").at(-1) as { reason: string }).reason, "comment only");
+
+    session.handle(owner, { t: "vote:start", id: "vote-scope", budget: 3, scope: "frm-vote-01" });
+    session.handle(editor, { t: "vote:cast", id: "vote-scope", obj: outside.id, dots: 1 });
+    assert.equal((editorSock.inbox.filter((msg) => (msg as { t: string }).t === "reject").at(-1) as { error: string }).error, "outside vote scope");
+    session.handle(editor, { t: "vote:cast", id: "vote-scope", obj: inside.id, dots: 3 });
+    session.handle(editor, { t: "vote:cast", id: "vote-scope", obj: inside.id, dots: 4 });
+    assert.equal((editorSock.inbox.filter((msg) => (msg as { t: string }).t === "reject").at(-1) as { error: string }).error, "vote budget exceeded");
+    session.handle(editor2, { t: "vote:cast", id: "vote-scope", obj: inside.id, dots: 2 });
+    const voted = session.board.objects.find((obj) => obj.id === inside.id)!;
+    assert.equal(voted.votes?.["v.vote-scope:ed1"], 3);
+    assert.equal(voted.votes?.["v.vote-scope:ed2"], 2);
+    session.handle(owner, { t: "vote:end", id: "vote-scope" });
+
+    session.handle(owner, { t: "vote:start", id: "vote-two", budget: 3 });
+    session.handle(editor, { t: "vote:cast", id: "vote-two", obj: inside.id, dots: 1 });
+    const again = session.board.objects.find((obj) => obj.id === inside.id)!;
+    assert.equal(again.votes?.["v.vote-scope:ed1"], 3);
+    assert.equal(again.votes?.["v.vote-two:ed1"], 1);
+    const saved = session.guestRecord();
+    assert.equal(saved.board.voteSessions?.some((item) => item.id === "vote-two" && item.state === "open"), true);
+    assert.equal(saved.board.objects.find((obj) => obj.id === inside.id)?.votes?.["v.vote-scope:ed2"], 2);
   });
 });
