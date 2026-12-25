@@ -209,6 +209,14 @@ const BOARD_EDIT_TYPES = new Set([
 
 const BOARD_COMMENT_TYPES = new Set(["comment:add", "comment:reply", "comment:react", "comment:assign"]);
 
+/** Ephemeral workshop messages. Never stored in `.psboard` and never on the undo stack. */
+export const BOARD_WORKSHOP_TYPES = new Set(["follow", "chat", "react"]);
+
+/** Editor-only ephemeral messages: spotlight and the synchronized workshop timer. */
+export const BOARD_EDITOR_WORKSHOP_TYPES = new Set(["spotlight", "timer:start", "timer:pause", "timer:add", "timer:reset"]);
+
+export const BOARD_REACT_EMOJIS = ["👍", "❤️", "👏", "🎉", "👀", "❓"] as const;
+
 export function isBoardObjectMessage(t: string): boolean {
   return BOARD_EDIT_TYPES.has(t);
 }
@@ -217,13 +225,19 @@ export function isBoardCommentMessage(t: string): boolean {
   return t.startsWith("comment:") || BOARD_COMMENT_TYPES.has(t);
 }
 
+export function isBoardWorkshopMessage(t: string): boolean {
+  return BOARD_WORKSHOP_TYPES.has(t) || BOARD_EDITOR_WORKSHOP_TYPES.has(t);
+}
+
 /** ProvenBoard hub permission. Pen, Grid, Deck, and Sign keep their own checks. */
 export function permitsBoardRole(role: Role, t: string): boolean {
   if (t === "hello" || t === "name") return true;
+  if (BOARD_WORKSHOP_TYPES.has(t)) return role === "edit" || role === "comment" || role === "view";
   if (role === "edit") {
     return (
       BOARD_EDIT_TYPES.has(t) ||
       BOARD_COMMENT_TYPES.has(t) ||
+      BOARD_EDITOR_WORKSHOP_TYPES.has(t) ||
       t === "comment:resolve" ||
       t === "sel" ||
       t === "laser" ||

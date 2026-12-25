@@ -40,6 +40,21 @@ import {
 } from "./tools.ts";
 import { applyBoardOp, emptyLww, type LwwState } from "./sync.ts";
 import { type LaserTrail, type PeerPresence, type PeerPreview, pushLaser, renderPresence } from "./presence.ts";
+import { FollowSession } from "./follow.ts";
+import {
+  type ChatBubble,
+  type FloatReact,
+  type TimerView,
+  clampChat,
+  emptyTimerView,
+  formatTimer,
+  isReactEmoji,
+  liveRemainingMs,
+  parseTimer,
+  playChime,
+  pruneChat,
+  pruneReacts,
+} from "./workshop.ts";
 import { hostBase, routePath, shareLink } from "../../../p2p/src/host-base.ts";
 import { appendRoleShareRows, joinRoomFragment, liveShareLink, roleTokenFromHash, splitRoomFragment } from "../../../p2p/src/roles.ts";
 
@@ -79,6 +94,16 @@ let lastReject = "";
 let pendingAnchor: { x: number; y: number; obj?: string; frame?: string } | null = null;
 let laserDown = false;
 let localRev = 0;
+let follow: FollowSession;
+let timer: TimerView = emptyTimerView();
+let chats: ChatBubble[] = [];
+let reacts: FloatReact[] = [];
+let selfChat: ChatBubble | null = null;
+let timerTick = 0;
+let chimedFor: number | null = null;
+let lastClientX = 0;
+let lastClientY = 0;
+let selfFollow: string | null = null;
 
 type Drag =
   | { kind: "pan"; x: number; y: number; cx: number; cy: number }
@@ -210,22 +235,27 @@ function worldPoint(event: { clientX: number; clientY: number }): Point {
 }
 
 function zoomAt(clientX: number, clientY: number, nextZoom: number): void {
+  follow?.onLocalNavigate();
   const rect = viewport().getBoundingClientRect();
   const before = worldFromClient(viewport(), camera, clientX, clientY);
   camera.zoom = Math.min(4, Math.max(0.1, nextZoom));
   camera.x = clientX - rect.left - before.x * camera.zoom;
   camera.y = clientY - rect.top - before.y * camera.zoom;
+  sendSel(true);
   render();
 }
 
 function zoomToFit(): void {
+  follow?.onLocalNavigate();
   const bounds = contentBounds(board);
   const { w, h } = viewSize();
   camera = bounds ? fitCamera(bounds, w, h) : { x: 80, y: 80, zoom: 1 };
+  sendSel(true);
   render();
 }
 
 function zoomToSelection(): void {
+  follow?.onLocalNavigate();
   const bounds = contentBounds(board, selection);
   if (!bounds) return zoomToFit();
   const { w, h } = viewSize();
@@ -234,11 +264,160 @@ function zoomToSelection(): void {
 }
 
 function jumpToFrame(id: string): void {
+  if (!follow?.applying) follow?.onLocalNavigate();
   const frame = findObject(board, id);
   if (!frame) return;
   const { w, h } = viewSize();
   camera = fitCamera(frame, w, h);
   selection = [id];
+  sendSel(true);
+  render();
+}
+
+function applyRemoteView(view: Camera): void {
+  camera = { x: view.x, y: view.y, zoom: view.zoom };
+  sendSel(true);
+  render();
+}
+
+function nameOf(sid: string): string {
+  if (sid === SID) return selfName;
+  return remotes.find((person) => person.sid === sid)?.name || "Guest";
+}
+
+function peerOf(sid: string): PeerPresence | undefined {
+  return remotes.find((person) => person.sid === sid);
+}
+
+function openParticipants(): void {
+  $("#participants").hidden = false;
+  paintParticipants();
+}
+
+function paintFollowBanner(): void {
+  const banner = $("#follow-banner");
+  if (!banner) return;
+  const label = follow?.bannerLabel() || "";
+  banner.hidden = !label;
+  $("#follow-label").textContent = label;
+  $("#follow-stop").textContent = follow?.stopLabel() || "Stop";
+}
+
+function paintParticipants(): void {
+  const list = $("#participants-list");
+  if (!list) return;
+  list.innerHTML = "";
+  const people: { sid: string; name: string; color: string; role: string; tool: string; follow: string | null }[] = [
+    { sid: SID, name: selfName, color: selfColor, role, tool, follow: selfFollow },
+    ...remotes.map((person) => ({
+      sid: person.sid,
+      name: person.name,
+      color: person.color,
+      role: person.role || "edit",
+      tool: person.tool,
+      follow: person.follow || null,
+    })),
+  ];
+  for (const person of people) {
+    const row = document.createElement("div");
+    row.className = "person-row";
+    row.dataset.sid = person.sid;
+    const avatar = document.createElement("button");
+    avatar.type = "button";
+    avatar.className = "avatar";
+    avatar.style.background = person.color;
+    avatar.dataset.sid = person.sid;
+    avatar.title = person.name;
+    avatar.textContent = (person.name.trim()[0] || "?").toUpperCase();
+    avatar.addEventListener("click", () => follow?.follow(person.sid));
+    const meta = document.createElement("div");
+    meta.className = "person-meta";
+    const name = document.createElement("div");
+    name.className = "person-name";
+    name.textContent = person.name;
+    const sub = document.createElement("div");
+    sub.className = "person-sub";
+    const following = person.follow ? " · following " + nameOf(person.follow) : "";
+    sub.textContent = person.role + " · " + (person.tool || "select") + following;
+    meta.append(name, sub);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "person-follow";
+    btn.dataset.followSid = person.sid;
+    btn.textContent = person.sid === SID ? "You" : "Follow";
+    btn.disabled = person.sid === SID;
+    btn.addEventListener("click", () => follow?.follow(person.sid));
+    row.append(avatar, meta, btn);
+    list.append(row);
+  }
+}
+
+function paintTimer(): void {
+  const remaining = liveRemainingMs(timer, Date.now());
+  const display = $("#timer-display");
+  const up = $("#timer-up");
+  const active = timer.running || remaining > 0 || !!timer.startedBy;
+  display.hidden = !active;
+  display.textContent = formatTimer(remaining);
+  const done = remaining <= 0 && !!timer.startedBy && !timer.running;
+  up.hidden = !done;
+  if (done && chimedFor !== timer.endsAt && chimedFor !== 0) {
+    chimedFor = 0;
+    playChime();
+    announce("Time is up");
+  }
+  if (remaining > 0) chimedFor = timer.endsAt;
+  const pause = $("#timer-pause") as HTMLButtonElement | null;
+  if (pause) pause.textContent = timer.running ? "Pause" : "Resume";
+}
+
+function startTimerLoop(): void {
+  window.clearInterval(timerTick);
+  timerTick = window.setInterval(() => {
+    const had = chats.length + reacts.length + (selfChat ? 1 : 0);
+    chats = pruneChat(chats, Date.now());
+    reacts = pruneReacts(reacts, Date.now());
+    if (selfChat && selfChat.until <= Date.now()) selfChat = null;
+    paintTimer();
+    if (had) render();
+  }, 250);
+}
+
+function placeChatBox(): void {
+  const form = $("#cursor-chat");
+  const rect = viewport().getBoundingClientRect();
+  form.style.left = Math.max(8, lastClientX - rect.left + 12) + "px";
+  form.style.top = Math.max(8, lastClientY - rect.top - 36) + "px";
+}
+
+function openCursorChat(): void {
+  const form = $("#cursor-chat");
+  form.hidden = false;
+  placeChatBox();
+  const input = $("#cursor-chat-input") as HTMLInputElement;
+  input.value = "";
+  input.focus();
+}
+
+function sendCursorChat(text: string): void {
+  const clean = clampChat(text).trim();
+  if (!clean) return;
+  const pt = lastPointer || { x: 0, y: 0 };
+  sendSel(true);
+  if (live) send({ t: "chat", text: clean, x: pt.x, y: pt.y });
+  else {
+    selfChat = { sid: SID, name: selfName, color: selfColor, text: clean, x: pt.x, y: pt.y, until: Date.now() + 5000 };
+    render();
+  }
+}
+
+function sendReact(emoji: string): void {
+  if (!isReactEmoji(emoji)) return;
+  const pt = lastPointer || { x: 0, y: 0 };
+  sendSel(true);
+  if (live) send({ t: "react", emoji, x: pt.x, y: pt.y });
+  else reacts.push({ id: SID + ":" + Date.now(), sid: SID, emoji, x: pt.x, y: pt.y, until: Date.now() + 2400 });
+  $("#react-pop").hidden = true;
   render();
 }
 
@@ -273,6 +452,10 @@ function paintRole(): void {
   banner.textContent = role === "comment" ? "Commenting" : role === "view" ? "Viewing" : "";
   document.body.dataset.role = role;
   ($("#title") as HTMLInputElement).readOnly = !canEdit();
+  const viewOnly = $("#timer-view-only");
+  if (viewOnly) viewOnly.hidden = canEdit();
+  const editControls = $("#timer-edit-controls");
+  if (editControls) editControls.hidden = !canEdit();
 }
 
 function paintAvatars(): void {
@@ -281,12 +464,17 @@ function paintAvatars(): void {
   root.innerHTML = "";
   const people = [{ sid: SID, name: selfName, color: selfColor }, ...remotes];
   for (const person of people) {
-    const el = document.createElement("div");
+    const el = document.createElement("button");
+    el.type = "button";
     el.className = "avatar";
     el.style.background = person.color;
-    el.title = person.name;
+    el.title = person.sid === SID ? person.name : "Follow " + person.name;
     el.dataset.sid = person.sid;
+    el.setAttribute("aria-label", person.sid === SID ? person.name : "Follow " + person.name);
     el.textContent = (person.name.trim()[0] || "?").toUpperCase();
+    el.addEventListener("click", () => {
+      if (person.sid !== SID) follow?.follow(person.sid);
+    });
     root.append(el);
   }
 }
@@ -409,6 +597,9 @@ function render(): void {
   paintSelectionBar();
   paintAvatars();
   paintRole();
+  paintFollowBanner();
+  paintParticipants();
+  paintTimer();
   const overlay = $("#presence-overlay");
   if (overlay) {
     renderPresence({
@@ -421,6 +612,9 @@ function render(): void {
       lasers,
       threads,
       selfSid: SID,
+      chats,
+      reacts,
+      selfChat,
     });
   }
   if (editingId) {
@@ -450,6 +644,8 @@ function api() {
     role: () => role,
     threads: () => threads.map((item) => ({ ...item })),
     lastReject: () => lastReject,
+    follow: () => follow?.followingSid || null,
+    timer: () => ({ ...timer, remainingMs: liveRemainingMs(timer, Date.now()) }),
     setTool,
     zoomToFit,
     zoomToSelection,
@@ -570,6 +766,7 @@ function onPointerDown(event: PointerEvent): void {
     return;
   }
   if (event.button === 1 || tool === "hand" || spaceDown || (phone() && tool === "select" && pointers.size === 0 && event.pointerType === "touch" && !hitObject(board, worldPoint(event)))) {
+    follow?.onLocalNavigate();
     drag = { kind: "pan", x: event.clientX, y: event.clientY, cx: camera.x, cy: camera.y };
     viewport().setPointerCapture(event.pointerId);
     return;
@@ -672,6 +869,7 @@ function onPointerDown(event: PointerEvent): void {
   selection = [];
   sendSel(true);
   if (phone()) {
+    follow?.onLocalNavigate();
     drag = { kind: "pan", x: event.clientX, y: event.clientY, cx: camera.x, cy: camera.y };
     viewport().setPointerCapture(event.pointerId);
   }
@@ -691,12 +889,17 @@ function sendLaser(point: Point, active: boolean): void {
 
 function onPointerMove(event: PointerEvent): void {
   lastPointer = worldPoint(event);
+  lastClientX = event.clientX;
+  lastClientY = event.clientY;
   sendSel();
   if (pointers.has(event.pointerId)) pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
   if (pinch && pointers.size === 2) {
     const pts = [...pointers.values()];
     const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-    if (pinch.dist > 0) zoomAt(pinch.cx, pinch.cy, pinch.zoom * (dist / pinch.dist));
+    if (pinch.dist > 0) {
+      follow?.onLocalNavigate();
+      zoomAt(pinch.cx, pinch.cy, pinch.zoom * (dist / pinch.dist));
+    }
     return;
   }
   if (tool === "laser" && laserDown && lastPointer) {
@@ -705,6 +908,7 @@ function onPointerMove(event: PointerEvent): void {
   }
   if (!drag) return;
   if (drag.kind === "pan") {
+    follow?.onLocalNavigate();
     camera.x = drag.cx + (event.clientX - drag.x);
     camera.y = drag.cy + (event.clientY - drag.y);
     render();
@@ -802,6 +1006,7 @@ function onPointerUp(event: PointerEvent): void {
       persist();
     }
     drag = null;
+    sendSel(true);
     render();
   }
   if (editingId) {
@@ -836,6 +1041,8 @@ function bindViewport(): void {
   });
   view.addEventListener("pointermove", (event) => {
     lastPointer = worldPoint(event);
+    lastClientX = event.clientX;
+    lastClientY = event.clientY;
     sendSel();
   });
 }
@@ -899,6 +1106,9 @@ function bindUi(): void {
       else if (kind === "open") ($("#file-board") as HTMLInputElement).click();
       else if (kind === "image") ($("#file-image") as HTMLInputElement).click();
       else if (kind === "comments") openComments();
+      else if (kind === "people") openParticipants();
+      else if (kind === "timer") $("#timer-btn").click();
+      else if (kind === "react") $("#react-btn").click();
       else if (kind === "share") void openShare();
       else setTool(kind as Tool);
     });
@@ -1042,6 +1252,79 @@ function bindUi(): void {
   $("#comments-close").addEventListener("click", () => {
     $("#comments").hidden = true;
   });
+  $("#people-btn").addEventListener("click", () => {
+    const panel = $("#participants");
+    panel.hidden = !panel.hidden;
+    if (!panel.hidden) paintParticipants();
+  });
+  $("#participants-close").addEventListener("click", () => {
+    $("#participants").hidden = true;
+  });
+  $("#follow-stop").addEventListener("click", () => follow?.stop(true));
+  $("#spotlight-btn").addEventListener("click", () => follow?.bringEveryone());
+  $("#timer-btn").addEventListener("click", () => {
+    const pop = $("#timer-pop");
+    pop.hidden = !pop.hidden;
+    const rect = $("#timer-btn").getBoundingClientRect();
+    pop.style.top = rect.bottom + 4 + "px";
+    pop.style.left = Math.max(8, rect.left) + "px";
+    pop.style.right = "auto";
+    paintTimer();
+  });
+  document.querySelectorAll<HTMLButtonElement>("[data-timer-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!canEdit()) return;
+      const seconds = Number(btn.dataset.timerPreset) || 60;
+      ($("#timer-seconds") as HTMLInputElement).value = String(seconds);
+      send({ t: "timer:start", seconds });
+    });
+  });
+  $("#timer-start").addEventListener("click", () => {
+    if (!canEdit()) return;
+    const seconds = Math.max(1, Number(($("#timer-seconds") as HTMLInputElement).value) || 60);
+    send({ t: "timer:start", seconds });
+  });
+  $("#timer-pause").addEventListener("click", () => {
+    if (!canEdit()) return;
+    if (timer.running) send({ t: "timer:pause" });
+    else {
+      const left = liveRemainingMs(timer, Date.now());
+      const seconds = left > 0 ? left / 1000 : Math.max(1, Number(($("#timer-seconds") as HTMLInputElement).value) || 60);
+      send({ t: "timer:start", seconds });
+    }
+  });
+  $("#timer-add").addEventListener("click", () => {
+    if (!canEdit()) return;
+    send({ t: "timer:add", seconds: 60 });
+  });
+  $("#timer-reset").addEventListener("click", () => {
+    if (!canEdit()) return;
+    send({ t: "timer:reset" });
+  });
+  $("#react-btn").addEventListener("click", () => {
+    const pop = $("#react-pop");
+    pop.hidden = !pop.hidden;
+    const rect = $("#react-btn").getBoundingClientRect();
+    pop.style.top = rect.bottom + 4 + "px";
+    pop.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - 240)) + "px";
+    pop.style.right = "auto";
+  });
+  document.querySelectorAll<HTMLButtonElement>("[data-react]").forEach((btn) => {
+    btn.addEventListener("click", () => sendReact(btn.dataset.react || ""));
+  });
+  $("#cursor-chat").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const input = $("#cursor-chat-input") as HTMLInputElement;
+    sendCursorChat(input.value);
+    input.value = "";
+    $("#cursor-chat").hidden = true;
+  });
+  ($("#cursor-chat-input") as HTMLInputElement).addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      $("#cursor-chat").hidden = true;
+      viewport().focus();
+    }
+  });
   $("#comment-form").addEventListener("submit", (event) => {
     event.preventDefault();
     if (!canComment()) return;
@@ -1112,6 +1395,11 @@ function bindUi(): void {
       return;
     }
     if (typing) return;
+    if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      openCursorChat();
+      return;
+    }
     if ((event.key === "Delete" || event.key === "Backspace") && canEdit()) {
       if (!selection.length) return;
       commit();
@@ -1167,6 +1455,7 @@ function connectLive(id: string): void {
       selfColor = self?.color || selfColor;
       threads = ((msg.threads as unknown[]) || []).map((item) => sanitizeBoardThread(item)).filter((item): item is BoardThread => !!item);
       remotes = ((msg.presence as PeerPresence[]) || []).filter((person) => person.sid && person.sid !== SID);
+      timer = parseTimer(msg.timer);
       liveReady = true;
       if (!canEdit()) setTool("select");
       render();
@@ -1198,7 +1487,10 @@ function connectLive(id: string): void {
         tool: String(msg.tool || "select"),
         selection: Array.isArray(msg.selection) ? (msg.selection as string[]) : [],
         editing: typeof msg.editing === "string" ? msg.editing : null,
+        role: typeof msg.role === "string" ? msg.role : "edit",
+        follow: typeof msg.follow === "string" ? msg.follow : null,
       });
+      follow?.onPeerView(sid, (msg.view as Camera) || { x: 80, y: 80, zoom: 1 });
       render();
     } else if (msg.t === "preview") {
       const sid = String(msg.sid || "");
@@ -1225,6 +1517,53 @@ function connectLive(id: string): void {
       remotes = remotes.filter((person) => person.sid !== msg.sid);
       previews = previews.filter((item) => item.sid !== msg.sid);
       lasers = lasers.filter((item) => item.sid !== msg.sid);
+      chats = chats.filter((item) => item.sid !== msg.sid);
+      follow?.onPeerGone(String(msg.sid || ""));
+      render();
+    } else if (msg.t === "follow") {
+      const sid = String(msg.sid || "");
+      const target = typeof msg.follow === "string" ? msg.follow : null;
+      if (sid === SID) selfFollow = target;
+      remotes = remotes.map((person) => (person.sid === sid ? { ...person, follow: target } : person));
+      render();
+    } else if (msg.t === "spotlight") {
+      follow?.onSpotlight({
+        sid: String(msg.sid || ""),
+        name: String(msg.name || ""),
+        view: (msg.view as Camera) || { x: 80, y: 80, zoom: 1 },
+        frame: typeof msg.frame === "string" ? msg.frame : undefined,
+      });
+    } else if (msg.t === "timer") {
+      timer = parseTimer(msg);
+      paintTimer();
+      render();
+    } else if (msg.t === "chat") {
+      const sid = String(msg.sid || "");
+      const text = clampChat(String(msg.text || "")).trim();
+      if (!text) return;
+      chats = chats.filter((item) => item.sid !== sid);
+      chats.push({
+        sid,
+        name: String(msg.name || "Guest"),
+        color: String(msg.color || "#1a73e8"),
+        text,
+        x: Number(msg.x) || 0,
+        y: Number(msg.y) || 0,
+        until: Date.now() + 5000,
+      });
+      if (sid === SID) selfChat = chats[chats.length - 1]!;
+      render();
+    } else if (msg.t === "react") {
+      const emoji = String(msg.emoji || "");
+      if (!isReactEmoji(emoji)) return;
+      reacts.push({
+        id: String(msg.sid || "") + ":" + Date.now() + ":" + Math.random().toString(16).slice(2),
+        sid: String(msg.sid || ""),
+        emoji,
+        x: Number(msg.x) || 0,
+        y: Number(msg.y) || 0,
+        until: Date.now() + 2400,
+      });
       render();
     } else if (msg.t === "thread") {
       const thread = sanitizeBoardThread(msg.thread);
@@ -1248,9 +1587,33 @@ function boot(): void {
   const id = roomId();
   const p2p = (window as unknown as { __FELARUMI_P2P__?: boolean }).__FELARUMI_P2P__;
   if (!(p2p && id)) loadLocal();
+  follow = new FollowSession({
+    selfSid: () => SID,
+    camera: () => ({ ...camera }),
+    applyView: applyRemoteView,
+    jumpFrame: (frameId) => {
+      const frame = findObject(board, frameId);
+      if (!frame) return;
+      const { w, h } = viewSize();
+      camera = fitCamera(frame, w, h);
+    },
+    send,
+    peer: (sid) => {
+      const person = peerOf(sid);
+      return person ? { sid: person.sid, name: person.name, view: person.view } : undefined;
+    },
+    nameOf,
+    canSpotlight: () => canEdit() && live,
+    selectedFrame: () => {
+      const first = selection[0] ? findObject(board, selection[0]) : undefined;
+      return first?.type === "frame" ? first.id : undefined;
+    },
+    paint: () => render(),
+  });
   bindViewport();
   bindUi();
   setTool("select");
+  startTimerLoop();
   if (p2p && id) connectLive(id);
   render();
 }

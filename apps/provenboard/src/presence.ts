@@ -4,6 +4,7 @@ import { clientFromWorld } from "./render.ts";
 import { type Board, type Camera, type Point, findObject } from "./model.ts";
 import { pinWorld } from "./sync.ts";
 import type { BoardThread } from "./model.ts";
+import type { ChatBubble, FloatReact } from "./workshop.ts";
 
 export interface PeerPresence {
   sid: string;
@@ -15,6 +16,8 @@ export interface PeerPresence {
   tool: string;
   selection: string[];
   editing: string | null;
+  role?: string;
+  follow?: string | null;
 }
 
 export interface PeerPreview {
@@ -54,6 +57,9 @@ export function renderPresence(opts: {
   lasers: LaserTrail[];
   threads: BoardThread[];
   selfSid: string;
+  chats?: ChatBubble[];
+  reacts?: FloatReact[];
+  selfChat?: ChatBubble | null;
 }): void {
   const { overlay, viewport, camera, board, peers, previews, lasers, threads } = opts;
   overlay.replaceChildren();
@@ -156,6 +162,34 @@ export function renderPresence(opts: {
     pin.title = thread.name + ": " + thread.text;
     pin.textContent = "💬";
     overlay.append(pin);
+  }
+
+  const chats = [...(opts.chats || [])];
+  if (opts.selfChat && opts.selfChat.until > now) chats.push(opts.selfChat);
+  for (const chat of chats) {
+    if (chat.until <= now) continue;
+    const screen = clientFromWorld(viewport, camera, { x: chat.x, y: chat.y });
+    const bubble = document.createElement("div");
+    bubble.className = "cursor-chat";
+    bubble.dataset.sid = chat.sid;
+    bubble.style.left = screen.x - viewport.getBoundingClientRect().left + 14 + "px";
+    bubble.style.top = screen.y - viewport.getBoundingClientRect().top - 28 + "px";
+    bubble.style.borderColor = chat.color;
+    bubble.textContent = chat.text;
+    overlay.append(bubble);
+  }
+
+  for (const react of opts.reacts || []) {
+    if (react.until <= now) continue;
+    const screen = clientFromWorld(viewport, camera, { x: react.x, y: react.y });
+    const el = document.createElement("div");
+    el.className = "float-react";
+    el.dataset.sid = react.sid;
+    el.dataset.emoji = react.emoji;
+    el.style.left = screen.x - viewport.getBoundingClientRect().left + "px";
+    el.style.top = screen.y - viewport.getBoundingClientRect().top + "px";
+    el.textContent = react.emoji;
+    overlay.append(el);
   }
 }
 

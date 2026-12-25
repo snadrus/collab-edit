@@ -135,5 +135,12 @@ describe("role links", () => {
     assert.equal(permitsBoardRole("view", "comment:add"), false);
     assert.equal(permitsBoardRole("view", "sel"), true);
     assert.equal(permitsBoardRole("view", "laser"), true);
+    assert.equal(permitsBoardRole("edit", "follow"), true);
+    assert.equal(permitsBoardRole("comment", "chat"), true);
+    assert.equal(permitsBoardRole("view", "react"), true);
+    assert.equal(permitsBoardRole("edit", "spotlight"), true);
+    assert.equal(permitsBoardRole("comment", "spotlight"), false);
+    assert.equal(permitsBoardRole("view", "timer:start"), false);
+    assert.equal(permitsBoardRole("edit", "timer:pause"), true);
   });
 });
