@@ -15,6 +15,7 @@ import {
   type ShareTokens,
   ensureTokens,
   normalizeRole,
+  BOARD_REACT_EMOJIS,
   permitsBoardRole,
   rejectReason,
   roleForToken,
@@ -37,7 +38,57 @@ export interface BoardConn {
   tool: string;
   selection: string[];
   editing: string | null;
+  follow: string | null;
+  lastReactAt: number;
   owner?: boolean;
+}
+
+export interface BoardTimerState {
+  running: boolean;
+  endsAt: number | null;
+  remainingMs: number;
+  startedBy: string | null;
+  durationMs: number;
+}
+
+export interface BoardTimerSnapshot {
+  running: boolean;
+  endsAt: number | null;
+  remainingMs: number;
+  startedBy: string | null;
+}
+
+const REACT_GAP_MS = 400;
+const CHAT_MAX = 80;
+const TIMER_MAX_SECONDS = 24 * 60 * 60;
+
+export function emptyTimer(): BoardTimerState {
+  return { running: false, endsAt: null, remainingMs: 0, startedBy: null, durationMs: 0 };
+}
+
+/** Remaining milliseconds from the hub clock. Late joiners use this same calculation. */
+export function timerRemainingMs(timer: BoardTimerState, now: number): number {
+  if (timer.running && typeof timer.endsAt === "number") return Math.max(0, timer.endsAt - now);
+  return Math.max(0, timer.remainingMs);
+}
+
+export function snapshotTimer(timer: BoardTimerState, now: number): BoardTimerSnapshot {
+  const remainingMs = timerRemainingMs(timer, now);
+  return {
+    running: timer.running && remainingMs > 0,
+    endsAt: timer.running && remainingMs > 0 ? timer.endsAt : null,
+    remainingMs,
+    startedBy: timer.startedBy,
+  };
+}
+
+function clampSeconds(value: unknown): number {
+  const n = typeof value === "number" && Number.isFinite(value) ? value : 0;
+  return Math.min(TIMER_MAX_SECONDS, Math.max(0, n));
+}
+
+function isReactEmoji(value: unknown): value is (typeof BOARD_REACT_EMOJIS)[number] {
+  return typeof value === "string" && (BOARD_REACT_EMOJIS as readonly string[]).includes(value);
 }
 
 export interface BoardRecord {
@@ -80,6 +131,7 @@ export class BoardSession {
   tokens: ShareTokens;
   access: Role = "edit";
   conns: BoardConn[] = [];
+  timer: BoardTimerState = emptyTimer();
   save: ((record: BoardRecord) => void) | null = null;
 
   constructor(id: string, record?: BoardRecord | null) {
@@ -126,17 +178,25 @@ export class BoardSession {
       tool: "select",
       selection: [],
       editing: null,
+      follow: null,
+      lastReactAt: 0,
       ...(owner ? { owner: true } : {}),
     };
     this.conns.push(conn);
     this.pushInit(conn);
     this.send(conn, { t: "access", role: conn.role });
-    this.broadcast({ t: "join", sid, name, color: conn.color, x: conn.x, y: conn.y, view: conn.view, tool: conn.tool, selection: conn.selection, editing: conn.editing }, conn);
+    this.broadcast(this.presenceOf(conn, "join"), conn);
     return conn;
   }
 
   disconnect(conn: BoardConn): void {
     this.conns = this.conns.filter((item) => item !== conn);
+    for (const other of this.conns) {
+      if (other.follow === conn.sid) {
+        other.follow = null;
+        this.broadcast({ t: "follow", sid: other.sid, follow: null, name: other.name }, null);
+      }
+    }
     this.broadcast({ t: "bye", sid: conn.sid }, null);
   }
 
@@ -154,10 +214,15 @@ export class BoardSession {
     else if (t === "name" && typeof msg.name === "string" && msg.name.trim()) {
       conn.name = msg.name.trim().slice(0, 40);
       this.broadcast(this.presenceOf(conn, "join"), conn);
-    } else if (BOARD_OPS.has(t)) this.onBoardOp(conn, msg);
+    } else if (t === "follow") this.onFollow(conn, msg);
+    else if (t === "chat") this.onChat(conn, msg);
+    else if (t === "react") this.onFloatReact(conn, msg);
+    else if (t === "spotlight") this.onSpotlight(conn, msg);
+    else if (t === "timer:start" || t === "timer:pause" || t === "timer:add" || t === "timer:reset") this.onTimer(conn, t, msg);
+    else if (BOARD_OPS.has(t)) this.onBoardOp(conn, msg);
     else if (t === "comment:add" || t === "thread") this.onCommentAdd(conn, msg);
     else if (t === "comment:reply" || t === "reply") this.onReply(conn, msg);
-    else if (t === "comment:react" || t === "react") this.onReact(conn, msg);
+    else if (t === "comment:react") this.onCommentReact(conn, msg);
     else if (t === "comment:assign" || t === "assign") this.onAssign(conn, msg);
     else if (t === "comment:resolve" || t === "resolve") this.onResolve(conn, msg);
   }
@@ -188,6 +253,88 @@ export class BoardSession {
       { t: "laser", sid: conn.sid, name: conn.name, color: conn.color, x: finite(msg.x, 0), y: finite(msg.y, 0), active: msg.active === true },
       conn,
     );
+  }
+
+  onFollow(conn: BoardConn, msg: Record<string, unknown>): void {
+    const raw = msg.sid;
+    let follow: string | null = null;
+    if (typeof raw === "string" && raw && raw !== conn.sid) {
+      follow = this.conns.some((item) => item.sid === raw) ? raw : null;
+    }
+    conn.follow = follow;
+    this.broadcast({ t: "follow", sid: conn.sid, follow, name: conn.name }, null);
+  }
+
+  onChat(conn: BoardConn, msg: Record<string, unknown>): void {
+    const text = clip(msg.text, CHAT_MAX);
+    if (!text) return;
+    this.broadcast(
+      { t: "chat", sid: conn.sid, name: conn.name, color: conn.color, text, x: finite(msg.x, conn.x), y: finite(msg.y, conn.y) },
+      null,
+    );
+  }
+
+  onFloatReact(conn: BoardConn, msg: Record<string, unknown>): void {
+    if (!isReactEmoji(msg.emoji)) return;
+    const now = Date.now();
+    if (now - conn.lastReactAt < REACT_GAP_MS) return;
+    conn.lastReactAt = now;
+    this.broadcast(
+      { t: "react", sid: conn.sid, name: conn.name, color: conn.color, emoji: msg.emoji, x: finite(msg.x, conn.x), y: finite(msg.y, conn.y) },
+      null,
+    );
+  }
+
+  onSpotlight(conn: BoardConn, msg: Record<string, unknown>): void {
+    const view = msg.view && typeof msg.view === "object" ? (msg.view as Record<string, unknown>) : {};
+    const next = {
+      x: finite(view.x, conn.view.x),
+      y: finite(view.y, conn.view.y),
+      zoom: Math.min(4, Math.max(0.1, finite(view.zoom, conn.view.zoom))),
+    };
+    const frame = clip(msg.frame, 80);
+    this.broadcast(
+      { t: "spotlight", sid: conn.sid, name: conn.name, view: next, ...(frame ? { frame } : {}) },
+      conn,
+    );
+  }
+
+  onTimer(conn: BoardConn, t: string, msg: Record<string, unknown>): void {
+    const now = Date.now();
+    if (t === "timer:start") {
+      const seconds = clampSeconds(msg.seconds);
+      const remainingMs = Math.round(seconds * 1000);
+      this.timer = {
+        running: remainingMs > 0,
+        endsAt: remainingMs > 0 ? now + remainingMs : null,
+        remainingMs,
+        startedBy: conn.sid,
+        durationMs: remainingMs,
+      };
+    } else if (t === "timer:pause") {
+      const remainingMs = timerRemainingMs(this.timer, now);
+      this.timer = { ...this.timer, running: false, endsAt: null, remainingMs };
+    } else if (t === "timer:add") {
+      const addMs = Math.round(clampSeconds(msg.seconds) * 1000);
+      const remainingMs = timerRemainingMs(this.timer, now) + addMs;
+      this.timer = {
+        ...this.timer,
+        remainingMs,
+        durationMs: this.timer.durationMs + addMs,
+        endsAt: this.timer.running ? now + remainingMs : null,
+        running: this.timer.running && remainingMs > 0,
+      };
+    } else if (t === "timer:reset") {
+      const remainingMs = this.timer.durationMs;
+      this.timer = {
+        running: false,
+        endsAt: null,
+        remainingMs,
+        startedBy: this.timer.startedBy,
+        durationMs: this.timer.durationMs,
+      };
+    }
+    this.broadcast({ t: "timer", ...snapshotTimer(this.timer, Date.now()) }, null);
   }
 
   onBoardOp(conn: BoardConn, msg: Record<string, unknown>): void {
@@ -275,7 +422,7 @@ export class BoardSession {
     this.publishThread(thread);
   }
 
-  onReact(conn: BoardConn, msg: Record<string, unknown>): void {
+  onCommentReact(conn: BoardConn, msg: Record<string, unknown>): void {
     const id = validId(msg.id);
     const thread = id ? this.threads.find((item) => item.id === id) : undefined;
     const emoji = typeof msg.emoji === "string" ? msg.emoji : "";
@@ -327,6 +474,8 @@ export class BoardSession {
       tool: conn.tool,
       selection: conn.selection,
       editing: conn.editing,
+      role: conn.role,
+      follow: conn.follow,
     };
   }
 
@@ -348,8 +497,11 @@ export class BoardSession {
         tool: item.tool,
         selection: item.selection,
         editing: item.editing,
+        role: item.role,
+        follow: item.follow,
       })),
       threads: this.threads,
+      timer: snapshotTimer(this.timer, Date.now()),
       ...(conn.owner ? { tokens: this.tokens, access: this.access } : {}),
     });
   }

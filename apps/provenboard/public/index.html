@@ -12,11 +12,21 @@
 <body>
   <div id="app">
     <div id="role-banner" hidden role="status"></div>
+    <div id="follow-banner" hidden role="status">
+      <span id="follow-label"></span>
+      <button type="button" id="follow-stop">Stop</button>
+    </div>
     <header class="topbar" role="banner">
       <a class="mark logo" href="/provenboard/" aria-label="ProvenBoard home"><img src="/treboard.svg" alt=""></a>
       <input id="title" aria-label="Board title" value="Untitled board" maxlength="200" autocomplete="off">
       <span id="status" class="status" role="status">Saved on this device</span>
       <div id="avatars" class="avatars" aria-label="People here"></div>
+      <button type="button" id="people-btn" class="tool-text" aria-haspopup="dialog" aria-controls="participants">People</button>
+      <button type="button" id="timer-btn" class="tool-text" aria-haspopup="true">Timer</button>
+      <span id="timer-display" class="timer-display" hidden>0:00</span>
+      <span id="timer-up" class="timer-up" hidden>Time is up</span>
+      <button type="button" id="react-btn" class="tool-text" aria-haspopup="true" aria-label="Reactions">React</button>
+      <button type="button" id="spotlight-btn" class="tool-text">Bring everyone to me</button>
       <button type="button" id="open-btn" class="tool-text">Open</button>
       <button type="button" id="export-btn" class="tool-text" aria-haspopup="true" aria-expanded="false">Export</button>
       <button type="button" id="comments-btn" class="tool-text" aria-haspopup="dialog">Comments</button>
@@ -33,6 +43,10 @@
       <main id="stage">
         <div id="viewport" data-testid="board-canvas" role="application" aria-label="Infinite canvas" tabindex="0"></div>
         <div id="presence-overlay" aria-hidden="true"></div>
+        <form id="cursor-chat" hidden>
+          <label class="sr-only" for="cursor-chat-input">Cursor chat</label>
+          <input id="cursor-chat-input" maxlength="80" autocomplete="off" aria-label="Cursor chat">
+        </form>
         <div id="sel-toolbar" hidden role="toolbar" aria-label="Selection">
           <label>Color <input id="sel-color" type="color" value="#fde293" aria-label="Color"></label>
           <label>Size <input id="sel-size" type="number" min="10" max="72" value="16" aria-label="Text size"></label>
@@ -43,6 +57,13 @@
           <button type="button" id="sel-delete">Delete</button>
         </div>
       </main>
+      <aside id="participants" hidden aria-label="Participants">
+        <div class="panel-head">
+          <h2>Participants</h2>
+          <button type="button" id="participants-close">Close</button>
+        </div>
+        <div id="participants-list"></div>
+      </aside>
     </div>
 
     <div id="toolbar" class="float-toolbar" role="toolbar" aria-label="Board tools">
@@ -103,6 +124,9 @@
     <button type="button" data-more="comment">Comment</button>
     <button type="button" data-more="frames">Frames</button>
     <button type="button" data-more="comments">Comments</button>
+    <button type="button" data-more="people">People</button>
+    <button type="button" data-more="timer">Timer</button>
+    <button type="button" data-more="react">React</button>
     <button type="button" data-more="share">Share</button>
     <button type="button" data-more="export">Export</button>
     <button type="button" data-more="open">Open</button>
@@ -121,6 +145,29 @@
     <button type="button" data-export="pdf">PDF</button>
     <button type="button" data-export="json">.psboard JSON</button>
     <button type="button" id="export-sheet-close">Close</button>
+  </div>
+
+  <div id="timer-pop" class="menu-pop" hidden>
+    <div class="timer-controls" id="timer-edit-controls">
+      <button type="button" data-timer-preset="60">1 min</button>
+      <button type="button" data-timer-preset="300">5 min</button>
+      <button type="button" data-timer-preset="600">10 min</button>
+      <label>Seconds <input id="timer-seconds" type="number" min="1" max="86400" value="60" aria-label="Custom seconds"></label>
+      <button type="button" id="timer-start">Start</button>
+      <button type="button" id="timer-pause">Pause</button>
+      <button type="button" id="timer-add">+1 min</button>
+      <button type="button" id="timer-reset">Reset</button>
+    </div>
+    <p id="timer-view-only" hidden>Countdown</p>
+  </div>
+
+  <div id="react-pop" class="menu-pop react-pop" hidden>
+    <button type="button" data-react="👍" aria-label="Thumbs up">👍</button>
+    <button type="button" data-react="❤️" aria-label="Heart">❤️</button>
+    <button type="button" data-react="👏" aria-label="Clap">👏</button>
+    <button type="button" data-react="🎉" aria-label="Party">🎉</button>
+    <button type="button" data-react="👀" aria-label="Eyes">👀</button>
+    <button type="button" data-react="❓" aria-label="Question">❓</button>
   </div>
 
   <aside id="comments" hidden role="dialog" aria-modal="true" aria-label="Comments">

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { blankBoard, makeConnector, makeSticky } from "../../apps/provenboard/src/model.ts";
-import { BoardSession } from "../src/board-hub.ts";
+import { BoardSession, snapshotTimer, timerRemainingMs } from "../src/board-hub.ts";
 import { freshTokens, permitsBoardRole } from "../src/roles.ts";
 
 function sock() {
@@ -29,6 +29,27 @@ describe("permitsBoardRole", () => {
     assert.equal(permitsBoardRole("view", "laser"), true);
     assert.equal(permitsBoardRole("view", "comment:add"), false);
     assert.equal(permitsBoardRole("view", "obj:move"), false);
+    assert.equal(permitsBoardRole("view", "follow"), true);
+    assert.equal(permitsBoardRole("comment", "react"), true);
+    assert.equal(permitsBoardRole("view", "chat"), true);
+    assert.equal(permitsBoardRole("comment", "spotlight"), false);
+    assert.equal(permitsBoardRole("view", "timer:reset"), false);
+  });
+});
+
+describe("workshop timer remaining", () => {
+  it("computes late-joiner remaining time from the hub clock", () => {
+    const started = { running: true, endsAt: 10_000, remainingMs: 5_000, startedBy: "a", durationMs: 5_000 };
+    assert.equal(timerRemainingMs(started, 7_000), 3_000);
+    assert.equal(timerRemainingMs(started, 12_000), 0);
+    const paused = { running: false, endsAt: null, remainingMs: 2_500, startedBy: "a", durationMs: 5_000 };
+    assert.equal(timerRemainingMs(paused, 99_000), 2_500);
+    const snap = snapshotTimer(started, 8_250);
+    assert.equal(snap.remainingMs, 1_750);
+    assert.equal(snap.running, true);
+    const done = snapshotTimer(started, 10_500);
+    assert.equal(done.remainingMs, 0);
+    assert.equal(done.running, false);
   });
 });
 
@@ -149,5 +170,67 @@ describe("board hub", () => {
     assert.equal(viewReject.reason, "view only");
     session.handle(owner, { t: "comment:resolve", id: "cmtguest1", resolved: true });
     assert.equal(session.threads[0].resolved, true);
+  });
+
+  it("enforces spotlight and timer as edit-only and allows follow, chat, and react for every role", () => {
+    const tokens = freshTokens();
+    const session = BoardSession.create("board6", { title: "Sketch", rev: 0, board: blankBoard("Sketch"), tokens });
+    const ownerSock = sock();
+    const owner = session.connect(ownerSock, { t: "hello", sid: "owner1", name: "Owner", owner: true });
+    const commentSock = sock();
+    const commenter = session.connect(commentSock, { t: "hello", sid: "c1", name: "Casey", token: tokens.comment });
+    const viewSock = sock();
+    const viewer = session.connect(viewSock, { t: "hello", sid: "v1", name: "Viewer", token: tokens.view });
+
+    session.handle(commenter, { t: "spotlight", view: { x: 10, y: 20, zoom: 1.2 } });
+    assert.equal((commentSock.inbox.find((msg) => (msg as { t: string }).t === "reject") as { reason: string }).reason, "comment only");
+    session.handle(viewer, { t: "spotlight", view: { x: 10, y: 20, zoom: 1.2 } });
+    assert.equal((viewSock.inbox.find((msg) => (msg as { t: string }).t === "reject") as { reason: string }).reason, "view only");
+    session.handle(viewer, { t: "timer:start", seconds: 30 });
+    assert.equal((viewSock.inbox.filter((msg) => (msg as { t: string }).t === "reject").at(-1) as { reason: string }).reason, "view only");
+    session.handle(commenter, { t: "timer:pause" });
+    assert.equal((commentSock.inbox.filter((msg) => (msg as { t: string }).t === "reject").at(-1) as { reason: string }).reason, "comment only");
+
+    session.handle(viewer, { t: "follow", sid: "owner1" });
+    session.handle(commenter, { t: "chat", text: "hello from comment" });
+    session.handle(viewer, { t: "react", emoji: "🎉" });
+    assert.equal(session.conns.find((item) => item.sid === "v1")?.follow, "owner1");
+    assert.equal(ownerSock.inbox.some((msg) => (msg as { t: string; text?: string }).t === "chat" && (msg as { text?: string }).text === "hello from comment"), true);
+    assert.equal(ownerSock.inbox.some((msg) => (msg as { t: string; emoji?: string }).t === "react" && (msg as { emoji?: string }).emoji === "🎉"), true);
+
+    session.handle(owner, { t: "spotlight", view: { x: 40, y: 50, zoom: 1.5 } });
+    assert.equal(viewSock.inbox.some((msg) => (msg as { t: string }).t === "spotlight"), true);
+    session.handle(owner, { t: "timer:start", seconds: 12 });
+    assert.equal(session.timer.running, true);
+    const lateSock = sock();
+    session.connect(lateSock, { t: "hello", sid: "late1", name: "Late", token: tokens.view });
+    const init = lateSock.inbox.find((msg) => (msg as { t: string }).t === "init") as { timer: { remainingMs: number; running: boolean } };
+    assert.equal(init.timer.running, true);
+    assert.equal(init.timer.remainingMs <= 12_000, true);
+    assert.equal(init.timer.remainingMs > 10_000, true);
+  });
+
+  it("clamps chat to 80 characters, rate-limits react, and never stores workshop state on the board", () => {
+    const session = BoardSession.create("board7", { title: "Sketch", rev: 0, board: blankBoard("Sketch"), tokens: freshTokens() });
+    const ownerSock = sock();
+    const owner = session.connect(ownerSock, { t: "hello", sid: "owner1", name: "Owner", owner: true });
+    const guestSock = sock();
+    const guest = session.connect(guestSock, { t: "hello", sid: "g1", name: "Guest", token: session.tokens.edit });
+    const long = "x".repeat(120);
+    session.handle(guest, { t: "chat", text: long });
+    const chat = ownerSock.inbox.find((msg) => (msg as { t: string }).t === "chat") as { text: string };
+    assert.equal(chat.text.length, 80);
+    session.handle(guest, { t: "react", emoji: "👍" });
+    session.handle(guest, { t: "react", emoji: "❤️" });
+    const reacts = ownerSock.inbox.filter((msg) => (msg as { t: string }).t === "react");
+    assert.equal(reacts.length, 1);
+    session.handle(owner, { t: "timer:start", seconds: 9 });
+    session.handle(owner, { t: "follow", sid: "g1" });
+    const saved = session.guestRecord();
+    const raw = JSON.stringify(saved);
+    assert.equal(raw.includes("timer"), false);
+    assert.equal(raw.includes("hello"), false);
+    assert.equal(session.board.objects.length, 0);
+    assert.equal("timer" in saved, false);
   });
 });
