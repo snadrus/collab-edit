@@ -72,6 +72,22 @@ import {
 } from "./workshop.ts";
 import { hostBase, routePath, shareLink } from "../../../p2p/src/host-base.ts";
 import { appendRoleShareRows, joinRoomFragment, liveShareLink, roleTokenFromHash, splitRoomFragment } from "../../../p2p/src/roles.ts";
+import {
+  FREEZE_COST,
+  FREEZE_PURPOSE,
+  NO_HOST_NOTICE,
+  UPLOAD_FIRST_NOTE,
+  addFreeze,
+  freezeBoard,
+  methodLabel,
+  resolveBoardHost,
+  signerFromPrivateKey,
+  type BoardHostBridge,
+  type BoardSigner,
+} from "./sign.ts";
+import { snapshotBoard } from "./freeze.ts";
+import { latestFreezeStatus, verifyBoardFreezes, type FreezeStatus } from "./verify.ts";
+import { type Hex } from "viem";
 
 const STORE_KEY = "board:local";
 const SID = sessionStorage.getItem("provenboard-sid") || crypto.randomUUID().replace(/-/g, "").slice(0, 16);
@@ -120,6 +136,11 @@ let lastClientX = 0;
 let lastClientY = 0;
 let selfFollow: string | null = null;
 let votePanelOpen = false;
+let freezePanelOpen = false;
+let freezeStatus: FreezeStatus | "" = "";
+let walletCalls = 0;
+let passkeyCalls = 0;
+let lastObjectClick: { id: string; at: number } | null = null;
 
 type Drag =
   | { kind: "pan"; x: number; y: number; cx: number; cy: number }
@@ -148,7 +169,9 @@ function announce(text: string): void {
 }
 
 function canEdit(): boolean {
-  return role === "edit";
+  if (role !== "edit") return false;
+  if (board.lockedByOwner && !owner) return false;
+  return true;
 }
 
 function canComment(): boolean {
@@ -473,6 +496,11 @@ function paintRole(): void {
   banner.textContent = role === "comment" ? "Commenting" : role === "view" ? "Viewing" : "";
   document.body.dataset.role = role;
   ($("#title") as HTMLInputElement).readOnly = !canEdit();
+  if (board.lockedByOwner && !owner) {
+    const banner = $("#role-banner");
+    banner.hidden = false;
+    banner.textContent = role === "edit" ? "Board locked" : banner.textContent;
+  }
   const viewOnly = $("#timer-view-only");
   if (viewOnly) viewOnly.hidden = canEdit();
   const editControls = $("#timer-edit-controls");
@@ -623,6 +651,7 @@ function render(): void {
   paintParticipants();
   paintTimer();
   paintVotePanel();
+  void paintFreeze();
   const overlay = $("#presence-overlay");
   if (overlay) {
     renderPresence({
@@ -679,6 +708,12 @@ function api() {
     zoomToSelection,
     forceOp: (msg: Record<string, unknown>) => send(msg),
     exportJson: () => serializeBoard({ ...board, camera }),
+    freezeStatus: () => freezeStatus,
+    locked: () => board.lockedByOwner === true,
+    canEdit: () => canEdit(),
+    owner: () => owner,
+    walletCalls: () => walletCalls,
+    passkeyCalls: () => passkeyCalls,
   };
 }
 
@@ -797,6 +832,224 @@ function paintVotePanel(): void {
   }
 }
 
+function purposeText(): string {
+  const input = $("#freeze-purpose-input") as HTMLInputElement | null;
+  return (input?.value || "").trim() || FREEZE_PURPOSE;
+}
+
+function freezeHost(): BoardHostBridge | null {
+  return resolveBoardHost();
+}
+
+function openFreeze(): void {
+  if (role !== "edit") {
+    setStatus("You cannot freeze this board");
+    return;
+  }
+  $("#freeze-cost").textContent = FREEZE_COST;
+  $("#freeze-upload").textContent = UPLOAD_FIRST_NOTE;
+  const host = freezeHost();
+  const missingHost = !host?.ensureBoardPieceCid;
+  $("#freeze-host-notice").hidden = !missingHost;
+  $("#freeze-host-notice").textContent = NO_HOST_NOTICE;
+  $("#freeze-dialog").hidden = false;
+}
+
+async function walletSigner(): Promise<BoardSigner> {
+  const injected = (window as unknown as { __boardWalletSigner?: BoardSigner }).__boardWalletSigner;
+  if (injected) return injected;
+  const key = (window as unknown as { __boardWalletKey?: Hex }).__boardWalletKey;
+  if (key) return signerFromPrivateKey(key, "wallet", displayName());
+  const eth = (window as unknown as { ethereum?: { request: (args: { method: string; params?: unknown[] }) => Promise<unknown> } }).ethereum;
+  if (!eth) throw new Error("Connect a wallet to sign.");
+  walletCalls += 1;
+  const accounts = (await eth.request({ method: "eth_requestAccounts" })) as string[];
+  const address = accounts?.[0];
+  if (!address) throw new Error("The wallet returned no account.");
+  return {
+    method: "wallet",
+    address,
+    name: displayName(),
+    async sign(message: string) {
+      walletCalls += 1;
+      const hex = "0x" + [...new TextEncoder().encode(message)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      return String(await eth.request({ method: "personal_sign", params: [hex, address] }));
+    },
+  };
+}
+
+async function passkeySigner(): Promise<BoardSigner> {
+  const injected = (window as unknown as { __boardPasskeySigner?: BoardSigner }).__boardPasskeySigner;
+  if (injected) return injected;
+  const key = (window as unknown as { __boardPasskeyKey?: Hex }).__boardPasskeyKey;
+  if (key) return signerFromPrivateKey(key, "passkey", displayName());
+  const host = freezeHost();
+  if (host?.signPasskeyMessage && host.passkeyAddress) {
+    passkeyCalls += 1;
+    const address = await host.passkeyAddress();
+    if (!address) throw new Error("No passkey signer is available.");
+    return {
+      method: "passkey",
+      address,
+      name: host.passkeyName || displayName(),
+      async sign(message: string) {
+        passkeyCalls += 1;
+        const result = await host.signPasskeyMessage!(message);
+        return typeof result === "string" ? result : result.signature;
+      },
+    };
+  }
+  throw new Error("No passkey signer is available.");
+}
+
+async function finishFreeze(kind: "wallet" | "passkey"): Promise<void> {
+  try {
+    if (role !== "edit") throw new Error("You cannot freeze this board");
+    const host = freezeHost();
+    if (!host?.ensureBoardPieceCid) {
+      $("#freeze-host-notice").hidden = false;
+      setStatus("ProvenStorage upload required");
+      announce(NO_HOST_NOTICE);
+      return;
+    }
+    const signer = kind === "wallet" ? await walletSigner() : await passkeySigner();
+    const stored = await freezeBoard(board, signer, { purpose: purposeText(), name: signer.name || displayName() }, host);
+    $("#freeze-dialog").hidden = true;
+    if (live) send({ t: "freeze:append", freeze: stored });
+    else {
+      addFreeze(board, stored);
+      persist();
+      render();
+    }
+    announce("Frozen with " + methodLabel(stored.method));
+  } catch (err) {
+    const text = err instanceof Error ? err.message : "Could not freeze";
+    setStatus(text);
+    announce(text);
+  }
+}
+
+function restoreFreeze(id: string): void {
+  if (!canEdit()) return;
+  const freeze = (board.freezes || []).find((item) => item.id === id);
+  if (!freeze) return;
+  if (live) send({ t: "freeze:restore", id });
+  else {
+    board = snapshotBoard(board, freeze.snapshot);
+    lww.board = board;
+    persist();
+    render();
+  }
+}
+
+function toggleOwnerLock(): void {
+  if (!owner) return;
+  const locked = board.lockedByOwner !== true;
+  if (live) send({ t: "board:lock", locked });
+  else {
+    if (locked) board.lockedByOwner = true;
+    else delete board.lockedByOwner;
+    persist();
+    render();
+  }
+}
+
+function closeFreezePanel(): void {
+  freezePanelOpen = false;
+  $("#freeze-panel").hidden = true;
+  const sheet = $("#freeze-sheet");
+  if (sheet) sheet.hidden = true;
+}
+
+function openFreezePanel(): void {
+  freezePanelOpen = true;
+  void paintFreeze();
+  if (phone()) {
+    const sheet = $("#freeze-sheet");
+    const panel = $("#freeze-panel");
+    panel.hidden = false;
+    sheet.replaceChildren();
+    sheet.append(panel);
+    sheet.hidden = false;
+    return;
+  }
+  $("#freeze-panel").hidden = false;
+}
+
+async function paintFreeze(): Promise<void> {
+  freezeStatus = await latestFreezeStatus(board);
+  const badge = $("#freeze-badge");
+  if (badge) {
+    badge.hidden = !freezeStatus;
+    badge.textContent = freezeStatus;
+    badge.dataset.status = freezeStatus;
+  }
+  const freezeBtn = $("#freeze-btn");
+  if (freezeBtn) freezeBtn.hidden = role !== "edit";
+  if (!freezePanelOpen) return;
+  const list = $("#freeze-list");
+  if (!list) return;
+  const lockBtn = $("#freeze-lock-btn") as HTMLButtonElement | null;
+  const lockStatus = $("#freeze-lock-status");
+  if (lockStatus) lockStatus.hidden = board.lockedByOwner !== true;
+  if (lockBtn) {
+    lockBtn.hidden = !owner;
+    lockBtn.textContent = board.lockedByOwner ? "Unlock board" : "Lock board";
+  }
+  const rows = await verifyBoardFreezes(board);
+  list.replaceChildren();
+  if (!rows.length) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = "This board has no signed freezes.";
+    list.append(empty);
+    return;
+  }
+  for (const row of [...rows].reverse()) {
+    const card = document.createElement("article");
+    card.className = "freeze-row";
+    card.dataset.freezeId = row.stored.id;
+    card.dataset.status = row.status;
+    const status = document.createElement("div");
+    status.className = "verify-status";
+    status.textContent = row.status;
+    const who = document.createElement("div");
+    who.className = "who";
+    who.textContent = (row.stored.name || row.stored.signer) + " · " + methodLabel(row.stored.method);
+    const addr = document.createElement("div");
+    addr.className = "who";
+    addr.textContent = row.stored.signer;
+    const when = document.createElement("div");
+    when.className = "meta";
+    when.textContent = new Date(row.stored.timestamp).toISOString() + " · " + row.stored.purpose;
+    const cid = document.createElement("div");
+    cid.className = "meta";
+    cid.dataset.pieceCid = row.stored.pieceCid;
+    cid.textContent = row.stored.pieceCid;
+    card.append(status, who, addr, when, cid);
+    if (canEdit() || (role === "edit" && owner)) {
+      const restore = document.createElement("button");
+      restore.type = "button";
+      restore.className = "freeze-restore";
+      restore.textContent = "Restore snapshot";
+      restore.addEventListener("click", () => restoreFreeze(row.stored.id));
+      card.append(restore);
+    }
+    list.append(card);
+  }
+}
+
+function applyBoardMessage(msg: Record<string, unknown>): void {
+  if (msg.board) {
+    board = importBoard(JSON.stringify(msg.board));
+    lww.board = board;
+    lww.rev = Number(msg.rev) || lww.rev;
+  }
+  localRev = Number(msg.rev) || localRev;
+  persist();
+  render();
+}
+
 function sendVoteCast(objId: string, dots: number): void {
   const session = openVote(board);
   if (!session || !canEdit()) return;
@@ -835,11 +1088,35 @@ function startEdit(id: string): void {
   if (!obj || obj.locked) return;
   if (obj.type !== "sticky" && obj.type !== "shape" && obj.type !== "text") return;
   editingId = id;
+  lastObjectClick = null;
   render();
   const el = world.querySelector(`[data-obj-id="${id}"] .obj-text`) as HTMLElement | null;
   if (!el) return;
   el.focus();
-  queueMicrotask(() => el.focus());
+  placeCaretAtEnd(el);
+  queueMicrotask(() => {
+    el.focus();
+    placeCaretAtEnd(el);
+  });
+}
+
+function placeCaretAtEnd(el: HTMLElement): void {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  range.collapse(false);
+  const sel = window.getSelection();
+  sel?.removeAllRanges();
+  sel?.addRange(range);
+}
+
+function noteObjectClick(id: string): void {
+  const now = Date.now();
+  if (lastObjectClick && lastObjectClick.id === id && now - lastObjectClick.at < 450) {
+    lastObjectClick = null;
+    startEdit(id);
+    return;
+  }
+  lastObjectClick = { id, at: now };
 }
 
 async function addImageFile(file: File): Promise<void> {
@@ -1166,10 +1443,14 @@ function onPointerUp(event: PointerEvent): void {
       setTool("select");
     } else if (drag.kind === "move") {
       const point = worldPoint(event);
+      const dx = point.x - drag.x;
+      const dy = point.y - drag.y;
       board = cloneBoard(drag.start);
       lww.board = board;
-      emitOp({ t: "obj:move", ids: drag.ids, dx: point.x - drag.x, dy: point.y - drag.y });
+      emitOp({ t: "obj:move", ids: drag.ids, dx, dy });
       persist();
+      if (Math.hypot(dx, dy) < 4 && drag.ids.length === 1) noteObjectClick(drag.ids[0]);
+      else lastObjectClick = null;
     } else if (drag.kind === "resize") {
       const obj = findObject(board, drag.id);
       if (obj) emitOp({ t: "obj:update", id: obj.id, patch: { x: obj.x, y: obj.y, w: obj.w, h: obj.h } });
@@ -1279,6 +1560,8 @@ function bindUi(): void {
       else if (kind === "comments") openComments();
       else if (kind === "people") openParticipants();
       else if (kind === "vote") $("#vote-btn").click();
+      else if (kind === "freeze") openFreeze();
+      else if (kind === "freeze-history") openFreezePanel();
       else if (kind === "timer") $("#timer-btn").click();
       else if (kind === "react") $("#react-btn").click();
       else if (kind === "share") void openShare();
@@ -1489,6 +1772,15 @@ function bindUi(): void {
   $("#participants-close").addEventListener("click", () => {
     $("#participants").hidden = true;
   });
+  $("#freeze-btn").addEventListener("click", () => openFreeze());
+  $("#freeze-badge").addEventListener("click", () => openFreezePanel());
+  $("#freeze-close").addEventListener("click", () => {
+    $("#freeze-dialog").hidden = true;
+  });
+  $("#freeze-wallet").addEventListener("click", () => void finishFreeze("wallet"));
+  $("#freeze-passkey").addEventListener("click", () => void finishFreeze("passkey"));
+  $("#freeze-panel-close").addEventListener("click", () => closeFreezePanel());
+  $("#freeze-lock-btn").addEventListener("click", () => toggleOwnerLock());
   $("#follow-stop").addEventListener("click", () => follow?.stop(true));
   $("#spotlight-btn").addEventListener("click", () => follow?.bringEveryone());
   $("#timer-btn").addEventListener("click", () => {
@@ -1696,6 +1988,8 @@ function connectLive(id: string): void {
       threads = ((msg.threads as unknown[]) || []).map((item) => sanitizeBoardThread(item)).filter((item): item is BoardThread => !!item);
       remotes = ((msg.presence as PeerPresence[]) || []).filter((person) => person.sid && person.sid !== SID);
       timer = parseTimer(msg.timer);
+      if (msg.owner === true) owner = true;
+      if (msg.lockedByOwner === true) board.lockedByOwner = true;
       liveReady = true;
       if (!canEdit()) setTool("select");
       render();
@@ -1709,6 +2003,8 @@ function connectLive(id: string): void {
       localRev = Number(msg.rev) || localRev;
       persist();
       render();
+    } else if (msg.t === "freeze" || msg.t === "freeze:restore" || msg.t === "board:lock") {
+      applyBoardMessage(msg);
     } else if (typeof msg.t === "string" && (msg.t.startsWith("obj:") || msg.t.startsWith("conn:") || msg.t === "text:update" || msg.t === "title")) {
       if (msg.board) {
         board = importBoard(JSON.stringify(msg.board));

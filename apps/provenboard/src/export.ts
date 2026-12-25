@@ -6,11 +6,11 @@ import {
   type Board,
   type BoardObject,
   type ShapeObject,
-  canonicalBoard,
   cloneBoard,
   contentBounds,
   parseBoardFile,
   sanitizeBoard,
+  serializeBoard,
 } from "./model.ts";
 
 export { BOARD_MIME };
@@ -84,7 +84,7 @@ export function exportSvg(board: Board): string {
 export function exportJson(board: Board): string {
   const copy = cloneBoard(sanitizeBoard(board));
   rerouteConnectors(copy);
-  return canonicalBoard(copy);
+  return serializeBoard(copy);
 }
 
 export function importBoard(raw: string): Board {

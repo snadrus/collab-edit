@@ -23,6 +23,8 @@
       <div id="avatars" class="avatars" aria-label="People here"></div>
       <button type="button" id="people-btn" class="tool-text" aria-haspopup="dialog" aria-controls="participants">People</button>
       <button type="button" id="vote-btn" class="tool-text" aria-haspopup="dialog" aria-controls="vote-panel">Vote</button>
+      <button type="button" id="freeze-btn" class="tool-text" aria-haspopup="dialog" aria-controls="freeze-dialog">Freeze</button>
+      <button type="button" id="freeze-badge" class="freeze-badge" hidden aria-haspopup="dialog" aria-controls="freeze-panel"></button>
       <button type="button" id="timer-btn" class="tool-text" aria-haspopup="true">Timer</button>
       <span id="timer-display" class="timer-display" hidden>0:00</span>
       <span id="timer-up" class="timer-up" hidden>Time is up</span>
@@ -66,6 +68,15 @@
         </div>
         <div id="participants-votes" class="vote-remaining" hidden></div>
         <div id="participants-list"></div>
+      </aside>
+      <aside id="freeze-panel" hidden aria-label="Freeze history">
+        <div class="panel-head">
+          <h2>Freeze history</h2>
+          <button type="button" id="freeze-panel-close">Close</button>
+        </div>
+        <p id="freeze-lock-status" class="hint" hidden>Board locked</p>
+        <button type="button" id="freeze-lock-btn" hidden>Lock board</button>
+        <div id="freeze-list"></div>
       </aside>
       <aside id="vote-panel" hidden aria-label="Vote">
         <div class="panel-head">
@@ -149,6 +160,8 @@
     <button type="button" data-more="comments">Comments</button>
     <button type="button" data-more="people">People</button>
     <button type="button" data-more="vote">Vote</button>
+    <button type="button" data-more="freeze">Freeze</button>
+    <button type="button" data-more="freeze-history">Freeze history</button>
     <button type="button" data-more="timer">Timer</button>
     <button type="button" data-more="react">React</button>
     <button type="button" data-more="share">Share</button>
@@ -206,6 +219,22 @@
   </aside>
 
   <div id="comment-sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-label="Comments"></div>
+
+  <div id="freeze-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="freeze-title">
+    <div class="card">
+      <h2 id="freeze-title">Freeze this board</h2>
+      <label for="freeze-purpose-input">Purpose</label>
+      <input id="freeze-purpose-input" maxlength="200" value="Freeze this board design" autocomplete="off">
+      <p id="freeze-upload">This board will be saved to ProvenStorage first so the freeze can record its Filecoin PieceCID before signing.</p>
+      <p id="freeze-host-notice" hidden>Saving to ProvenStorage is required to record a Filecoin PieceCID before signing.</p>
+      <p id="freeze-cost">Free — off-chain signature, no gas or transaction</p>
+      <button type="button" id="freeze-wallet">Sign with Wallet</button>
+      <button type="button" id="freeze-passkey">Sign with Passkey</button>
+      <button type="button" id="freeze-close">Cancel</button>
+    </div>
+  </div>
+
+  <div id="freeze-sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-label="Freeze history"></div>
 
   <div id="share-dialog" hidden role="dialog" aria-modal="true" aria-label="Share">
     <div class="card">
