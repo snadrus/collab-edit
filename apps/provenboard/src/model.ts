@@ -34,6 +34,8 @@ export interface ObjBase extends Box {
   z: number;
   locked?: boolean;
   frameId?: string;
+  /** Per-session ballots. Keys are `"v." + voteSessionId + ":" + voterSid`. Excluded from the freeze hash. */
+  votes?: Record<string, number>;
 }
 
 export interface StickyObject extends ObjBase {
@@ -104,12 +106,25 @@ export interface Camera {
   zoom: number;
 }
 
+export interface VoteSession {
+  id: Id;
+  by: string;
+  budget: number;
+  scope?: Id;
+  state: "open" | "ended";
+  anonymous: boolean;
+  startedAt: number;
+  endedAt?: number;
+}
+
 export interface Board {
   v: 1;
   type: "board";
   title: string;
   objects: BoardObject[];
   camera: Camera;
+  /** Dot-vote rounds. Persisted with the board and excluded from the freeze hash. */
+  voteSessions?: VoteSession[];
 }
 
 export type Id = string;
@@ -299,8 +314,46 @@ export function assignFrameContainment(board: Board, frame: FrameObject): void {
   }
 }
 
-export function makeSticky(x: number, y: number, z: number, text = ""): StickyObject {
-  return { type: "sticky", id: newId("stk"), x, y, w: 180, h: 180, z, text, fill: DEFAULT_FILL, textSize: 16 };
+export function makeSticky(x: number, y: number, z: number, text = "", author?: string): StickyObject {
+  const sticky: StickyObject = { type: "sticky", id: newId("stk"), x, y, w: 180, h: 180, z, text, fill: DEFAULT_FILL, textSize: 16 };
+  const who = clip(author, 40);
+  if (who) sticky.author = who;
+  return sticky;
+}
+
+export function ballotKey(voteSessionId: string, voterSid: string): string {
+  return "v." + voteSessionId + ":" + voterSid;
+}
+
+export function sanitizeVotes(input: unknown): Record<string, number> | undefined {
+  if (!isRecord(input)) return undefined;
+  const votes: Record<string, number> = {};
+  for (const [key, value] of Object.entries(input)) {
+    if (!key.startsWith("v.") || key.length > 180) continue;
+    const n = typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+    if (n > 0) votes[key.slice(0, 180)] = Math.min(99, n);
+  }
+  return Object.keys(votes).length ? votes : undefined;
+}
+
+export function sanitizeVoteSession(input: unknown): VoteSession | null {
+  if (!isRecord(input)) return null;
+  const id = clip(input.id, 80);
+  if (!id) return null;
+  const budget = Math.min(99, Math.max(1, Math.floor(finite(input.budget, 3))));
+  const session: VoteSession = {
+    id,
+    by: clip(input.by, 80) || "guest",
+    budget,
+    state: input.state === "ended" ? "ended" : "open",
+    anonymous: input.anonymous === true,
+    startedAt: Math.max(0, finite(input.startedAt, 0)),
+  };
+  const scope = clip(input.scope, 80);
+  if (scope) session.scope = scope;
+  const endedAt = finite(input.endedAt, NaN);
+  if (session.state === "ended" && Number.isFinite(endedAt)) session.endedAt = endedAt;
+  return session;
 }
 
 export function makeShape(shape: ShapeKind, x: number, y: number, z: number): ShapeObject {
@@ -426,7 +479,8 @@ export function sanitizeObject(input: unknown): BoardObject | null {
   const z = finite(input.z, 1);
   const locked = input.locked === true ? true : undefined;
   const frameId = clip(input.frameId, 80) || undefined;
-  const base = { id, z, ...(locked ? { locked } : {}), ...(frameId ? { frameId } : {}) };
+  const votes = sanitizeVotes(input.votes);
+  const base = { id, z, ...(locked ? { locked } : {}), ...(frameId ? { frameId } : {}), ...(votes ? { votes } : {}) };
 
   if (input.type === "sticky") {
     const box = sanitizeBox(input, { x: 0, y: 0, w: 180, h: 180 });
@@ -555,6 +609,16 @@ export function sanitizeBoard(input: unknown): Board {
       if (obj.to.t === "anchor" && !ids.has(obj.to.id)) obj.to = { t: "point", x: obj.x + obj.w, y: obj.y + obj.h };
     }
   }
+  const sessions = Array.isArray(input.voteSessions) ? input.voteSessions : [];
+  const seenSessions = new Set<string>();
+  const voteSessions: VoteSession[] = [];
+  for (const item of sessions) {
+    const session = sanitizeVoteSession(item);
+    if (!session || seenSessions.has(session.id)) continue;
+    seenSessions.add(session.id);
+    voteSessions.push(session);
+  }
+  if (voteSessions.length) board.voteSessions = voteSessions;
   return board;
 }
 
@@ -584,15 +648,28 @@ function stable(value: unknown): unknown {
   return out;
 }
 
-/** Canonical JSON with sorted keys and objects ordered by z then id. Ready for freeze hashing. */
+function objectsForHash(objects: BoardObject[]): BoardObject[] {
+  return objects.map((obj) => {
+    if (!obj.votes) return obj;
+    const copy = { ...obj };
+    delete copy.votes;
+    return copy;
+  });
+}
+
+/** Canonical JSON with sorted keys and objects ordered by z then id. Ready for freeze hashing. Votes stay off the hash. */
 export function canonicalBoard(board: Board): string {
   const clean = sanitizeBoard(board);
-  const objects = [...clean.objects].sort((a, b) => a.z - b.z || a.id.localeCompare(b.id));
+  const objects = objectsForHash([...clean.objects].sort((a, b) => a.z - b.z || a.id.localeCompare(b.id)));
   return JSON.stringify(stable({ v: 1, type: "board", title: clean.title, camera: clean.camera, objects }));
 }
 
 export function serializeBoard(board: Board): string {
-  return canonicalBoard(board);
+  const clean = sanitizeBoard(board);
+  const objects = [...clean.objects].sort((a, b) => a.z - b.z || a.id.localeCompare(b.id));
+  const payload: Record<string, unknown> = { v: 1, type: "board", title: clean.title, camera: clean.camera, objects };
+  if (clean.voteSessions?.length) payload.voteSessions = clean.voteSessions;
+  return JSON.stringify(stable(payload));
 }
 
 export function sanitizeBoardThread(input: unknown): BoardThread | null {

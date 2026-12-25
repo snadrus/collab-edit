@@ -10,12 +10,14 @@ import {
   sanitizeBoardThread,
 } from "../../apps/provenboard/src/model.ts";
 import { applyBoardOp, emptyLww, pinWorld, type LwwState } from "../../apps/provenboard/src/sync.ts";
+import { castVote, endVote, startVote } from "../../apps/provenboard/src/voting.ts";
 import {
   type Role,
   type ShareTokens,
   ensureTokens,
   normalizeRole,
   BOARD_REACT_EMOJIS,
+  BOARD_VOTE_TYPES,
   permitsBoardRole,
   rejectReason,
   roleForToken,
@@ -219,6 +221,7 @@ export class BoardSession {
     else if (t === "react") this.onFloatReact(conn, msg);
     else if (t === "spotlight") this.onSpotlight(conn, msg);
     else if (t === "timer:start" || t === "timer:pause" || t === "timer:add" || t === "timer:reset") this.onTimer(conn, t, msg);
+    else if (BOARD_VOTE_TYPES.has(t)) this.onVote(conn, t, msg);
     else if (BOARD_OPS.has(t)) this.onBoardOp(conn, msg);
     else if (t === "comment:add" || t === "thread") this.onCommentAdd(conn, msg);
     else if (t === "comment:reply" || t === "reply") this.onReply(conn, msg);
@@ -335,6 +338,53 @@ export class BoardSession {
       };
     }
     this.broadcast({ t: "timer", ...snapshotTimer(this.timer, Date.now()) }, null);
+  }
+
+  onVote(conn: BoardConn, t: string, msg: Record<string, unknown>): void {
+    if (t === "vote:start") {
+      const budget = typeof msg.budget === "number" ? msg.budget : 3;
+      const scope = typeof msg.scope === "string" && msg.scope ? msg.scope.slice(0, 80) : undefined;
+      const result = startVote(this.board, {
+        by: conn.sid,
+        budget,
+        scope,
+        anonymous: msg.anonymous === true,
+        id: typeof msg.id === "string" && msg.id ? msg.id.slice(0, 80) : undefined,
+      });
+      if (!result.ok) {
+        this.send(conn, { t: "reject", reqId: msg.reqId ?? null, reason: result.error, error: result.error });
+        return;
+      }
+      this.publishVote();
+      return;
+    }
+    if (t === "vote:cast") {
+      const id = typeof msg.id === "string" ? msg.id : "";
+      const obj = typeof msg.obj === "string" ? msg.obj : "";
+      const dots = typeof msg.dots === "number" ? msg.dots : NaN;
+      const result = castVote(this.board, conn.sid, { id, obj, dots });
+      if (!result.ok) {
+        this.send(conn, { t: "reject", reqId: msg.reqId ?? null, reason: result.error, error: result.error });
+        return;
+      }
+      this.publishVote();
+      return;
+    }
+    if (t === "vote:end") {
+      const id = typeof msg.id === "string" ? msg.id : "";
+      const result = endVote(this.board, id);
+      if (!result.ok) {
+        this.send(conn, { t: "reject", reqId: msg.reqId ?? null, reason: result.error, error: result.error });
+        return;
+      }
+      this.publishVote();
+    }
+  }
+
+  publishVote(): void {
+    this.state.rev += 1;
+    this.broadcast({ t: "vote", rev: this.state.rev, board: cloneBoard(this.board), voteSessions: this.board.voteSessions || [] }, null);
+    this.persist();
   }
 
   onBoardOp(conn: BoardConn, msg: Record<string, unknown>): void {

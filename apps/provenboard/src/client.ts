@@ -1,3 +1,4 @@
+import { clusterStickies, dropSticky, nextStickyBeside } from "./brainstorm.ts";
 import { nearestAnchor, rerouteConnectors } from "./connectors.ts";
 import {
   BOARD_EXT,
@@ -14,6 +15,7 @@ import {
   contentBounds,
   deleteObjects,
   findObject,
+  framesInOrder,
   groupIntoFrame,
   makeImage,
   moveObjects,
@@ -23,6 +25,19 @@ import {
   serializeBoard,
   setLocked,
 } from "./model.ts";
+import {
+  DEFAULT_VOTE_BUDGET,
+  castVote,
+  endVote,
+  latestVote,
+  objectLabel,
+  openVote,
+  remainingDots,
+  startVote,
+  topVotedIds,
+  voteResults,
+  voterDotsOn,
+} from "./voting.ts";
 import { downloadBlob, exportJson, exportPdf, exportPngBlob, exportSvg, importBoard } from "./export.ts";
 import { fitCamera, renderFrames, renderMinimap, renderWorld, worldFromClient } from "./render.ts";
 import {
@@ -104,6 +119,7 @@ let chimedFor: number | null = null;
 let lastClientX = 0;
 let lastClientY = 0;
 let selfFollow: string | null = null;
+let votePanelOpen = false;
 
 type Drag =
   | { kind: "pan"; x: number; y: number; cx: number; cy: number }
@@ -338,7 +354,10 @@ function paintParticipants(): void {
     const sub = document.createElement("div");
     sub.className = "person-sub";
     const following = person.follow ? " · following " + nameOf(person.follow) : "";
-    sub.textContent = person.role + " · " + (person.tool || "select") + following;
+    const session = openVote(board);
+    const votesLeft =
+      session && person.role === "edit" ? " · " + remainingDots(board, session, person.sid) + " votes left" : "";
+    sub.textContent = person.role + " · " + (person.tool || "select") + following + votesLeft;
     meta.append(name, sub);
     const btn = document.createElement("button");
     btn.type = "button";
@@ -444,6 +463,8 @@ function paintSelectionBar(): void {
   if (first && (first.type === "sticky" || first.type === "shape" || first.type === "text")) {
     ($("#sel-size") as HTMLInputElement).value = String(first.textSize);
   }
+  const clusterBtn = $("#sel-cluster");
+  if (clusterBtn) clusterBtn.hidden = selection.filter((id) => findObject(board, id)?.type === "sticky").length < 2;
 }
 
 function paintRole(): void {
@@ -585,6 +606,7 @@ function render(): void {
       drag?.kind === "stroke"
         ? { points: drag.points, color: tool === "marker" ? "#fbbc04" : "#202124", width: tool === "marker" ? 16 : 3, marker: tool === "marker" }
         : null,
+    vote: votePaint(),
   });
   renderFrames($("#frames-list"), board, selection[0] || null);
   renderFrames($("#frames-sheet-list"), board, selection[0] || null);
@@ -600,6 +622,7 @@ function render(): void {
   paintFollowBanner();
   paintParticipants();
   paintTimer();
+  paintVotePanel();
   const overlay = $("#presence-overlay");
   if (overlay) {
     renderPresence({
@@ -646,12 +669,144 @@ function api() {
     lastReject: () => lastReject,
     follow: () => follow?.followingSid || null,
     timer: () => ({ ...timer, remainingMs: liveRemainingMs(timer, Date.now()) }),
+    vote: () => openVote(board) || latestVote(board),
+    remainingVotes: () => {
+      const session = openVote(board);
+      return session ? remainingDots(board, session, SID) : 0;
+    },
     setTool,
     zoomToFit,
     zoomToSelection,
     forceOp: (msg: Record<string, unknown>) => send(msg),
     exportJson: () => serializeBoard({ ...board, camera }),
   };
+}
+
+function votePaint() {
+  const session = openVote(board) || (latestVote(board)?.state === "ended" ? latestVote(board) : null);
+  if (!session) return null;
+  return {
+    session,
+    canVote: canEdit() && session.state === "open",
+    selfSid: SID,
+    remaining: remainingDots(board, session, SID),
+    topIds: session.state === "ended" ? topVotedIds(board, session) : [],
+  };
+}
+
+function capturePoint(): Point {
+  if (lastPointer) return { ...lastPointer };
+  const { w, h } = viewSize();
+  return { x: (w / 2 - camera.x) / camera.zoom, y: (h / 2 - camera.y) / camera.zoom };
+}
+
+function placeCapturedSticky(point: Point): void {
+  if (!canEdit()) return;
+  commit();
+  const obj = dropSticky(board, point, displayName());
+  board.objects = board.objects.filter((item) => item.id !== obj.id);
+  emitOp({ t: "obj:add", object: obj });
+  selection = [obj.id];
+  persist();
+  setTool("select");
+  startEdit(obj.id);
+}
+
+function commitStickyAndNext(): void {
+  if (!editingId || !canEdit()) return;
+  const current = findObject(board, editingId);
+  if (!current || current.type !== "sticky") {
+    applyTextEdit();
+    render();
+    return;
+  }
+  applyTextEdit();
+  commit();
+  const next = nextStickyBeside(board, current, displayName());
+  board.objects = board.objects.filter((item) => item.id !== next.id);
+  emitOp({ t: "obj:add", object: next });
+  selection = [next.id];
+  persist();
+  startEdit(next.id);
+}
+
+function paintVotePanel(): void {
+  const panel = $("#vote-panel");
+  if (!panel) return;
+  panel.hidden = !votePanelOpen;
+  const session = openVote(board);
+  const latest = latestVote(board);
+  const startBox = $("#vote-start");
+  const endBtn = $("#vote-end-btn");
+  const remainingEl = $("#vote-remaining");
+  const status = $("#vote-status");
+  const results = $("#vote-results");
+  const peopleVotes = $("#participants-votes");
+  if (startBox) startBox.hidden = !canEdit() || !!session;
+  if (endBtn) endBtn.hidden = !canEdit() || !session;
+  const scope = $("#vote-scope") as HTMLSelectElement | null;
+  if (scope && canEdit() && !session) {
+    const current = scope.value;
+    scope.innerHTML = "";
+    const all = document.createElement("option");
+    all.value = "";
+    all.textContent = "Whole board";
+    scope.append(all);
+    for (const frame of framesInOrder(board)) {
+      const opt = document.createElement("option");
+      opt.value = frame.id;
+      opt.textContent = frame.title;
+      scope.append(opt);
+    }
+    scope.value = [...scope.options].some((opt) => opt.value === current) ? current : "";
+  }
+  if (session) {
+    status.textContent = session.anonymous ? "Vote open · anonymous" : "Vote open";
+    if (canEdit()) {
+      remainingEl.hidden = false;
+      remainingEl.textContent = remainingDots(board, session, SID) + " votes left";
+    } else {
+      remainingEl.hidden = false;
+      remainingEl.textContent = "Vote in progress";
+    }
+    if (peopleVotes) {
+      peopleVotes.hidden = false;
+      peopleVotes.textContent = canEdit() ? remainingDots(board, session, SID) + " votes left" : "Vote in progress";
+    }
+  } else if (latest?.state === "ended") {
+    status.textContent = latest.anonymous ? "Vote ended · anonymous" : "Vote ended";
+    remainingEl.hidden = true;
+    if (peopleVotes) peopleVotes.hidden = true;
+  } else {
+    status.textContent = canEdit() ? "Start a dot vote for this board." : "No vote in progress.";
+    remainingEl.hidden = true;
+    if (peopleVotes) peopleVotes.hidden = true;
+  }
+  results.innerHTML = "";
+  const show = latest && (latest.state === "ended" || latest.state === "open") ? latest : null;
+  if (!show) return;
+  const ranked = voteResults(board, show);
+  const tops = new Set(show.state === "ended" ? topVotedIds(board, show) : []);
+  for (const row of ranked) {
+    const li = document.createElement("li");
+    li.dataset.objId = row.obj.id;
+    li.dataset.votes = String(row.votes);
+    if (tops.has(row.obj.id)) li.className = "top";
+    li.textContent = objectLabel(row.obj) + " · " + row.votes + (row.votes === 1 ? " vote" : " votes");
+    results.append(li);
+  }
+}
+
+function sendVoteCast(objId: string, dots: number): void {
+  const session = openVote(board);
+  if (!session || !canEdit()) return;
+  if (live) send({ t: "vote:cast", id: session.id, obj: objId, dots });
+  else {
+    const result = castVote(board, SID, { id: session.id, obj: objId, dots });
+    if (!result.ok) lastReject = result.error;
+    persist();
+    render();
+  }
 }
 
 function syncEditingText(): void {
@@ -783,6 +938,21 @@ function onPointerDown(event: PointerEvent): void {
     drag = null;
     return;
   }
+  const voteBtn = (event.target as HTMLElement).closest("[data-vote-obj]") as HTMLElement | null;
+  if (voteBtn?.dataset.voteObj) {
+    event.preventDefault();
+    event.stopPropagation();
+    const session = openVote(board);
+    if (session && canEdit()) {
+      const obj = findObject(board, voteBtn.dataset.voteObj);
+      if (obj) {
+        const mine = voterDotsOn(obj, session.id, SID);
+        const delta = Number(voteBtn.dataset.voteDelta) || 0;
+        sendVoteCast(obj.id, Math.max(0, mine + delta));
+      }
+    }
+    return;
+  }
   const point = worldPoint(event);
   applyTextEdit();
   if (!canEdit()) {
@@ -795,7 +965,7 @@ function onPointerDown(event: PointerEvent): void {
   }
   if (tool === "sticky") {
     commit();
-    const obj = placeSticky(board, point);
+    const obj = placeSticky(board, point, displayName());
     board.objects = board.objects.filter((item) => item.id !== obj.id);
     emitOp({ t: "obj:add", object: obj });
     selection = [obj.id];
@@ -1038,6 +1208,7 @@ function bindViewport(): void {
   view.addEventListener("dblclick", (event) => {
     const hit = hitObject(board, worldPoint(event));
     if (hit) startEdit(hit.id);
+    else if (canEdit()) placeCapturedSticky(worldPoint(event));
   });
   view.addEventListener("pointermove", (event) => {
     lastPointer = worldPoint(event);
@@ -1107,6 +1278,7 @@ function bindUi(): void {
       else if (kind === "image") ($("#file-image") as HTMLInputElement).click();
       else if (kind === "comments") openComments();
       else if (kind === "people") openParticipants();
+      else if (kind === "vote") $("#vote-btn").click();
       else if (kind === "timer") $("#timer-btn").click();
       else if (kind === "react") $("#react-btn").click();
       else if (kind === "share") void openShare();
@@ -1212,6 +1384,29 @@ function bindUi(): void {
     persist();
     render();
   });
+  $("#sel-cluster").addEventListener("click", () => {
+    if (!canEdit()) return;
+    commit();
+    const ids = selection.filter((id) => findObject(board, id)?.type === "sticky");
+    const before = cloneBoard(board);
+    const frame = clusterStickies(board, ids, "Cluster");
+    if (!frame) {
+      board = before;
+      lww.board = board;
+      return;
+    }
+    const moved = board.objects.filter((obj) => ids.includes(obj.id));
+    board = before;
+    lww.board = board;
+    for (const obj of moved) {
+      emitOp({ t: "obj:update", id: obj.id, patch: { x: obj.x, y: obj.y, w: obj.w, h: obj.h } });
+    }
+    emitOp({ t: "obj:add", object: frame });
+    emitOp({ t: "obj:reparent", ids, frame: frame.id });
+    selection = [frame.id];
+    persist();
+    render();
+  });
   $("#sel-frame").addEventListener("click", () => {
     if (!canEdit()) return;
     commit();
@@ -1256,6 +1451,40 @@ function bindUi(): void {
     const panel = $("#participants");
     panel.hidden = !panel.hidden;
     if (!panel.hidden) paintParticipants();
+  });
+  $("#vote-btn").addEventListener("click", () => {
+    votePanelOpen = !votePanelOpen;
+    paintVotePanel();
+  });
+  $("#vote-close").addEventListener("click", () => {
+    votePanelOpen = false;
+    paintVotePanel();
+  });
+  $("#vote-start-btn").addEventListener("click", () => {
+    if (!canEdit()) return;
+    const budget = Number(($("#vote-budget") as HTMLInputElement).value) || DEFAULT_VOTE_BUDGET;
+    const scope = ($("#vote-scope") as HTMLSelectElement).value;
+    const anonymous = ($("#vote-anonymous") as HTMLInputElement).checked;
+    const payload = { t: "vote:start", budget, anonymous, ...(scope ? { scope } : {}) };
+    if (live) send(payload);
+    else {
+      const result = startVote(board, { by: SID, budget, scope: scope || undefined, anonymous });
+      if (!result.ok) lastReject = result.error;
+      persist();
+      render();
+    }
+  });
+  $("#vote-end-btn").addEventListener("click", () => {
+    if (!canEdit()) return;
+    const session = openVote(board);
+    if (!session) return;
+    if (live) send({ t: "vote:end", id: session.id });
+    else {
+      const result = endVote(board, session.id);
+      if (!result.ok) lastReject = result.error;
+      persist();
+      render();
+    }
   });
   $("#participants-close").addEventListener("click", () => {
     $("#participants").hidden = true;
@@ -1394,7 +1623,13 @@ function bindUi(): void {
       }
       return;
     }
-    if (typing) return;
+    if (typing) {
+      if (event.key === "Tab" && editingId && findObject(board, editingId)?.type === "sticky") {
+        event.preventDefault();
+        commitStickyAndNext();
+      }
+      return;
+    }
     if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey) {
       event.preventDefault();
       openCursorChat();
@@ -1417,6 +1652,11 @@ function bindUi(): void {
     if (event.shiftKey && (event.code === "Digit2" || event.key === "2" || event.key === "@")) {
       event.preventDefault();
       zoomToSelection();
+      return;
+    }
+    if (event.key.toLowerCase() === "s" && !event.ctrlKey && !event.metaKey && !event.altKey && canEdit()) {
+      event.preventDefault();
+      placeCapturedSticky(capturePoint());
       return;
     }
     const mapped = TOOL_KEYS[event.key.toLowerCase()];
@@ -1460,6 +1700,15 @@ function connectLive(id: string): void {
       if (!canEdit()) setTool("select");
       render();
       sendSel(true);
+    } else if (msg.t === "vote") {
+      if (msg.board) {
+        board = importBoard(JSON.stringify(msg.board));
+        lww.board = board;
+        lww.rev = Number(msg.rev) || lww.rev;
+      }
+      localRev = Number(msg.rev) || localRev;
+      persist();
+      render();
     } else if (typeof msg.t === "string" && (msg.t.startsWith("obj:") || msg.t.startsWith("conn:") || msg.t === "text:update" || msg.t === "title")) {
       if (msg.board) {
         board = importBoard(JSON.stringify(msg.board));

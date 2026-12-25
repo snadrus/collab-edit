@@ -22,6 +22,7 @@
       <span id="status" class="status" role="status">Saved on this device</span>
       <div id="avatars" class="avatars" aria-label="People here"></div>
       <button type="button" id="people-btn" class="tool-text" aria-haspopup="dialog" aria-controls="participants">People</button>
+      <button type="button" id="vote-btn" class="tool-text" aria-haspopup="dialog" aria-controls="vote-panel">Vote</button>
       <button type="button" id="timer-btn" class="tool-text" aria-haspopup="true">Timer</button>
       <span id="timer-display" class="timer-display" hidden>0:00</span>
       <span id="timer-up" class="timer-up" hidden>Time is up</span>
@@ -54,6 +55,7 @@
           <button type="button" id="sel-front">Front</button>
           <button type="button" id="sel-back">Back</button>
           <button type="button" id="sel-frame">Group into frame</button>
+          <button type="button" id="sel-cluster">Cluster</button>
           <button type="button" id="sel-delete">Delete</button>
         </div>
       </main>
@@ -62,7 +64,28 @@
           <h2>Participants</h2>
           <button type="button" id="participants-close">Close</button>
         </div>
+        <div id="participants-votes" class="vote-remaining" hidden></div>
         <div id="participants-list"></div>
+      </aside>
+      <aside id="vote-panel" hidden aria-label="Vote">
+        <div class="panel-head">
+          <h2>Vote</h2>
+          <button type="button" id="vote-close">Close</button>
+        </div>
+        <div id="vote-start" class="vote-start">
+          <label>Budget <input id="vote-budget" type="number" min="1" max="99" value="3" aria-label="Vote budget"></label>
+          <label>Scope
+            <select id="vote-scope" aria-label="Vote scope">
+              <option value="">Whole board</option>
+            </select>
+          </label>
+          <label class="vote-anon"><input id="vote-anonymous" type="checkbox"> Anonymous</label>
+          <button type="button" id="vote-start-btn">Start vote</button>
+        </div>
+        <p id="vote-status" class="hint"></p>
+        <p id="vote-remaining" class="vote-remaining" hidden></p>
+        <button type="button" id="vote-end-btn" hidden>End vote</button>
+        <ol id="vote-results" class="vote-results"></ol>
       </aside>
     </div>
 
@@ -125,6 +148,7 @@
     <button type="button" data-more="frames">Frames</button>
     <button type="button" data-more="comments">Comments</button>
     <button type="button" data-more="people">People</button>
+    <button type="button" data-more="vote">Vote</button>
     <button type="button" data-more="timer">Timer</button>
     <button type="button" data-more="react">React</button>
     <button type="button" data-more="share">Share</button>

@@ -215,6 +215,9 @@ export const BOARD_WORKSHOP_TYPES = new Set(["follow", "chat", "react"]);
 /** Editor-only ephemeral messages: spotlight and the synchronized workshop timer. */
 export const BOARD_EDITOR_WORKSHOP_TYPES = new Set(["spotlight", "timer:start", "timer:pause", "timer:add", "timer:reset"]);
 
+/** Decision O1: only the edit role (and owner) may start, cast, or end a dot vote. */
+export const BOARD_VOTE_TYPES = new Set(["vote:start", "vote:cast", "vote:end"]);
+
 export const BOARD_REACT_EMOJIS = ["👍", "❤️", "👏", "🎉", "👀", "❓"] as const;
 
 export function isBoardObjectMessage(t: string): boolean {
@@ -238,6 +241,7 @@ export function permitsBoardRole(role: Role, t: string): boolean {
       BOARD_EDIT_TYPES.has(t) ||
       BOARD_COMMENT_TYPES.has(t) ||
       BOARD_EDITOR_WORKSHOP_TYPES.has(t) ||
+      BOARD_VOTE_TYPES.has(t) ||
       t === "comment:resolve" ||
       t === "sel" ||
       t === "laser" ||

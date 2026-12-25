@@ -70,8 +70,8 @@ export function hitObject(board: Board, point: Point): BoardObject | null {
   return null;
 }
 
-export function placeSticky(board: Board, point: Point): BoardObject {
-  const obj = makeSticky(point.x - 90, point.y - 90, nextZ(board));
+export function placeSticky(board: Board, point: Point, author?: string): BoardObject {
+  const obj = makeSticky(point.x - 90, point.y - 90, nextZ(board), "", author);
   board.objects.push(obj);
   return obj;
 }

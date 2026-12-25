@@ -89,11 +89,11 @@ test("three peers see cursors, badges, drag preview, stroke preview, and laser",
   await a.locator('#export-pop [data-export="json"]').click();
   const jsonFile = await jsonWait;
   const raw = readFileSync((await jsonFile.path())!, "utf8");
-  expect(raw).not.toContain("Ada Lovelace");
   expect(raw).not.toContain("peer-cursor");
   expect(raw).not.toContain('"sel"');
-  const parsed = JSON.parse(raw) as { type: string; objects: unknown[] };
+  const parsed = JSON.parse(raw) as { type: string; objects: { type?: string; author?: string }[] };
   expect(parsed.type).toBe("board");
+  expect(parsed.objects.some((obj) => obj.type === "sticky" && obj.author === "Ada Lovelace")).toBe(true);
 
   await a.setViewportSize({ width: 390, height: 844 });
   await b.setViewportSize({ width: 390, height: 844 });

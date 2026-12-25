@@ -1,7 +1,17 @@
 /** Paint the infinite canvas, objects, connectors, selection, and minimap. */
 
+import { authorInitials } from "./brainstorm.ts";
 import { allAnchors, isAnchorTarget, routeConnector } from "./connectors.ts";
 import { type Board, type BoardObject, type Camera, type Point, framesInOrder } from "./model.ts";
+import { type VoteSession, eligibleForVote, objectVoteTotal, voterDotsOn } from "./voting.ts";
+
+export interface VotePaint {
+  session: VoteSession | null;
+  canVote: boolean;
+  selfSid: string;
+  remaining: number;
+  topIds: string[];
+}
 
 export function worldFromClient(viewport: HTMLElement, camera: Camera, clientX: number, clientY: number): Point {
   const rect = viewport.getBoundingClientRect();
@@ -27,7 +37,7 @@ function shapeStyle(obj: BoardObject): string {
   return "";
 }
 
-function objectEl(board: Board, obj: BoardObject, selected: boolean, editing: boolean): HTMLElement {
+function objectEl(board: Board, obj: BoardObject, selected: boolean, editing: boolean, vote?: VotePaint | null): HTMLElement {
   const el = document.createElement("div");
   el.className = `obj ${obj.type}${selected ? " selected" : ""}${obj.locked ? " locked" : ""}`;
   el.dataset.objId = obj.id;
@@ -52,7 +62,9 @@ function objectEl(board: Board, obj: BoardObject, selected: boolean, editing: bo
     if (obj.author) {
       const who = document.createElement("div");
       who.className = "author";
-      who.textContent = obj.author;
+      who.dataset.author = obj.author;
+      who.title = obj.author;
+      who.textContent = authorInitials(obj.author);
       el.append(who);
     }
   } else if (obj.type === "shape") {
@@ -112,6 +124,44 @@ function objectEl(board: Board, obj: BoardObject, selected: boolean, editing: bo
       handle.className = "handle " + corner;
       handle.dataset.handle = corner;
       el.append(handle);
+    }
+  }
+  if (vote?.session && eligibleForVote(board, obj, vote.session)) {
+    const total = objectVoteTotal(obj, vote.session.id);
+    const ended = vote.session.state === "ended";
+    if (total > 0 || (vote.canVote && vote.session.state === "open")) {
+      const badge = document.createElement("div");
+      badge.className = "vote-badge";
+      badge.dataset.voteCount = String(total);
+      badge.textContent = String(total);
+      el.append(badge);
+    }
+    if (vote.topIds.includes(obj.id) && (ended || total > 0)) {
+      el.classList.add("vote-top");
+      el.dataset.voteTop = "true";
+    }
+    if (vote.canVote && vote.session.state === "open") {
+      const mine = voterDotsOn(obj, vote.session.id, vote.selfSid);
+      const controls = document.createElement("div");
+      controls.className = "vote-controls";
+      const minus = document.createElement("button");
+      minus.type = "button";
+      minus.className = "vote-minus";
+      minus.dataset.voteObj = obj.id;
+      minus.dataset.voteDelta = "-1";
+      minus.setAttribute("aria-label", "Remove vote");
+      minus.textContent = "−";
+      minus.disabled = mine <= 0;
+      const plus = document.createElement("button");
+      plus.type = "button";
+      plus.className = "vote-plus";
+      plus.dataset.voteObj = obj.id;
+      plus.dataset.voteDelta = "1";
+      plus.setAttribute("aria-label", "Add vote");
+      plus.textContent = "+";
+      plus.disabled = vote.remaining <= 0 && mine >= 0;
+      controls.append(minus, plus);
+      el.append(controls);
     }
   }
   return el;
@@ -193,6 +243,7 @@ export function renderWorld(opts: {
   showAnchors: boolean;
   connectorPreview?: { from: Point; to: Point } | null;
   strokePreview?: { points: Point[]; color: string; width: number; marker: boolean } | null;
+  vote?: VotePaint | null;
 }): void {
   const { world, board, camera, selection, editingId, showAnchors } = opts;
   world.style.transform = `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})`;
@@ -202,7 +253,7 @@ export function renderWorld(opts: {
   const objects = [...board.objects].sort((a, b) => a.z - b.z || a.id.localeCompare(b.id));
   for (const obj of objects) {
     if (obj.type === "stroke") continue;
-    world.append(objectEl(board, obj, selected.has(obj.id), editingId === obj.id));
+    world.append(objectEl(board, obj, selected.has(obj.id), editingId === obj.id, opts.vote));
   }
   if (showAnchors) {
     for (const obj of board.objects) {

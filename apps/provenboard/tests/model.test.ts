@@ -54,6 +54,27 @@ describe("board model", () => {
     assert.equal(serializeBoard(board), json);
   });
 
+  it("persists vote sessions and ballots but leaves them out of the freeze hash", () => {
+    const board = blankBoard("Vote");
+    const sticky = makeSticky(10, 10, 1, "Idea", "Ada Lovelace");
+    sticky.votes = { "v.vote-1:ed1": 2, "v.vote-1:ed2": 1 };
+    board.objects.push(sticky);
+    board.voteSessions = [
+      { id: "vote-1", by: "owner", budget: 3, state: "ended", anonymous: false, startedAt: 1, endedAt: 2 },
+    ];
+    const frozen = canonicalBoard(board);
+    assert.equal(frozen.includes("voteSessions"), false);
+    assert.equal(frozen.includes("v.vote-1"), false);
+    const saved = serializeBoard(board);
+    assert.equal(saved.includes("voteSessions"), true);
+    assert.equal(saved.includes("v.vote-1:ed1"), true);
+    const again = parseBoard(saved);
+    assert.equal(again.voteSessions?.[0]?.id, "vote-1");
+    const restored = again.objects[0];
+    assert.equal(restored?.type === "sticky" && restored.votes?.["v.vote-1:ed2"], 1);
+    assert.equal(canonicalBoard(again), frozen);
+  });
+
   it("rejects a bad payload", () => {
     assert.equal(validateBoard({ v: 2, type: "board" }).ok, false);
     assert.equal(validateBoard({ v: 1, type: "deck" }).ok, false);
