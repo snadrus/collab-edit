@@ -136,6 +136,12 @@ describe("board hub", () => {
     assert.equal(session.threads.length, 1);
     session.handle(commenter, { t: "comment:resolve", id: "cmtguest1", resolved: true });
     assert.equal(session.threads[0].resolved, false);
+    const editSock = sock();
+    const editor = session.connect(editSock, { t: "hello", sid: "e1", name: "Editor", token: tokens.edit });
+    session.handle(editor, { t: "comment:resolve", id: "cmtguest1", resolved: true });
+    const ownerOnly = editSock.inbox.find((msg) => (msg as { t: string; reason?: string }).t === "reject" && (msg as { reason?: string }).reason === "owner only") as { reason: string };
+    assert.equal(ownerOnly.reason, "owner only");
+    assert.equal(session.threads[0].resolved, false);
     const viewSock = sock();
     const viewer = session.connect(viewSock, { t: "hello", sid: "v1", name: "Viewer", token: tokens.view });
     session.handle(viewer, { t: "comment:add", id: "cmtview01", text: "Nope", x: 10, y: 10 });

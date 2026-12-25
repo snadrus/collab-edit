@@ -1181,6 +1181,7 @@ function connectLive(id: string): void {
         board = lww.board;
       }
       localRev = Number(msg.rev) || localRev;
+      if (typeof msg.sid === "string") previews = previews.filter((item) => item.sid !== msg.sid);
       persist();
       render();
     } else if (msg.t === "sel" || msg.t === "join") {

@@ -254,7 +254,10 @@ export class BoardSession {
   }
 
   onResolve(conn: BoardConn, msg: Record<string, unknown>): void {
-    if (!conn.owner) return;
+    if (!conn.owner) {
+      this.send(conn, { t: "reject", reqId: msg.reqId ?? null, reason: "owner only", error: "owner only" });
+      return;
+    }
     const id = validId(msg.id);
     const thread = id ? this.threads.find((item) => item.id === id) : undefined;
     if (!thread || typeof msg.resolved !== "boolean") return;

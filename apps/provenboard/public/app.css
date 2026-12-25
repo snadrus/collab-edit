@@ -48,7 +48,15 @@ button { cursor: pointer; }
 .role-share-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 body[data-role="comment"] [data-tool]:not([data-tool="select"]):not([data-tool="hand"]):not([data-tool="laser"]):not([data-tool="comment"]),
 body[data-role="view"] [data-tool]:not([data-tool="select"]):not([data-tool="hand"]):not([data-tool="laser"]) { display: none; }
-body[data-role="view"] #comment-form, body[data-role="view"] [data-tool="comment"] { display: none; }
+body[data-role="comment"] [data-phone-tool="sticky"],
+body[data-role="comment"] [data-phone-tool="shape"],
+body[data-role="comment"] [data-phone-tool="pen"],
+body[data-role="view"] [data-phone-tool="sticky"],
+body[data-role="view"] [data-phone-tool="shape"],
+body[data-role="view"] [data-phone-tool="pen"] { display: none; }
+body[data-role="comment"] [data-more]:not([data-more="hand"]):not([data-more="laser"]):not([data-more="comment"]):not([data-more="comments"]):not([data-more="share"]):not([data-more="export"]):not([data-more="open"]):not([data-more="frames"]),
+body[data-role="view"] [data-more]:not([data-more="hand"]):not([data-more="laser"]):not([data-more="comments"]):not([data-more="share"]):not([data-more="export"]):not([data-more="open"]):not([data-more="frames"]) { display: none; }
+body[data-role="view"] #comment-form, body[data-role="view"] [data-tool="comment"], body[data-role="view"] [data-more="comment"] { display: none; }
 #world, .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .obj { position: absolute; overflow: hidden; }
 .obj-text { user-select: text; }
