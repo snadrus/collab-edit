@@ -17,6 +17,7 @@ describe("pdf libraries stay on ProvenSign", () => {
         "sheets/app": path.join(ROOT, "apps/felanumio/src/client.ts"),
         "deck/app": path.join(ROOT, "apps/provendeck/src/client.ts"),
         "pdf/app": path.join(ROOT, "apps/provensign/src/client.ts"),
+        "board/app": path.join(ROOT, "apps/provenboard/src/client.ts"),
       },
       bundle: true,
       format: "esm",
@@ -55,11 +56,13 @@ describe("pdf libraries stay on ProvenSign", () => {
     assert.equal(reachesPdf(entryOf("apps/felanumio/src/client.ts")!), false);
     assert.equal(reachesPdf(entryOf("apps/provendeck/src/client.ts")!), false);
     assert.equal(reachesPdf(entryOf("apps/provensign/src/client.ts")!), true);
+    assert.equal(reachesPdf(entryOf("apps/provenboard/src/client.ts")!), false);
 
     const pen = fs.readFileSync(path.join(outdir, "app.js"), "utf8");
     const grid = fs.readFileSync(path.join(outdir, "sheets/app.js"), "utf8");
     const deck = fs.readFileSync(path.join(outdir, "deck/app.js"), "utf8");
-    for (const bundle of [pen, grid, deck]) {
+    const board = fs.readFileSync(path.join(outdir, "board/app.js"), "utf8");
+    for (const bundle of [pen, grid, deck, board]) {
       assert.equal(bundle.includes("pdfjs-dist"), false);
       assert.equal(bundle.includes("GlobalWorkerOptions"), false);
     }

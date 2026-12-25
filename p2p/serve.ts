@@ -47,6 +47,7 @@ export async function buildStatic(): Promise<void> {
       "sheets/app": path.join(ROOT, "apps/felanumio/src/client.ts"),
       "deck/app": path.join(ROOT, "apps/provendeck/src/client.ts"),
       "pdf/app": path.join(ROOT, "apps/provensign/src/client.ts"),
+      "board/app": path.join(ROOT, "apps/provenboard/src/client.ts"),
     },
     bundle: true,
     format: "esm",
@@ -94,6 +95,13 @@ export async function buildStatic(): Promise<void> {
   fs.writeFileSync(
     path.join(DIST, "pdf/index.html"),
     inject(fs.readFileSync(path.join(pdf, "index.html"), "utf8"), '<script type="module" src="/pdf/app.js"></script>'),
+  );
+  const board = path.join(ROOT, "apps/provenboard/public");
+  fs.mkdirSync(path.join(DIST, "board"), { recursive: true });
+  fs.copyFileSync(path.join(board, "app.css"), path.join(DIST, "board/app.css"));
+  fs.writeFileSync(
+    path.join(DIST, "board/index.html"),
+    inject(fs.readFileSync(path.join(board, "index.html"), "utf8"), '<script type="module" src="/board/app.js"></script>'),
   );
   const pdfjsRoot = path.join(ROOT, "node_modules/pdfjs-dist");
   copyFile(path.join(pdfjsRoot, "build/pdf.worker.min.mjs"), path.join(DIST, "pdf/pdf.worker.min.mjs"));
@@ -150,6 +158,15 @@ const server = createServer((req, res) => {
   }
   if (pathname === "/provendeck" || pathname === "/provendeck/" || pathname === "/deck" || pathname === "/deck/" || pathname.startsWith("/provendeck/d/") || pathname.startsWith("/deck/d/")) {
     sendFile(res, path.join(DIST, "deck/index.html"));
+    return;
+  }
+  if (pathname === "/provenboard" || pathname === "/provenboard/" || pathname === "/board" || pathname === "/board/" || pathname.startsWith("/provenboard/") || pathname.startsWith("/board/d/")) {
+    const asset = safeFile(pathname.startsWith("/board/") ? pathname : pathname.replace(/^\/provenboard/, "/board"));
+    if (asset && fs.existsSync(asset) && fs.statSync(asset).isFile() && !pathname.endsWith("/")) {
+      sendFile(res, asset);
+      return;
+    }
+    sendFile(res, path.join(DIST, "board/index.html"));
     return;
   }
   if (pathname === "/provensign" || pathname === "/provensign/" || pathname === "/pdf" || pathname === "/pdf/" || pathname.startsWith("/provensign/") || pathname.startsWith("/pdf/d/")) {

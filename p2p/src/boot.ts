@@ -109,6 +109,12 @@ function isPdfPage(): boolean {
   return path === "/provensign" || path.startsWith("/provensign/") || path === "/pdf" || path.startsWith("/pdf/") || spa.startsWith("/provensign") || spa.startsWith("/pdf");
 }
 
+function isBoardPage(): boolean {
+  const path = location.pathname;
+  const spa = new URLSearchParams(location.search).get("spa") || "";
+  return path === "/provenboard" || path.startsWith("/provenboard/") || path === "/board" || path.startsWith("/board/") || spa.startsWith("/provenboard") || spa.startsWith("/board");
+}
+
 function deckIdFromPath(): string {
   const spa = new URLSearchParams(location.search).get("spa") || "";
   const path = spa || location.pathname;
@@ -2191,6 +2197,12 @@ if ((window as unknown as { __FELARUMI_P2P__?: boolean }).__FELARUMI_P2P__) {
     bar.style.cssText = "position:sticky;top:0;z-index:80;background:#fef7e0;color:#202124;padding:8px 16px;text-align:center";
     document.body.prepend(bar);
     void openPrivatePdfLink();
+  } else if (isBoardPage()) {
+    const bar = document.createElement("div");
+    bar.id = "p2p-wait";
+    bar.hidden = true;
+    bar.setAttribute("role", "status");
+    document.body.prepend(bar);
   } else if (isDeckPage()) {
     const bar = document.createElement("div");
     bar.id = "p2p-wait";

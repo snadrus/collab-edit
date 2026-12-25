@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ProvenBoard</title>
+  <link rel="icon" href="/treboard.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/fonts/fonts.css">
+  <link rel="stylesheet" href="/ui/shell.css">
+  <link rel="stylesheet" href="/board/app.css">
+</head>
+<body>
+  <div id="app">
+    <header class="topbar" role="banner">
+      <a class="mark logo" href="/provenboard/" aria-label="ProvenBoard home"><img src="/treboard.svg" alt=""></a>
+      <input id="title" aria-label="Board title" value="Untitled board" maxlength="200" autocomplete="off">
+      <span id="status" class="status" role="status">Saved on this device</span>
+      <button type="button" id="open-btn" class="tool-text">Open</button>
+      <button type="button" id="export-btn" class="tool-text" aria-haspopup="true" aria-expanded="false">Export</button>
+      <input id="file-board" type="file" accept=".psboard,application/json,application/vnd.felaboard+json" hidden aria-label="Open board">
+      <input id="file-image" type="file" accept="image/*" hidden aria-label="Insert image">
+    </header>
+
+    <div id="workspace">
+      <aside id="frames-panel" aria-label="Frames">
+        <h2>Frames</h2>
+        <div id="frames-list"></div>
+      </aside>
+      <main id="stage">
+        <div id="viewport" data-testid="board-canvas" role="application" aria-label="Infinite canvas" tabindex="0"></div>
+        <div id="sel-toolbar" hidden role="toolbar" aria-label="Selection">
+          <label>Color <input id="sel-color" type="color" value="#fde293" aria-label="Color"></label>
+          <label>Size <input id="sel-size" type="number" min="10" max="72" value="16" aria-label="Text size"></label>
+          <button type="button" id="sel-lock">Lock</button>
+          <button type="button" id="sel-front">Front</button>
+          <button type="button" id="sel-back">Back</button>
+          <button type="button" id="sel-frame">Group into frame</button>
+          <button type="button" id="sel-delete">Delete</button>
+        </div>
+      </main>
+    </div>
+
+    <div id="toolbar" class="float-toolbar" role="toolbar" aria-label="Board tools">
+      <button type="button" data-tool="select" aria-pressed="true" title="Select (V)">Select</button>
+      <button type="button" data-tool="hand" aria-pressed="false" title="Hand (H)">Hand</button>
+      <button type="button" data-tool="sticky" aria-pressed="false" title="Sticky (S)">Sticky</button>
+      <button type="button" data-tool="rect" aria-pressed="false" title="Rectangle (R)">Rect</button>
+      <button type="button" data-tool="roundRect" aria-pressed="false" title="Rounded rectangle">Round</button>
+      <button type="button" data-tool="ellipse" aria-pressed="false" title="Ellipse (O)">Ellipse</button>
+      <button type="button" data-tool="diamond" aria-pressed="false" title="Diamond (D)">Diamond</button>
+      <button type="button" data-tool="connector" aria-pressed="false" title="Connector (C)">Connector</button>
+      <button type="button" data-tool="pen" aria-pressed="false" title="Pen (P)">Pen</button>
+      <button type="button" data-tool="marker" aria-pressed="false" title="Marker (M)">Marker</button>
+      <button type="button" data-tool="text" aria-pressed="false" title="Text (T)">Text</button>
+      <button type="button" data-tool="frame" aria-pressed="false" title="Frame (F)">Frame</button>
+      <button type="button" data-tool="image" aria-pressed="false" title="Image">Image</button>
+    </div>
+
+    <div id="phone-bar" class="phone-bar" role="toolbar" aria-label="Phone tools">
+      <button type="button" data-phone-tool="select">Select</button>
+      <button type="button" data-phone-tool="sticky">Sticky</button>
+      <button type="button" data-phone-tool="shape">Shape</button>
+      <button type="button" data-phone-tool="pen">Pen</button>
+      <button type="button" id="more-btn" aria-haspopup="dialog">More</button>
+    </div>
+
+    <div id="zoom-controls" class="zoom-controls">
+      <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+      <span id="zoom-label">100%</span>
+      <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+      <button type="button" id="zoom-fit" aria-label="Zoom to fit">Fit</button>
+      <button type="button" id="minimap-toggle" aria-pressed="true">Minimap</button>
+      <canvas id="minimap" width="160" height="100" aria-label="Minimap"></canvas>
+    </div>
+  </div>
+
+  <div id="export-pop" class="menu-pop" hidden>
+    <button type="button" data-export="png">PNG</button>
+    <button type="button" data-export="svg">SVG</button>
+    <button type="button" data-export="pdf">PDF</button>
+    <button type="button" data-export="json">.psboard JSON</button>
+  </div>
+
+  <div id="more-sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-label="More tools">
+    <button type="button" data-more="hand">Hand</button>
+    <button type="button" data-more="rect">Rectangle</button>
+    <button type="button" data-more="roundRect">Rounded rectangle</button>
+    <button type="button" data-more="ellipse">Ellipse</button>
+    <button type="button" data-more="diamond">Diamond</button>
+    <button type="button" data-more="connector">Connector</button>
+    <button type="button" data-more="marker">Marker</button>
+    <button type="button" data-more="text">Text</button>
+    <button type="button" data-more="frame">Frame</button>
+    <button type="button" data-more="image">Image</button>
+    <button type="button" data-more="frames">Frames</button>
+    <button type="button" data-more="export">Export</button>
+    <button type="button" data-more="open">Open</button>
+    <button type="button" id="more-close">Close</button>
+  </div>
+
+  <div id="frames-sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-label="Frames">
+    <h2>Frames</h2>
+    <div id="frames-sheet-list"></div>
+    <button type="button" id="frames-sheet-close">Close</button>
+  </div>
+
+  <div id="export-sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-label="Export">
+    <button type="button" data-export="png">PNG</button>
+    <button type="button" data-export="svg">SVG</button>
+    <button type="button" data-export="pdf">PDF</button>
+    <button type="button" data-export="json">.psboard JSON</button>
+    <button type="button" id="export-sheet-close">Close</button>
+  </div>
+
+  <div id="live" class="sr-only" aria-live="polite"></div>
+  <script type="module" src="/board/app.js"></script>
+</body>
+</html>

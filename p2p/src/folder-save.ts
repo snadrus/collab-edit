@@ -24,12 +24,15 @@ export const VOLUME_NAME = DEFAULT_VOLUME;
 export const TREPEN_DIR = "/TrePen";
 export const TREGRID_DIR = "/TreGrid";
 export const PROVENDECK_DIR = "/ProvenDeck";
+export const PROVENBOARD_DIR = "/ProvenBoard";
 /** New ProvenPen / ProvenGrid / ProvenDeck filenames. Older .trepen, .tregrid, .fipen, .figrid, .felarumi, .felanumio still open. */
 export const PEN_EXT = ".pspen";
 export const GRID_EXT = ".psgrid";
 export const DECK_EXT = ".psdeck";
+export const BOARD_EXT = ".psboard";
 export const DECK_MIME = "application/vnd.feladeck+json";
-export const NATIVE_EXT_RE = /\.(pspen|psgrid|psdeck|trepen|tregrid|fipen|figrid|felarumi|felanumio)$/i;
+export const BOARD_MIME = "application/vnd.felaboard+json";
+export const NATIVE_EXT_RE = /\.(pspen|psgrid|psdeck|psboard|trepen|tregrid|fipen|figrid|felarumi|felanumio)$/i;
 
 export function nativeExt(kind: "felarumi" | "felanumio" | "feladeck"): string {
   if (kind === "feladeck") return DECK_EXT;
