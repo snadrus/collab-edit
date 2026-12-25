@@ -2,20 +2,26 @@ import { assignColor } from "../../packages/core/src/palette.ts";
 import { type Reply, validId } from "../../packages/core/src/threads.ts";
 import {
   type Board,
+  type BoardFreeze,
   type BoardThread,
   blankBoard,
   cloneBoard,
   findObject,
   sanitizeBoard,
   sanitizeBoardThread,
+  sanitizeFreeze,
 } from "../../apps/provenboard/src/model.ts";
 import { applyBoardOp, emptyLww, pinWorld, type LwwState } from "../../apps/provenboard/src/sync.ts";
 import { castVote, endVote, startVote } from "../../apps/provenboard/src/voting.ts";
+import { boardContentHash, findFreeze, snapshotBoard } from "../../apps/provenboard/src/freeze.ts";
+import { verifyFreeze } from "../../apps/provenboard/src/verify.ts";
 import {
   type Role,
   type ShareTokens,
   ensureTokens,
   normalizeRole,
+  BOARD_LOCK_TYPES,
+  BOARD_LOCKED_MUTATIONS,
   BOARD_REACT_EMOJIS,
   BOARD_VOTE_TYPES,
   permitsBoardRole,
@@ -202,12 +208,24 @@ export class BoardSession {
     this.broadcast({ t: "bye", sid: conn.sid }, null);
   }
 
-  handle(conn: BoardConn, msg: Record<string, unknown>): void {
+  lockedFor(conn: BoardConn): boolean {
+    return this.board.lockedByOwner === true && !conn.owner;
+  }
+
+  async handle(conn: BoardConn, msg: Record<string, unknown>): Promise<void> {
     const t = typeof msg.t === "string" ? msg.t : "";
     if (!t) return;
     if (t === "hello") return;
+    if (BOARD_LOCK_TYPES.has(t) && !conn.owner) {
+      this.send(conn, { t: "reject", reqId: msg.reqId ?? null, reason: "owner only", error: "owner only" });
+      return;
+    }
     if (!conn.owner && !permitsBoardRole(conn.role, t)) {
       this.send(conn, { t: "reject", reqId: msg.reqId ?? null, reason: rejectReason(conn.role), error: rejectReason(conn.role) });
+      return;
+    }
+    if (this.lockedFor(conn) && BOARD_LOCKED_MUTATIONS.has(t)) {
+      this.send(conn, { t: "reject", reqId: msg.reqId ?? null, reason: "board locked", error: "board locked" });
       return;
     }
     if (t === "sel") this.onSel(conn, msg);
@@ -222,6 +240,9 @@ export class BoardSession {
     else if (t === "spotlight") this.onSpotlight(conn, msg);
     else if (t === "timer:start" || t === "timer:pause" || t === "timer:add" || t === "timer:reset") this.onTimer(conn, t, msg);
     else if (BOARD_VOTE_TYPES.has(t)) this.onVote(conn, t, msg);
+    else if (t === "freeze:append") await this.onFreezeAppend(conn, msg);
+    else if (t === "freeze:restore") this.onFreezeRestore(conn, msg);
+    else if (t === "board:lock") this.onBoardLock(conn, msg);
     else if (BOARD_OPS.has(t)) this.onBoardOp(conn, msg);
     else if (t === "comment:add" || t === "thread") this.onCommentAdd(conn, msg);
     else if (t === "comment:reply" || t === "reply") this.onReply(conn, msg);
@@ -384,6 +405,72 @@ export class BoardSession {
   publishVote(): void {
     this.state.rev += 1;
     this.broadcast({ t: "vote", rev: this.state.rev, board: cloneBoard(this.board), voteSessions: this.board.voteSessions || [] }, null);
+    this.persist();
+  }
+
+  async onFreezeAppend(conn: BoardConn, msg: Record<string, unknown>): Promise<void> {
+    const freeze = sanitizeFreeze(msg.freeze);
+    if (!freeze) {
+      this.send(conn, { t: "reject", reqId: msg.reqId ?? null, reason: "bad freeze", error: "bad freeze" });
+      return;
+    }
+    if (!freeze.pieceCid.trim()) {
+      this.send(conn, { t: "reject", reqId: msg.reqId ?? null, reason: "pieceCid required", error: "pieceCid required" });
+      return;
+    }
+    const current = boardContentHash(this.board);
+    if (freeze.contentHash.toLowerCase() !== current.toLowerCase()) {
+      this.send(conn, { t: "reject", reqId: msg.reqId ?? null, reason: "content hash mismatch", error: "content hash mismatch" });
+      return;
+    }
+    const status = await verifyFreeze(this.board, freeze);
+    if (status !== "Valid") {
+      this.send(conn, { t: "reject", reqId: msg.reqId ?? null, reason: "invalid signature", error: "invalid signature" });
+      return;
+    }
+    const next: BoardFreeze = freeze;
+    this.board.freezes = [...(this.board.freezes || []).filter((item) => item.id !== next.id), next];
+    this.board.pieceCid = next.pieceCid;
+    this.publishFreeze();
+  }
+
+  onFreezeRestore(conn: BoardConn, msg: Record<string, unknown>): void {
+    const id = typeof msg.id === "string" ? msg.id : "";
+    const freeze = id ? findFreeze(this.board, id) : undefined;
+    if (!freeze) {
+      this.send(conn, { t: "reject", reqId: msg.reqId ?? null, reason: "unknown freeze", error: "unknown freeze" });
+      return;
+    }
+    const restored = snapshotBoard(this.board, freeze.snapshot);
+    restored.freezes = this.board.freezes;
+    restored.lockedByOwner = this.board.lockedByOwner;
+    restored.pieceCid = freeze.pieceCid;
+    if (this.board.voteSessions) restored.voteSessions = this.board.voteSessions;
+    this.title = restored.title;
+    this.state = emptyLww(restored, this.state.rev + 1);
+    this.broadcast({ t: "freeze:restore", id: freeze.id, rev: this.state.rev, sid: conn.sid, board: cloneBoard(this.board), title: this.title }, null);
+    this.persist();
+  }
+
+  onBoardLock(conn: BoardConn, msg: Record<string, unknown>): void {
+    if (!conn.owner) {
+      this.send(conn, { t: "reject", reqId: msg.reqId ?? null, reason: "owner only", error: "owner only" });
+      return;
+    }
+    if (typeof msg.locked !== "boolean") {
+      this.send(conn, { t: "reject", reqId: msg.reqId ?? null, reason: "bad lock", error: "bad lock" });
+      return;
+    }
+    if (msg.locked) this.board.lockedByOwner = true;
+    else delete this.board.lockedByOwner;
+    this.state.rev += 1;
+    this.broadcast({ t: "board:lock", locked: this.board.lockedByOwner === true, rev: this.state.rev, board: cloneBoard(this.board) }, null);
+    this.persist();
+  }
+
+  publishFreeze(): void {
+    this.state.rev += 1;
+    this.broadcast({ t: "freeze", rev: this.state.rev, board: cloneBoard(this.board), freezes: this.board.freezes || [] }, null);
     this.persist();
   }
 
@@ -552,6 +639,8 @@ export class BoardSession {
       })),
       threads: this.threads,
       timer: snapshotTimer(this.timer, Date.now()),
+      lockedByOwner: this.board.lockedByOwner === true,
+      owner: conn.owner === true,
       ...(conn.owner ? { tokens: this.tokens, access: this.access } : {}),
     });
   }

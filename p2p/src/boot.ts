@@ -1423,7 +1423,9 @@ async function hostBoard(sock: AppSocket, wire: Wire, id: string): Promise<void>
     sock,
     () => !!boardSession,
     (hello) => boardSession!.connect(bridge, hello),
-    (conn, msg) => boardSession!.handle(conn, msg),
+    (conn, msg) => {
+      void boardSession!.handle(conn, msg);
+    },
   );
   wire.onJoin((peer) => wire.send(peer, { k: "owner" }));
   wire.onMessage((from, body) => {
@@ -1440,7 +1442,7 @@ async function hostBoard(sock: AppSocket, wire: Wire, id: string): Promise<void>
       remotes.set(from, remote);
       return;
     }
-    if (remote.conn) boardSession.handle(remote.conn, rec);
+    if (remote.conn) void boardSession.handle(remote.conn, rec);
   });
   wire.onLeave((peer) => {
     const remote = remotes.get(peer);

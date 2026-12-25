@@ -117,6 +117,28 @@ export interface VoteSession {
   endedAt?: number;
 }
 
+export type FreezeMethod = "wallet" | "passkey";
+
+/** Signed design freeze. Snapshot is the restorable title + objects at signing time. */
+export interface BoardFreeze {
+  id: Id;
+  signer: string;
+  name?: string;
+  method: FreezeMethod;
+  timestamp: number;
+  purpose: string;
+  contentHash: string;
+  pieceCid: string;
+  message: string;
+  signature: string;
+  snapshot: BoardSnapshot;
+}
+
+export interface BoardSnapshot {
+  title: string;
+  objects: BoardObject[];
+}
+
 export interface Board {
   v: 1;
   type: "board";
@@ -125,6 +147,12 @@ export interface Board {
   camera: Camera;
   /** Dot-vote rounds. Persisted with the board and excluded from the freeze hash. */
   voteSessions?: VoteSession[];
+  /** Signed design freezes. Persisted with the board and excluded from the freeze hash. */
+  freezes?: BoardFreeze[];
+  /** Optional owner lock. When true, the hub rejects non-owner board mutations. Excluded from the freeze hash. */
+  lockedByOwner?: boolean;
+  /** Last recorded Filecoin PieceCID for this board. Excluded from the freeze hash. */
+  pieceCid?: string;
 }
 
 export type Id = string;
@@ -619,7 +647,58 @@ export function sanitizeBoard(input: unknown): Board {
     voteSessions.push(session);
   }
   if (voteSessions.length) board.voteSessions = voteSessions;
+  const freezes = Array.isArray(input.freezes) ? input.freezes : [];
+  const seenFreezes = new Set<string>();
+  const cleanFreezes: BoardFreeze[] = [];
+  for (const item of freezes) {
+    const freeze = sanitizeFreeze(item);
+    if (!freeze || seenFreezes.has(freeze.id)) continue;
+    seenFreezes.add(freeze.id);
+    cleanFreezes.push(freeze);
+  }
+  if (cleanFreezes.length) board.freezes = cleanFreezes;
+  if (input.lockedByOwner === true) board.lockedByOwner = true;
+  const pieceCid = clip(input.pieceCid, 200);
+  if (pieceCid) board.pieceCid = pieceCid;
   return board;
+}
+
+export function sanitizeSnapshot(input: unknown): BoardSnapshot | null {
+  if (!isRecord(input)) return null;
+  const title = clip(input.title, 200) || "Untitled board";
+  const objects: BoardObject[] = [];
+  const seen = new Set<string>();
+  const raw = Array.isArray(input.objects) ? input.objects : [];
+  for (const item of raw) {
+    const obj = sanitizeObject(item);
+    if (!obj || seen.has(obj.id)) continue;
+    seen.add(obj.id);
+    const copy = { ...obj };
+    delete copy.votes;
+    objects.push(copy);
+  }
+  return { title, objects };
+}
+
+export function sanitizeFreeze(input: unknown): BoardFreeze | null {
+  if (!isRecord(input)) return null;
+  const id = clip(input.id, 80);
+  const signer = clip(input.signer, 80);
+  const method: FreezeMethod | null = input.method === "passkey" ? "passkey" : input.method === "wallet" ? "wallet" : null;
+  const timestamp = finite(input.timestamp, NaN);
+  const purpose = clip(input.purpose, 200);
+  const contentHash = clip(input.contentHash, 80).toLowerCase();
+  const pieceCid = clip(input.pieceCid, 200);
+  const message = typeof input.message === "string" ? input.message.replace(/\u0000/g, "").slice(0, 4000) : "";
+  const signature = clip(input.signature, 200);
+  const snapshot = sanitizeSnapshot(input.snapshot);
+  if (!id || !signer || !method || !Number.isFinite(timestamp) || !purpose || !contentHash || !message || !signature || !snapshot) {
+    return null;
+  }
+  const freeze: BoardFreeze = { id, signer, method, timestamp, purpose, contentHash, pieceCid, message, signature, snapshot };
+  const name = clip(input.name, 40);
+  if (name) freeze.name = name;
+  return freeze;
 }
 
 export function parseBoard(raw: string): Board {
@@ -669,6 +748,9 @@ export function serializeBoard(board: Board): string {
   const objects = [...clean.objects].sort((a, b) => a.z - b.z || a.id.localeCompare(b.id));
   const payload: Record<string, unknown> = { v: 1, type: "board", title: clean.title, camera: clean.camera, objects };
   if (clean.voteSessions?.length) payload.voteSessions = clean.voteSessions;
+  if (clean.freezes?.length) payload.freezes = clean.freezes;
+  if (clean.lockedByOwner) payload.lockedByOwner = true;
+  if (clean.pieceCid) payload.pieceCid = clean.pieceCid;
   return JSON.stringify(stable(payload));
 }
 

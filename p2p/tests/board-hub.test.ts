@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { type Hex } from "viem";
 import { blankBoard, makeConnector, makeSticky } from "../../apps/provenboard/src/model.ts";
+import { freezeBoard, signerFromPrivateKey } from "../../apps/provenboard/src/sign.ts";
+import { verifyFreeze } from "../../apps/provenboard/src/verify.ts";
 import { BoardSession, snapshotTimer, timerRemainingMs } from "../src/board-hub.ts";
 import { freshTokens, permitsBoardRole } from "../src/roles.ts";
+
+const KEY = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80" as Hex;
+const HOST = { ensureBoardPieceCid: async () => "bafyHubPieceCid" };
 
 function sock() {
   const inbox: unknown[] = [];
@@ -37,6 +43,10 @@ describe("permitsBoardRole", () => {
     assert.equal(permitsBoardRole("edit", "vote:cast"), true);
     assert.equal(permitsBoardRole("comment", "vote:cast"), false);
     assert.equal(permitsBoardRole("view", "vote:cast"), false);
+    assert.equal(permitsBoardRole("edit", "freeze:append"), true);
+    assert.equal(permitsBoardRole("edit", "freeze:restore"), true);
+    assert.equal(permitsBoardRole("comment", "freeze:append"), false);
+    assert.equal(permitsBoardRole("view", "freeze:restore"), false);
   });
 });
 
@@ -286,5 +296,65 @@ describe("board hub", () => {
     const saved = session.guestRecord();
     assert.equal(saved.board.voteSessions?.some((item) => item.id === "vote-two" && item.state === "open"), true);
     assert.equal(saved.board.objects.find((obj) => obj.id === inside.id)?.votes?.["v.vote-scope:ed2"], 2);
+  });
+
+  it("accepts a signed freeze with pieceCid, rejects bad signatures, restores snapshots, and owner-locks the board", async () => {
+    const tokens = freshTokens();
+    const session = BoardSession.create("board9", { title: "Sketch", rev: 0, board: blankBoard("Sketch"), tokens });
+    const ownerSock = sock();
+    const owner = session.connect(ownerSock, { t: "hello", sid: "owner1", name: "Owner", owner: true });
+    const editorSock = sock();
+    const editor = session.connect(editorSock, { t: "hello", sid: "ed1", name: "Editor", token: tokens.edit });
+    const commentSock = sock();
+    const commenter = session.connect(commentSock, { t: "hello", sid: "c1", name: "Casey", token: tokens.comment });
+    const sticky = makeSticky(20, 20, 1, "Frozen");
+    await session.handle(owner, { t: "obj:add", object: sticky });
+
+    await session.handle(commenter, { t: "freeze:append", freeze: { id: "nope" } });
+    assert.equal((commentSock.inbox.find((msg) => (msg as { t: string }).t === "reject") as { reason: string }).reason, "comment only");
+
+    const freeze = await freezeBoard(session.board, signerFromPrivateKey(KEY, "wallet", "Ada"), { timestamp: 42, purpose: "Ship" }, HOST);
+    await session.handle(editor, { t: "freeze:append", freeze: { ...freeze, pieceCid: "" } });
+    assert.equal((editorSock.inbox.filter((msg) => (msg as { t: string }).t === "reject").at(-1) as { error: string }).error, "pieceCid required");
+
+    const noCid = { ...freeze, pieceCid: "x" };
+    await session.handle(editor, { t: "freeze:append", freeze: noCid });
+    assert.equal((editorSock.inbox.filter((msg) => (msg as { t: string }).t === "reject").at(-1) as { error: string }).error, "invalid signature");
+
+    await session.handle(editor, { t: "freeze:append", freeze: { ...freeze, signature: "0x" + "11".repeat(65) } });
+    assert.equal((editorSock.inbox.filter((msg) => (msg as { t: string }).t === "reject").at(-1) as { error: string }).error, "invalid signature");
+
+    await session.handle(editor, { t: "freeze:append", freeze });
+    assert.equal(session.board.freezes?.length, 1);
+    assert.equal(session.board.freezes?.[0]?.pieceCid, "bafyHubPieceCid");
+    assert.equal(await verifyFreeze(session.board, session.board.freezes![0]!), "Valid");
+
+    await session.handle(editor, { t: "obj:update", id: sticky.id, patch: { text: "Changed" } });
+    assert.equal(await verifyFreeze(session.board, session.board.freezes![0]!), "Modified after signing");
+
+    await session.handle(commenter, { t: "freeze:restore", id: freeze.id });
+    assert.equal((commentSock.inbox.filter((msg) => (msg as { t: string }).t === "reject").at(-1) as { reason: string }).reason, "comment only");
+    await session.handle(editor, { t: "freeze:restore", id: freeze.id });
+    const restored = session.board.objects.find((obj) => obj.id === sticky.id);
+    assert.equal(restored?.type === "sticky" && restored.text, "Frozen");
+    assert.equal(await verifyFreeze(session.board, session.board.freezes![0]!), "Valid");
+
+    await session.handle(editor, { t: "board:lock", locked: true });
+    assert.equal((editorSock.inbox.filter((msg) => (msg as { t: string }).t === "reject").at(-1) as { reason: string }).reason, "owner only");
+    await session.handle(owner, { t: "board:lock", locked: true });
+    assert.equal(session.board.lockedByOwner, true);
+    await session.handle(editor, { t: "obj:update", id: sticky.id, patch: { text: "Nope" } });
+    assert.equal((editorSock.inbox.filter((msg) => (msg as { t: string }).t === "reject").at(-1) as { reason: string }).reason, "board locked");
+    await session.handle(editor, { t: "title", title: "Hacked" });
+    assert.equal((editorSock.inbox.filter((msg) => (msg as { t: string }).t === "reject").at(-1) as { reason: string }).reason, "board locked");
+    await session.handle(editor, { t: "freeze:restore", id: freeze.id });
+    assert.equal((editorSock.inbox.filter((msg) => (msg as { t: string }).t === "reject").at(-1) as { reason: string }).reason, "board locked");
+    await session.handle(owner, { t: "obj:update", id: sticky.id, patch: { text: "Owner edit" } });
+    assert.equal(session.board.objects.find((obj) => obj.id === sticky.id)?.type === "sticky" && session.board.objects.find((obj) => obj.id === sticky.id)?.text, "Owner edit");
+    await session.handle(owner, { t: "board:lock", locked: false });
+    assert.equal(session.board.lockedByOwner, undefined);
+    await session.handle(editor, { t: "obj:update", id: sticky.id, patch: { text: "Unlocked" } });
+    const unlocked = session.board.objects.find((obj) => obj.id === sticky.id);
+    assert.equal(unlocked?.type === "sticky" && unlocked.text, "Unlocked");
   });
 });

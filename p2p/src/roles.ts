@@ -218,6 +218,28 @@ export const BOARD_EDITOR_WORKSHOP_TYPES = new Set(["spotlight", "timer:start", 
 /** Decision O1: only the edit role (and owner) may start, cast, or end a dot vote. */
 export const BOARD_VOTE_TYPES = new Set(["vote:start", "vote:cast", "vote:end"]);
 
+/** Decision BOARD-07: editors may append a freeze or restore a signed snapshot. */
+export const BOARD_FREEZE_TYPES = new Set(["freeze:append", "freeze:restore"]);
+
+/** Owner-only lock toggle. */
+export const BOARD_LOCK_TYPES = new Set(["board:lock"]);
+
+/** Mutations the hub rejects from non-owners while the board is owner-locked. */
+export const BOARD_LOCKED_MUTATIONS = new Set([
+  "obj:add",
+  "obj:update",
+  "obj:move",
+  "obj:delete",
+  "obj:order",
+  "obj:reparent",
+  "conn:add",
+  "conn:update",
+  "conn:delete",
+  "text:update",
+  "title",
+  "freeze:restore",
+]);
+
 export const BOARD_REACT_EMOJIS = ["👍", "❤️", "👏", "🎉", "👀", "❓"] as const;
 
 export function isBoardObjectMessage(t: string): boolean {
@@ -242,6 +264,7 @@ export function permitsBoardRole(role: Role, t: string): boolean {
       BOARD_COMMENT_TYPES.has(t) ||
       BOARD_EDITOR_WORKSHOP_TYPES.has(t) ||
       BOARD_VOTE_TYPES.has(t) ||
+      BOARD_FREEZE_TYPES.has(t) ||
       t === "comment:resolve" ||
       t === "sel" ||
       t === "laser" ||
