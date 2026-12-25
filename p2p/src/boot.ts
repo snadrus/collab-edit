@@ -79,6 +79,8 @@ function ownerKey(kind: "doc" | "book" | "deck" | "pdf" | "board", id: string): 
 function rememberSecret(kind: "doc" | "book" | "deck" | "pdf" | "board", id: string): string {
   const parts = splitRoomFragment(location.hash);
   const hashTail = parts.token || parts.fp ? "&" + joinRoomFragment({ secret: "", token: parts.token, fp: parts.fp }) : "";
+  // Private #fp= fragments and role tokens stay in the URL hash only. Never persist them.
+  if (parts.fp && !parts.secret) return "";
   if (parts.secret) {
     localStorage.setItem(secretKey(kind, id), parts.secret);
     history.replaceState(null, "", location.pathname + location.search + "#" + parts.secret + hashTail);
@@ -527,6 +529,16 @@ function deckFromSaved(file: Record<string, unknown> | null): { deck: Deck; titl
   }
 }
 
+function boardFromSaved(file: Record<string, unknown> | null): { board: Board; title: string } | null {
+  if (!file) return null;
+  try {
+    const board = parseBoard(JSON.stringify(file.board && typeof file.board === "object" ? file.board : file));
+    return { board, title: String(file.title || board.title || "Untitled board") };
+  } catch {
+    return null;
+  }
+}
+
 async function openPrivateDeckLink(): Promise<void> {
   if (!splitPrivateFragment(location.hash).fp) return;
   if (deckIdFromPath()) return;
@@ -544,6 +556,15 @@ async function openPrivatePdfLink(): Promise<void> {
   const name = new URLSearchParams(location.search).get("name") || "Private PDF";
   (window as unknown as { __p2pPrivatePdf?: { bytes: Uint8Array; title: string } }).__p2pPrivatePdf = { bytes, title: name };
   window.dispatchEvent(new CustomEvent("provensign-private"));
+}
+
+async function openPrivateBoardLink(): Promise<void> {
+  if (!splitPrivateFragment(location.hash).fp) return;
+  if (boardIdFromPath()) return;
+  const opened = boardFromSaved(await readSavedVersion());
+  if (!opened) return;
+  (window as unknown as { __p2pPrivateBoard?: { board: Board; title: string } }).__p2pPrivateBoard = opened;
+  window.dispatchEvent(new CustomEvent("provenboard-private"));
 }
 
 async function readSavedVersion(): Promise<Record<string, unknown> | null> {
@@ -1434,6 +1455,11 @@ async function hostBoard(sock: AppSocket, wire: Wire, id: string): Promise<void>
       wire.send(from, { k: "owner" });
       return;
     }
+    if (rec.k === "copy" && boardSession) {
+      if (receiveCopy("board", id, rec, boardSession.rev)) noticeCopy(String(rec.from || "A participant"));
+      wire.send(from, { k: "copy-ack" });
+      return;
+    }
     if (rec.k === "owner" || !boardSession) return;
     let remote = remotes.get(from);
     if (!remote) {
@@ -1459,6 +1485,17 @@ function joinBoard(sock: AppSocket, wire: Wire, id: string): void {
   const queue: string[] = [];
   let hello = "";
   let lastOwner: string | null = null;
+  const guestCopy = installGuestCopy({
+    kind: "board",
+    id,
+    ownerOnline: () => !!ownerPeer,
+    ownerName: () => "",
+    sendToOwner: (body) => {
+      if (ownerPeer) wire.send(ownerPeer, body);
+    },
+    offerWhenAway: true,
+  });
+  guestSave = () => guestCopy.saveNow();
   const flush = () => {
     if (!ownerPeer) return;
     for (const data of queue.splice(0)) wire.send(ownerPeer, JSON.parse(data) as unknown);
@@ -1502,6 +1539,11 @@ function joinBoard(sock: AppSocket, wire: Wire, id: string): void {
       }
       flush();
       unlock();
+      guestCopy.ownerBack();
+      return;
+    }
+    if (rec?.k === "copy-ack") {
+      guestCopy.acked();
       return;
     }
     if (!rec || rec.k) return;
@@ -2403,6 +2445,7 @@ if ((window as unknown as { __FELARUMI_P2P__?: boolean }).__FELARUMI_P2P__) {
     bar.textContent = DECK_WAIT;
     bar.style.cssText = "position:sticky;top:0;z-index:80;background:#fef7e0;color:#202124;padding:8px 16px;text-align:center";
     document.body.prepend(bar);
+    void openPrivateBoardLink();
   } else if (isDeckPage()) {
     const bar = document.createElement("div");
     bar.id = "p2p-wait";

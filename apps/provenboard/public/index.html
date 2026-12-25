@@ -20,20 +20,21 @@
       <a class="mark logo" href="/provenboard/" aria-label="ProvenBoard home"><img src="/treboard.svg" alt=""></a>
       <input id="title" aria-label="Board title" value="Untitled board" maxlength="200" autocomplete="off">
       <span id="status" class="status" role="status">Saved on this device</span>
+      <span id="offline-chip" class="offline-chip" data-testid="offline-chip" role="status" aria-live="polite" hidden>Offline — changes queued locally</span>
       <div id="avatars" class="avatars" aria-label="People here"></div>
-      <button type="button" id="people-btn" class="tool-text" aria-haspopup="dialog" aria-controls="participants">People</button>
-      <button type="button" id="vote-btn" class="tool-text" aria-haspopup="dialog" aria-controls="vote-panel">Vote</button>
-      <button type="button" id="freeze-btn" class="tool-text" aria-haspopup="dialog" aria-controls="freeze-dialog">Freeze</button>
+      <button type="button" id="people-btn" class="tool-text" aria-haspopup="dialog" aria-controls="participants" aria-label="People">People</button>
+      <button type="button" id="vote-btn" class="tool-text" aria-haspopup="dialog" aria-controls="vote-panel" aria-label="Vote">Vote</button>
+      <button type="button" id="freeze-btn" class="tool-text" aria-haspopup="dialog" aria-controls="freeze-dialog" aria-label="Freeze">Freeze</button>
       <button type="button" id="freeze-badge" class="freeze-badge" hidden aria-haspopup="dialog" aria-controls="freeze-panel"></button>
-      <button type="button" id="timer-btn" class="tool-text" aria-haspopup="true">Timer</button>
+      <button type="button" id="timer-btn" class="tool-text" aria-haspopup="dialog" aria-controls="timer-pop" aria-label="Timer">Timer</button>
       <span id="timer-display" class="timer-display" hidden>0:00</span>
       <span id="timer-up" class="timer-up" hidden>Time is up</span>
       <button type="button" id="react-btn" class="tool-text" aria-haspopup="true" aria-label="Reactions">React</button>
       <button type="button" id="spotlight-btn" class="tool-text">Bring everyone to me</button>
       <button type="button" id="open-btn" class="tool-text">Open</button>
       <button type="button" id="export-btn" class="tool-text" aria-haspopup="true" aria-expanded="false">Export</button>
-      <button type="button" id="comments-btn" class="tool-text" aria-haspopup="dialog">Comments</button>
-      <button type="button" id="share" class="share" aria-haspopup="dialog">Share</button>
+      <button type="button" id="comments-btn" class="tool-text" aria-haspopup="dialog" aria-controls="comments">Comments</button>
+      <button type="button" id="share" class="share" aria-haspopup="dialog" aria-controls="share-dialog">Share</button>
       <input id="file-board" type="file" accept=".psboard,application/json,application/vnd.felaboard+json" hidden aria-label="Open board">
       <input id="file-image" type="file" accept="image/*" hidden aria-label="Insert image">
     </header>
@@ -61,7 +62,7 @@
           <button type="button" id="sel-delete">Delete</button>
         </div>
       </main>
-      <aside id="participants" hidden aria-label="Participants">
+      <aside id="participants" hidden role="dialog" aria-modal="true" aria-label="Participants">
         <div class="panel-head">
           <h2>Participants</h2>
           <button type="button" id="participants-close">Close</button>
@@ -69,7 +70,7 @@
         <div id="participants-votes" class="vote-remaining" hidden></div>
         <div id="participants-list"></div>
       </aside>
-      <aside id="freeze-panel" hidden aria-label="Freeze history">
+      <aside id="freeze-panel" hidden role="dialog" aria-modal="true" aria-label="Freeze history">
         <div class="panel-head">
           <h2>Freeze history</h2>
           <button type="button" id="freeze-panel-close">Close</button>
@@ -78,7 +79,7 @@
         <button type="button" id="freeze-lock-btn" hidden>Lock board</button>
         <div id="freeze-list"></div>
       </aside>
-      <aside id="vote-panel" hidden aria-label="Vote">
+      <aside id="vote-panel" hidden role="dialog" aria-modal="true" aria-label="Vote">
         <div class="panel-head">
           <h2>Vote</h2>
           <button type="button" id="vote-close">Close</button>
@@ -119,11 +120,12 @@
     </div>
 
     <div id="phone-bar" class="phone-bar" role="toolbar" aria-label="Phone tools">
-      <button type="button" data-phone-tool="select">Select</button>
-      <button type="button" data-phone-tool="sticky">Sticky</button>
-      <button type="button" data-phone-tool="shape">Shape</button>
-      <button type="button" data-phone-tool="pen">Pen</button>
-      <button type="button" id="more-btn" aria-haspopup="dialog">More</button>
+      <button type="button" data-phone-tool="select" aria-pressed="true" aria-label="Select">Select</button>
+      <button type="button" data-phone-tool="sticky" aria-pressed="false" aria-label="Sticky">Sticky</button>
+      <button type="button" data-phone-tool="shape" aria-pressed="false" aria-label="Shape">Shape</button>
+      <button type="button" data-phone-tool="pen" aria-pressed="false" aria-label="Pen">Pen</button>
+      <button type="button" data-phone-tool="comment" aria-pressed="false" aria-label="Comment">Comment</button>
+      <button type="button" id="more-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="more-sheet" aria-label="More">More</button>
     </div>
 
     <div id="zoom-controls" class="zoom-controls">
@@ -131,7 +133,7 @@
       <span id="zoom-label">100%</span>
       <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
       <button type="button" id="zoom-fit" aria-label="Zoom to fit">Fit</button>
-      <button type="button" id="minimap-toggle" aria-pressed="true">Minimap</button>
+      <button type="button" id="minimap-toggle" aria-pressed="true" aria-label="Minimap">Minimap</button>
       <canvas id="minimap" width="160" height="100" aria-label="Minimap"></canvas>
     </div>
   </div>
@@ -184,7 +186,7 @@
     <button type="button" id="export-sheet-close">Close</button>
   </div>
 
-  <div id="timer-pop" class="menu-pop" hidden>
+  <div id="timer-pop" class="menu-pop" hidden role="dialog" aria-modal="true" aria-label="Timer">
     <div class="timer-controls" id="timer-edit-controls">
       <button type="button" data-timer-preset="60">1 min</button>
       <button type="button" data-timer-preset="300">5 min</button>
@@ -198,7 +200,7 @@
     <p id="timer-view-only" hidden>Countdown</p>
   </div>
 
-  <div id="react-pop" class="menu-pop react-pop" hidden>
+  <div id="react-pop" class="menu-pop react-pop" hidden role="dialog" aria-label="Reactions">
     <button type="button" data-react="👍" aria-label="Thumbs up">👍</button>
     <button type="button" data-react="❤️" aria-label="Heart">❤️</button>
     <button type="button" data-react="👏" aria-label="Clap">👏</button>

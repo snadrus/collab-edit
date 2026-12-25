@@ -1,5 +1,5 @@
 /**
- * Private ProvenPen / ProvenGrid links. A file saved in a private ProvenStorage folder is shared as
+ * Private ProvenPen / ProvenGrid / ProvenDeck / ProvenSign / ProvenBoard links. A file saved in a private ProvenStorage folder is shared as
  * `…/?…#<room secret>&fp=<private share fragment>` (or `#fp=…` with no room). Everything after `fp=` is the
  * fil-folders private share fragment: the file key, a throwaway signer and its delivery. It stays in the URL
  * fragment, so it never reaches a server; the encrypted piece is fetched from the storage provider's gated

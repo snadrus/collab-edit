@@ -72,6 +72,7 @@ import {
 } from "./workshop.ts";
 import { hostBase, routePath, shareLink } from "../../../p2p/src/host-base.ts";
 import { appendRoleShareRows, joinRoomFragment, liveShareLink, roleTokenFromHash, splitRoomFragment } from "../../../p2p/src/roles.ts";
+import { readPrivateVersion, splitPrivateFragment } from "../../../p2p/src/private-link.ts";
 import {
   FREEZE_COST,
   FREEZE_PURPOSE,
@@ -141,6 +142,13 @@ let freezeStatus: FreezeStatus | "" = "";
 let walletCalls = 0;
 let passkeyCalls = 0;
 let lastObjectClick: { id: string; at: number } | null = null;
+let ownerAway = false;
+let hubUp = false;
+let privateOpen = false;
+let reconnectTimer = 0;
+const OFFLINE_CHIP = "Offline — changes queued locally";
+const AWAY_BANNER = "Owner is away — read-only";
+const AWAY_CHIP = "Owner is away — read-only";
 
 type Drag =
   | { kind: "pan"; x: number; y: number; cx: number; cy: number }
@@ -169,13 +177,46 @@ function announce(text: string): void {
 }
 
 function canEdit(): boolean {
+  if (ownerAway) return false;
   if (role !== "edit") return false;
   if (board.lockedByOwner && !owner) return false;
   return true;
 }
 
 function canComment(): boolean {
+  if (ownerAway) return false;
   return role === "edit" || role === "comment";
+}
+
+function browserOffline(): boolean {
+  return navigator.onLine === false;
+}
+
+function hubDisconnected(): boolean {
+  return live && liveReady && !hubUp;
+}
+
+function isOffline(): boolean {
+  return browserOffline() || hubDisconnected() || ownerAway;
+}
+
+function paintOfflineChip(): void {
+  let chip = document.getElementById("offline-chip");
+  if (!chip) {
+    chip = document.createElement("div");
+    chip.id = "offline-chip";
+    chip.dataset.testid = "offline-chip";
+    chip.setAttribute("role", "status");
+    chip.setAttribute("aria-live", "polite");
+    chip.hidden = true;
+    document.body.append(chip);
+  }
+  const offline = isOffline();
+  chip.hidden = !offline;
+  chip.textContent = ownerAway ? AWAY_CHIP : OFFLINE_CHIP;
+  document.body.dataset.offline = offline ? "1" : "0";
+  if (offline) setStatus(chip.textContent || OFFLINE_CHIP);
+  else if (live) setStatus(owner ? "Saved on this device" : "Live");
 }
 
 function displayName(): string {
@@ -226,11 +267,13 @@ function commit(): void {
 
 function persist(): void {
   window.clearTimeout(saveTimer);
-  setStatus("Saving…");
+  if (!isOffline()) setStatus("Saving…");
   saveTimer = window.setTimeout(() => {
     try {
-      localStorage.setItem(STORE_KEY, serializeBoard({ ...board, camera }));
-      setStatus(live ? (owner ? "Saved on this device" : "Live") : "Saved on this device");
+      // Private #fp= boards stay in memory. Never persist the fragment, room secret, or decrypted payload keys.
+      if (!privateOpen) localStorage.setItem(STORE_KEY, serializeBoard({ ...board, camera }));
+      if (isOffline()) paintOfflineChip();
+      else setStatus(live ? (owner ? "Saved on this device" : "Live") : "Saved on this device");
     } catch {
       setStatus("Could not save");
     }
@@ -258,6 +301,11 @@ function setTool(next: Tool): void {
   tool = next;
   document.querySelectorAll<HTMLButtonElement>("[data-tool]").forEach((btn) => {
     btn.setAttribute("aria-pressed", btn.dataset.tool === next ? "true" : "false");
+  });
+  document.querySelectorAll<HTMLButtonElement>("[data-phone-tool]").forEach((btn) => {
+    const kind = btn.dataset.phoneTool || "";
+    const on = kind === "shape" ? isShapeTool(next) || next === "connector" : kind === next;
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
   });
   viewport().style.cursor = next === "hand" ? "grab" : next === "select" ? "default" : next === "laser" ? "crosshair" : "crosshair";
   sendSel(true);
@@ -492,12 +540,24 @@ function paintSelectionBar(): void {
 
 function paintRole(): void {
   const banner = $("#role-banner");
+  if (ownerAway) {
+    banner.hidden = false;
+    banner.textContent = AWAY_BANNER;
+    banner.setAttribute("role", "status");
+    document.body.dataset.role = "view";
+    ($("#title") as HTMLInputElement).readOnly = true;
+    paintOfflineChip();
+    const viewOnly = $("#timer-view-only");
+    if (viewOnly) viewOnly.hidden = false;
+    const editControls = $("#timer-edit-controls");
+    if (editControls) editControls.hidden = true;
+    return;
+  }
   banner.hidden = role === "edit";
   banner.textContent = role === "comment" ? "Commenting" : role === "view" ? "Viewing" : "";
   document.body.dataset.role = role;
   ($("#title") as HTMLInputElement).readOnly = !canEdit();
   if (board.lockedByOwner && !owner) {
-    const banner = $("#role-banner");
     banner.hidden = false;
     banner.textContent = role === "edit" ? "Board locked" : banner.textContent;
   }
@@ -712,8 +772,16 @@ function api() {
     locked: () => board.lockedByOwner === true,
     canEdit: () => canEdit(),
     owner: () => owner,
+    ownerAway: () => ownerAway,
+    offline: () => isOffline(),
     walletCalls: () => walletCalls,
     passkeyCalls: () => passkeyCalls,
+    copyState: () => ({
+      raw: serializeBoard({ ...board, camera }),
+      title: board.title,
+      rev: localRev,
+      dirty: ownerAway,
+    }),
   };
 }
 
@@ -842,7 +910,7 @@ function freezeHost(): BoardHostBridge | null {
 }
 
 function openFreeze(): void {
-  if (role !== "edit") {
+  if (role !== "edit" || ownerAway) {
     setStatus("You cannot freeze this board");
     return;
   }
@@ -1517,6 +1585,23 @@ async function openShare(): Promise<void> {
   const rows = $("#role-links");
   rows.innerHTML = "";
   if (p2p) appendRoleShareRows(rows, shareLink(location.href));
+  const fp = splitPrivateFragment(location.hash).fp;
+  if (fp) {
+    const priv = document.createElement("button");
+    priv.type = "button";
+    priv.id = "copy-private-link";
+    priv.textContent = "Copy private link";
+    priv.addEventListener("click", () => {
+      const url = liveShareLink(shareLink(location.href));
+      void navigator.clipboard.writeText(url).then(() => {
+        priv.textContent = "Copied";
+        window.setTimeout(() => {
+          priv.textContent = "Copy private link";
+        }, 1500);
+      }).catch(() => announce(url));
+    });
+    rows.append(priv);
+  }
   dialog.hidden = false;
   ($("#share-close") as HTMLButtonElement).focus();
 }
@@ -1545,14 +1630,19 @@ function bindUi(): void {
   });
   $("#more-btn").addEventListener("click", () => {
     $("#more-sheet").hidden = false;
+    $("#more-btn").setAttribute("aria-expanded", "true");
+    ($("#more-close") as HTMLButtonElement).focus();
   });
   $("#more-close").addEventListener("click", () => {
     $("#more-sheet").hidden = true;
+    $("#more-btn").setAttribute("aria-expanded", "false");
+    $("#more-btn").focus();
   });
   document.querySelectorAll<HTMLButtonElement>("[data-more]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const kind = btn.dataset.more || "";
       $("#more-sheet").hidden = true;
+      $("#more-btn").setAttribute("aria-expanded", "false");
       if (kind === "frames") $("#frames-sheet").hidden = false;
       else if (kind === "export") $("#export-sheet").hidden = false;
       else if (kind === "open") ($("#file-board") as HTMLInputElement).click();
@@ -1786,10 +1876,18 @@ function bindUi(): void {
   $("#timer-btn").addEventListener("click", () => {
     const pop = $("#timer-pop");
     pop.hidden = !pop.hidden;
-    const rect = $("#timer-btn").getBoundingClientRect();
-    pop.style.top = rect.bottom + 4 + "px";
-    pop.style.left = Math.max(8, rect.left) + "px";
-    pop.style.right = "auto";
+    if (phone()) {
+      pop.style.top = "auto";
+      pop.style.left = "0";
+      pop.style.right = "0";
+      pop.style.bottom = "0";
+    } else {
+      const rect = $("#timer-btn").getBoundingClientRect();
+      pop.style.top = rect.bottom + 4 + "px";
+      pop.style.left = Math.max(8, rect.left) + "px";
+      pop.style.right = "auto";
+      pop.style.bottom = "auto";
+    }
     paintTimer();
   });
   document.querySelectorAll<HTMLButtonElement>("[data-timer-preset]").forEach((btn) => {
@@ -1884,6 +1982,9 @@ function bindUi(): void {
     if (pin?.dataset.threadId) openComments();
   });
   window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      closePhoneSheets();
+    }
     const target = event.target as HTMLElement;
     const typing = !!(editingId || target.closest("input, textarea, [contenteditable=true]") || (target as HTMLElement).isContentEditable);
     if (event.code === "Space" && !typing) {
@@ -1971,7 +2072,18 @@ function connectLive(id: string): void {
   const proto = location.protocol === "https:" ? "wss" : "ws";
   ws = new WebSocket(`${proto}://${location.host}/ws/board?board=${encodeURIComponent(id)}`);
   ws.onopen = () => {
+    hubUp = true;
     send({ t: "hello", sid: SID, name: selfName, token: roleTokenFromHash() || undefined });
+    paintOfflineChip();
+  };
+  ws.onclose = () => {
+    hubUp = false;
+    paintOfflineChip();
+    window.clearTimeout(reconnectTimer);
+    reconnectTimer = window.setTimeout(() => {
+      if (navigator.onLine === false) return;
+      connectLive(id);
+    }, 800);
   };
   ws.onmessage = (ev) => {
     const msg = JSON.parse(String(ev.data)) as Record<string, unknown>;
@@ -1982,6 +2094,7 @@ function connectLive(id: string): void {
         board = lww.board;
       localRev = Number(msg.rev) || 0;
       role = msg.role === "comment" || msg.role === "view" ? msg.role : "edit";
+      ownerAway = false;
       const self = msg.self as { name?: string; color?: string };
       selfName = self?.name || selfName;
       selfColor = self?.color || selfColor;
@@ -1991,9 +2104,11 @@ function connectLive(id: string): void {
       if (msg.owner === true) owner = true;
       if (msg.lockedByOwner === true) board.lockedByOwner = true;
       liveReady = true;
+      hubUp = true;
       if (!canEdit()) setTool("select");
       render();
       sendSel(true);
+      paintOfflineChip();
     } else if (msg.t === "vote") {
       if (msg.board) {
         board = importBoard(JSON.stringify(msg.board));
@@ -2118,20 +2233,95 @@ function connectLive(id: string): void {
       render();
     } else if (msg.t === "access") {
       role = msg.role === "comment" || msg.role === "view" ? msg.role : "edit";
+      ownerAway = typeof msg.banner === "string" && /away|read-only/i.test(msg.banner);
+      if (ownerAway) role = "view";
       if (!canEdit()) setTool(canComment() ? tool : "select");
       paintRole();
       render();
+      const wait = document.querySelector("#p2p-wait") as HTMLElement | null;
+      if (wait && ownerAway) {
+        wait.hidden = false;
+        wait.textContent = AWAY_BANNER;
+      }
     } else if (msg.t === "reject") {
       lastReject = String(msg.reason || msg.error || "rejected");
     }
   };
 }
 
-function boot(): void {
+async function loadPrivateBoard(): Promise<boolean> {
+  const injected = (window as unknown as { __p2pPrivateBoard?: { board: Board; title: string } }).__p2pPrivateBoard;
+  if (injected?.board) {
+    board = importBoard(serializeBoard(injected.board));
+    if (injected.title) board.title = injected.title;
+    camera = { ...board.camera };
+    lww = emptyLww(board);
+    board = lww.board;
+    privateOpen = true;
+    return true;
+  }
+  if (!splitPrivateFragment(location.hash).fp) return false;
+  if (roomId()) return false;
+  try {
+    const bytes = await readPrivateVersion();
+    if (!bytes) return false;
+    board = importBoard(new TextDecoder().decode(bytes));
+    const name = new URLSearchParams(location.search).get("name") || "";
+    if (name) board.title = name.replace(/\.psboard$/i, "") || board.title;
+    camera = { ...board.camera };
+    lww = emptyLww(board);
+    board = lww.board;
+    privateOpen = true;
+    return true;
+  } catch {
+    announce("Could not open this private board");
+    return false;
+  }
+}
+
+function closePhoneSheets(): void {
+  const sheets = ["#more-sheet", "#frames-sheet", "#export-sheet", "#comment-sheet", "#freeze-sheet", "#timer-pop", "#react-pop", "#export-pop"];
+  for (const sel of sheets) {
+    const el = document.querySelector(sel) as HTMLElement | null;
+    if (el) el.hidden = true;
+  }
+  $("#more-btn")?.setAttribute("aria-expanded", "false");
+  if (!$("#comments").hidden) $("#comments").hidden = true;
+  if (!$("#participants").hidden) $("#participants").hidden = true;
+  if (votePanelOpen) {
+    votePanelOpen = false;
+    paintVotePanel();
+  }
+  if (freezePanelOpen) closeFreezePanel();
+  if (!$("#share-dialog").hidden) $("#share-dialog").hidden = true;
+  if (!$("#freeze-dialog").hidden) $("#freeze-dialog").hidden = true;
+}
+
+function bindConnectivity(): void {
+  window.addEventListener("offline", () => paintOfflineChip());
+  window.addEventListener("online", () => {
+    paintOfflineChip();
+    if (live && boardId && (!ws || ws.readyState !== WebSocket.OPEN)) connectLive(boardId);
+    paintOfflineChip();
+  });
+  window.addEventListener("resize", () => document.body.classList.toggle("phone", phone()));
+  paintOfflineChip();
+}
+
+async function boot(): Promise<void> {
   document.body.classList.toggle("phone", phone());
   const id = roomId();
   const p2p = (window as unknown as { __FELARUMI_P2P__?: boolean }).__FELARUMI_P2P__;
-  if (!(p2p && id)) loadLocal();
+  bindConnectivity();
+  window.addEventListener("provenboard-private", () => {
+    void loadPrivateBoard().then((ok) => {
+      if (ok) render();
+    });
+  });
+  if (!(p2p && id)) {
+    const openedPrivate = await loadPrivateBoard();
+    if (!openedPrivate) loadLocal();
+  }
   follow = new FollowSession({
     selfSid: () => SID,
     camera: () => ({ ...camera }),
